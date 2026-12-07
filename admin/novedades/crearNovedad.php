@@ -69,7 +69,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <body class="nuvia-panel nuvia-navbar">
 
     <?php include __DIR__ . '/../includes/navbarAdmin.php'; ?>
-
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
     <main class="contenido-admin">
 
         <section class="encabezado-contenido">
@@ -113,11 +113,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     </label>
 
                     <input
-                        type="date"
-                        class="form-control"
-                        id="fechaPublicacionNovedad"
-                        name="fechaPublicacionNovedad"
-                        required>
+                    type="text"
+                    class="form-control"
+                    id="fechaPublicacionNovedad"
+                    name="fechaPublicacionNovedad"
+                    placeholder="Seleccioná fecha de publicación"
+                    readonly
+                    required>
 
                 </div>
 
@@ -128,11 +130,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     </label>
 
                     <input
-                        type="date"
-                        class="form-control"
-                        id="fechaExpiracionNovedad"
-                        name="fechaExpiracionNovedad"
-                        required>
+                    type="text"
+                    class="form-control"
+                    id="fechaExpiracionNovedad"
+                    name="fechaExpiracionNovedad"
+                    placeholder="Seleccioná fecha de expiración"
+                    readonly
+                    required>
 
                 </div>
 
@@ -156,7 +160,44 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <?php include __DIR__ . '/../../includes/footer.php'; ?>
 
     <script src="<?= htmlspecialchars(urlApp('js/bootstrap.bundle.min.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
+
+    <script>
+
+        const calendarioExpiracion = flatpickr("#fechaExpiracionNovedad", {
+            locale: "es",
+            dateFormat: "Y-m-d",
+            altInput: true,
+            altFormat: "d/m/Y",
+            minDate: "today",
+            allowInput: false,
+            disableMobile: true
+        });
+
+        const calendarioPublicacion = flatpickr("#fechaPublicacionNovedad", {
+            locale: "es",
+            dateFormat: "Y-m-d",
+            altInput: true,
+            altFormat: "d/m/Y",
+            minDate: "today",
+            allowInput: false,
+            disableMobile: true,
+
+            onChange: function(selectedDates) {
+
+                const fecha = selectedDates[0];
+
+                calendarioExpiracion.set(
+                    "minDate",
+                    fecha || "today"
+                );
+
+            }
+        });
+
+    </script>
 </body>
 
 </html>

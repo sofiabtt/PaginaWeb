@@ -60,7 +60,7 @@ if (!$reserva) {
         type="image/png"
         href="../../imagenes/logo.png"
     >
-    <link rel="stylesheet" href="css/estilos.css">
+    <link rel="stylesheet" href="../../css/estilos.css">
 
     <link
         rel="stylesheet"
@@ -75,7 +75,7 @@ if (!$reserva) {
 </head>
 
 
-<body class="nuvia-registro nuvia-navbar">
+<body class="nuvia-usuario nuvia-navbar">
 
 
 <?php include __DIR__ . "/../../includes/navbar.php"; ?>

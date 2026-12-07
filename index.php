@@ -140,7 +140,7 @@ $consultaOrigenes = $conexion->query("
                             placeholder="Desde"
                             list="aeropuertos"
                             autocomplete="off"
-                            required
+                            
                         >
 
                     </div>
@@ -157,7 +157,7 @@ $consultaOrigenes = $conexion->query("
                             placeholder="Hacia"
                             list="aeropuertos"
                             autocomplete="off"
-                            required
+                            
                         >
 
                     </div>

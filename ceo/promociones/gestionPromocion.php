@@ -88,11 +88,37 @@ $promocionesPagina = array_slice($promociones, $offset, $porPagina);
                         Crear promoción
                     </a>
                 </div>
-            </div>
+                        </div>
         </section>
 
+        <!-- MENSAJES DE CONFIRMACIÓN -->
+
+        <?php if (isset($_GET["mensaje"])) { ?>
+
+            <?php if ($_GET["mensaje"] === "creada") { ?>
+
+                <div class="alert alert-success" role="alert">
+                    La promoción se creó correctamente y está pendiente de aprobación.
+                </div>
+
+            <?php } elseif ($_GET["mensaje"] === "modificada") { ?>
+
+                <div class="alert alert-success" role="alert">
+                    La promoción se modificó correctamente.
+                </div>
+
+            <?php } elseif ($_GET["mensaje"] === "eliminada") { ?>
+
+                <div class="alert alert-success" role="alert">
+                    La promoción se eliminó correctamente.
+                </div>
+
+            <?php } ?>
+
+        <?php } ?>
+
         <section class="actividad-admin">
-            <div class="tabla-contenedor tabla-tarjetas">
+            <div class="tabla-contenedor tabla-tarjetas tabla-cinco-columnas">
                     <table class="table align-middle">
                         <thead>
                             <tr>

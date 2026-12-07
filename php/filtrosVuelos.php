@@ -59,7 +59,7 @@ if (
 // VUELOS POR PÁGINA
 // =====================================================
 
-$vuelosPorPagina = 5;
+$vuelosPorPagina = 1000;
 
 
 // =====================================================
@@ -114,37 +114,130 @@ function obtenerVuelos(
     $precioMax,
     $horario,
     $orden,
-    $limite
+    $limite,
+    $fechaMinima = ""
 ) {
 
 
-    $condiciones = "
+    // =================================================
+    // PROMOCIONES APROBADAS Y ACTIVAS
+    // =================================================
 
-        V.origenVuelo = ?
+    $joinPromociones = "
 
-        AND V.destinoVuelo = ?
+        LEFT JOIN (
 
-        AND V.fechaSalidaVuelo = ?
+            SELECT
+                codAerolinea,
+                MAX(descuentoPromocion) AS descuentoPromocion
 
-        AND V.activoVuelo = 1
+            FROM promociones
 
-        AND A.activoAerolinea = 1
+            WHERE estadoPromocion = 'Aprobada'
+              AND activoPromocion = 1
+
+            GROUP BY codAerolinea
+
+        ) P ON P.codAerolinea = V.codAerolinea
 
     ";
 
 
-    $tipos = "sss";
+    // =================================================
+    // PRECIO CON DESCUENTO
+    // =================================================
+
+    $precioFinalSQL = "
+
+        ROUND(
+            V.precioVuelo *
+            (1 - COALESCE(P.descuentoPromocion, 0) / 100),
+            2
+        )
+
+    ";
 
 
-    $parametros = [
+    // =================================================
+    // CONDICIONES GENERALES
+    // =================================================
 
-        $origenBusqueda,
+    $condiciones = "
 
-        $destinoBusqueda,
+        V.activoVuelo = 1
 
-        $fechaBusqueda
+        AND A.activoAerolinea = 1
 
-    ];
+        AND V.asientosDisponibles > 0
+
+        AND V.fechaSalidaVuelo >= CURDATE()
+
+    ";
+
+
+    $tipos = "";
+
+    $parametros = [];
+
+
+    // =================================================
+    // FILTRO POR ORIGEN
+    // =================================================
+
+    if ($origenBusqueda !== "") {
+
+        $condiciones .= " AND V.origenVuelo LIKE ?";
+
+        $tipos .= "s";
+
+        $parametros[] = "%" . $origenBusqueda . "%";
+
+    }
+
+
+    // =================================================
+    // FILTRO POR DESTINO
+    // =================================================
+
+    if ($destinoBusqueda !== "") {
+
+        $condiciones .= " AND V.destinoVuelo LIKE ?";
+
+        $tipos .= "s";
+
+        $parametros[] = "%" . $destinoBusqueda . "%";
+
+    }
+
+
+    // =================================================
+    // FILTRO POR FECHA
+    // =================================================
+
+    if ($fechaBusqueda !== "") {
+
+        $condiciones .= " AND V.fechaSalidaVuelo = ?";
+
+        $tipos .= "s";
+
+        $parametros[] = $fechaBusqueda;
+
+    }
+
+
+    // =================================================
+    // FECHA MÍNIMA PARA EL VUELO DE VUELTA
+    // =================================================
+
+    if ($fechaMinima !== "") {
+
+        $condiciones .= " AND V.fechaSalidaVuelo > ?";
+
+        $tipos .= "s";
+
+        $parametros[] = $fechaMinima;
+
+    }
 
 
     // =================================================
@@ -162,56 +255,47 @@ function obtenerVuelos(
 
         ";
 
-
         $tipos .= "i";
 
-
-        $parametros[] =
-            (int) $aerolinea;
+        $parametros[] = (int) $aerolinea;
 
     }
 
 
     // =================================================
-    // PRECIO MÍNIMO
+    // PRECIO MÍNIMO CON DESCUENTO
     // =================================================
 
     if ($precioMin !== "") {
 
         $condiciones .= "
 
-            AND V.precioVuelo >= ?
+            AND $precioFinalSQL >= ?
 
         ";
 
-
         $tipos .= "d";
 
-
-        $parametros[] =
-            (float) $precioMin;
+        $parametros[] = (float) $precioMin;
 
     }
 
 
     // =================================================
-    // PRECIO MÁXIMO
+    // PRECIO MÁXIMO CON DESCUENTO
     // =================================================
 
     if ($precioMax !== "") {
 
         $condiciones .= "
 
-            AND V.precioVuelo <= ?
+            AND $precioFinalSQL <= ?
 
         ";
 
-
         $tipos .= "d";
 
-
-        $parametros[] =
-            (float) $precioMax;
+        $parametros[] = (float) $precioMax;
 
     }
 
@@ -260,23 +344,21 @@ function obtenerVuelos(
 
 
     // =================================================
-    // ORDEN
+    // ORDENAR VUELOS
     // =================================================
 
     if ($orden === "precio_asc") {
 
-        $ordenSQL =
-            "V.precioVuelo ASC";
+        $ordenSQL = "precioConDescuento ASC";
 
     } elseif ($orden === "precio_desc") {
 
-        $ordenSQL =
-            "V.precioVuelo DESC";
+        $ordenSQL = "precioConDescuento DESC";
 
     } else {
 
         $ordenSQL =
-            "V.horaSalidaVuelo ASC";
+            "V.fechaSalidaVuelo ASC, V.horaSalidaVuelo ASC";
 
     }
 
@@ -296,6 +378,8 @@ function obtenerVuelos(
 
             ON V.codAerolinea =
                A.codAerolinea
+
+        $joinPromociones
 
         WHERE $condiciones
 
@@ -325,16 +409,17 @@ function obtenerVuelos(
     }
 
 
-    call_user_func_array(
+    if ($tipos !== "") {
 
-        [
-            $consultaCantidadPreparada,
-            "bind_param"
-        ],
+        call_user_func_array(
+            [
+                $consultaCantidadPreparada,
+                "bind_param"
+            ],
+            $parametrosCantidad
+        );
 
-        $parametrosCantidad
-
-    );
+    }
 
 
     $consultaCantidadPreparada->execute();
@@ -371,6 +456,8 @@ function obtenerVuelos(
 
                 V.codVuelo,
 
+                V.codAerolinea,
+
                 V.origenVuelo,
 
                 V.destinoVuelo,
@@ -383,7 +470,14 @@ function obtenerVuelos(
 
                 V.asientosDisponibles,
 
-                A.nombreAerolinea
+                A.nombreAerolinea,
+
+                COALESCE(
+                    P.descuentoPromocion,
+                    0
+                ) AS descuentoPromocion,
+
+                $precioFinalSQL AS precioConDescuento
 
 
             FROM vuelos V
@@ -393,6 +487,9 @@ function obtenerVuelos(
 
                 ON V.codAerolinea =
                    A.codAerolinea
+
+
+            $joinPromociones
 
 
             WHERE $condiciones
@@ -534,41 +631,34 @@ $vuelosVuelta = [];
 $cantidadVuelta = 0;
 
 
-if (
-
-    $tipoViaje === "idaVuelta"
-
-    &&
-
-    $fechaVuelta !== ""
-
-) {
+if ($tipoViaje === "idaVuelta") {
 
 
-    $resultadoVuelta =
-        obtenerVuelos(
+    $resultadoVuelta = obtenerVuelos(
 
-            $conexion,
+        $conexion,
 
-            $destino,
+        $destino,
 
-            $origen,
+        $origen,
 
-            $fechaVuelta,
+        $fechaVuelta,
 
-            $aerolinea,
+        $aerolinea,
 
-            $precioMin,
+        $precioMin,
 
-            $precioMax,
+        $precioMax,
 
-            $horario,
+        $horario,
 
-            $orden,
+        $orden,
 
-            $vuelosPorPagina
+        $vuelosPorPagina,
 
-        );
+        $fechaIda
+
+    );
 
 
     $vuelosVuelta =

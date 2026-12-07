@@ -7428,3 +7428,45 @@ body.nuvia-pago .pago-opcion > i { font-size: 22px !important; }
     border-radius: 9px;
     color: #9b2c2c;
 }
+/* =====================================
+   TABLAS DE CINCO COLUMNAS
+===================================== */
+
+@media (min-width: 768px) {
+
+    .tabla-cinco-columnas table {
+        width: 100%;
+        table-layout: auto !important;
+    }
+
+    .tabla-cinco-columnas th:nth-child(1) {
+        width: 8%;
+    }
+
+    .tabla-cinco-columnas th:nth-child(2) {
+        width: 35%;
+    }
+
+    .tabla-cinco-columnas th:nth-child(3),
+    .tabla-cinco-columnas th:nth-child(4) {
+        width: 15%;
+    }
+
+    .tabla-cinco-columnas th:nth-child(5) {
+        width: 27%;
+    }
+
+    .tabla-cinco-columnas .acciones-tabla {
+        white-space: normal !important;
+        min-width: 0;
+    }
+
+    .tabla-cinco-columnas .acciones-tabla .btn {
+        margin: 3px 2px;
+        white-space: nowrap;
+    }
+
+    .tabla-cinco-columnas td {
+        overflow-wrap: anywhere;
+    }
+}

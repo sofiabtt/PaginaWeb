@@ -47,8 +47,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         if (crearPromocion($conexion,$descripcion,$descuento,$codAerolinea)) {
 
-            header("Location: /ceo/promociones/gestionPromocion.php?mensaje=creada");
-
+            header("Location: gestionPromocion.php?mensaje=creada");
             exit();
 
         } else {

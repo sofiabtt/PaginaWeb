@@ -214,7 +214,7 @@ $reservasPaginadas = array_slice(
 
 </head>
 
-<body class="nuvia-registro nuvia-navbar">
+<body class="nuvia-usuario nuvia-navbar">
 
     <?php include __DIR__ . "/../../includes/navbar.php"; ?>
 

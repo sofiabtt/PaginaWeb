@@ -213,7 +213,9 @@ if (
 }
 
 foreach ($datosGuardados as $campo => $valores) {
-    $_POST[$campo] = $valores;
+    if (!isset($_POST[$campo])) {
+        $_POST[$campo] = $valores;
+    }
 }
 
 
@@ -420,8 +422,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 $totalPasajeros = $adultos + $menores;
 
-$precioTotal =
-    $totalPasajeros * (float) $vuelo["precioVuelo"];
+$precioOriginal = (float) $vuelo["precioVuelo"];
+$descuento = (float) ($vuelo["descuentoPromocion"] ?? 0);
+$precioConDescuento = round($precioOriginal * (1 - $descuento / 100), 2);
+$precioTotal = round($totalPasajeros * $precioConDescuento, 2);
 
 ?>
 
@@ -563,7 +567,7 @@ $precioTotal =
 
 </head>
 
-<body class="nuvia-vuelos">
+<body class="nuvia-vuelos nuvia-navbar">
 
 <?php include "includes/navbar.php"; ?>
 
@@ -1022,19 +1026,17 @@ $precioTotal =
                             Precio por pasajero
                         </span>
 
+                        <?php if ($descuento > 0) { ?>
+                            <div class="text-muted text-decoration-line-through">
+                                $ <?php echo number_format($precioOriginal, 2, ",", "."); ?>
+                            </div>
+                            <span class="badge bg-success">
+                                <?php echo escaparVuelo($descuento); ?>% OFF
+                            </span>
+                        <?php } ?>
+
                         <h2 class="precio-vuelo-elegido">
-
-                            $
-
-                            <?php
-                            echo number_format(
-                                $vuelo["precioVuelo"],
-                                0,
-                                ",",
-                                "."
-                            );
-                            ?>
-
+                            $ <?php echo number_format($precioConDescuento, 2, ",", "."); ?>
                         </h2>
 
                     </div>
@@ -1500,24 +1502,26 @@ $precioTotal =
 
 
                     <div class="detalle-precio">
-
-                        <span>
-                            Precio por pasajero
-                        </span>
-
+                        <span><?php echo $descuento > 0 ? 'Precio original por pasajero' : 'Precio por pasajero'; ?></span>
                         <strong>
-                            $
-                            <?php
-                            echo number_format(
-                                $vuelo["precioVuelo"],
-                                0,
-                                ",",
-                                "."
-                            );
-                            ?>
+                            $ <?php echo number_format($precioOriginal, 2, ",", "."); ?>
                         </strong>
-
                     </div>
+
+                    <?php if ($descuento > 0) { ?>
+                        <div class="detalle-precio">
+                            <span>Descuento aplicado</span>
+                            <strong class="text-success">
+                                <?php echo escaparVuelo($descuento); ?>%
+                            </strong>
+                        </div>
+                        <div class="detalle-precio">
+                            <span>Precio con descuento por pasajero</span>
+                            <strong>
+                                $ <?php echo number_format($precioConDescuento, 2, ",", "."); ?>
+                            </strong>
+                        </div>
+                    <?php } ?>
 
 
                     <div class="detalle-precio">
@@ -1562,7 +1566,7 @@ $precioTotal =
                             <?php
                             echo number_format(
                                 $precioTotal,
-                                0,
+                                2,
                                 ",",
                                 "."
                             );

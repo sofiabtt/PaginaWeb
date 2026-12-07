@@ -19,13 +19,21 @@ $consulta->execute();
 $usuario = $consulta->get_result()->fetch_assoc();
 $consulta->close();
 
-if (
-    !$usuario
-    || !$usuario["fechaVerificacion"]
-    || strtotime($usuario["fechaVerificacion"]) < time()
-) {
-    $conexion->close();
-    header("Location: ../inicioSesion.php?verificacion=vencida");
+if (!$usuario) {
+    exit("No se encontró un usuario con ese token.");
+}
+
+if (!$usuario["fechaVerificacion"]) {
+    exit("El usuario no tiene fecha de verificación.");
+}
+
+if (strtotime($usuario["fechaVerificacion"]) < time()) {
+    echo "Fecha de vencimiento: "
+        . $usuario["fechaVerificacion"];
+
+    echo "<br>Fecha actual de PHP: "
+        . date("Y-m-d H:i:s");
+
     exit();
 }
 

@@ -1,6 +1,13 @@
 <?php
 
+session_start();
+
 require_once __DIR__ . '/php/conexionBD.php';
+
+if (empty($_SESSION["gmailRegistro"])) {
+    header("Location: registro.php");
+    exit();
+}
 
 ?>
 

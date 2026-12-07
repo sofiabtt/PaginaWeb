@@ -201,7 +201,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     </main>
 
-    <?php include __DIR__ . "/../../includes/navbarCeo.php"; ?>
+    <?php include __DIR__ . "/../../includes/footer.php"; ?>
 
     <script src="<?= htmlspecialchars(urlApp('js/bootstrap.bundle.min.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
 

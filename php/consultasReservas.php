@@ -2,6 +2,8 @@
 
 include "conexionBD.php";
 
+require_once __DIR__ . "/consultasPromociones.php";
+
 
 // OBTENER HISTORIAL DE COMPRAS DE UN USUARIO
 
@@ -33,6 +35,7 @@ function obtenerHistorialCompras($conexion, $codUsuario)
     return $consulta->get_result();
 }
 
+
 // CANCELAR RESERVAS PENDIENTES VENCIDAS
 
 function cancelarReservasVencidas($conexion)
@@ -43,6 +46,7 @@ function cancelarReservasVencidas($conexion)
 
         // Buscamos las reservas pendientes que ya superaron los 30 minutos
         // y las bloqueamos mientras se procesan.
+
         $consulta = $conexion->prepare(
             "SELECT codReserva,
                     codVuelo,
@@ -61,6 +65,7 @@ function cancelarReservasVencidas($conexion)
         while ($reserva = $resultado->fetch_assoc()) {
 
             // Devolvemos los asientos al vuelo
+
             $devolver = $conexion->prepare(
                 "UPDATE vuelos
                  SET asientosDisponibles =
@@ -78,6 +83,7 @@ function cancelarReservasVencidas($conexion)
 
 
             // Cancelamos la reserva
+
             $cancelar = $conexion->prepare(
                 "UPDATE reservas
                  SET estadoReserva = 'cancelada'
@@ -106,6 +112,7 @@ function cancelarReservasVencidas($conexion)
         return false;
     }
 }
+
 
 // OBTENER RESERVAS ACTIVAS DE UN USUARIO
 
@@ -139,6 +146,7 @@ function obtenerReservasUsuario($conexion, $codUsuario)
 
     return $consulta->get_result();
 }
+
 
 // OBTENER DETALLE DE UNA RESERVA
 
@@ -178,11 +186,13 @@ function obtenerDetalleReserva($conexion, $codReserva, $codUsuario)
     return $resultado->fetch_assoc();
 }
 
+
 // CONFIRMAR RESERVA
 
 function confirmarReserva($conexion, $codReserva, $codUsuario)
 {
     // Primero cancelamos las reservas que ya vencieron
+
     cancelarReservasVencidas($conexion);
 
     $consulta = $conexion->prepare(
@@ -204,6 +214,7 @@ function confirmarReserva($conexion, $codReserva, $codUsuario)
 
     return $consulta->affected_rows === 1;
 }
+
 
 // CANCELAR RESERVA
 
@@ -304,20 +315,52 @@ function cancelarReserva($conexion, $codReserva, $codUsuario)
     }
 }
 
+
 // CREAR RESERVA
 
-function crearReserva($conexion, $codUsuario, $codVuelo, $cantidadPasajeros)
+function crearReserva(
+    $conexion,
+    $codUsuario,
+    $codVuelo,
+    $cantidadPasajeros
+)
 {
     $conexion->begin_transaction();
 
     try {
 
-        // Bloqueamos el vuelo mientras se crea la reserva
+
+        // VALIDAR CANTIDAD DE PASAJEROS
+
+        if ($cantidadPasajeros < 1 || $cantidadPasajeros > 10) {
+
+            throw new RuntimeException(
+                "La cantidad de pasajeros no es válida."
+            );
+        }
+
+
+        // OBTENER Y BLOQUEAR EL VUELO
+
         $consultaVuelo = $conexion->prepare(
-            "SELECT precioVuelo, asientosDisponibles
-             FROM vuelos
-             WHERE codVuelo = ?
-               AND activoVuelo = 1
+            "SELECT
+                v.precioVuelo,
+                v.asientosDisponibles,
+                v.codAerolinea
+
+             FROM vuelos v
+
+             INNER JOIN aerolineas a
+                ON v.codAerolinea = a.codAerolinea
+
+             WHERE v.codVuelo = ?
+               AND v.activoVuelo = 1
+               AND a.activoAerolinea = 1
+               AND TIMESTAMP(
+                   v.fechaSalidaVuelo,
+                   v.horaSalidaVuelo
+               ) > NOW()
+
              FOR UPDATE"
         );
 
@@ -333,28 +376,72 @@ function crearReserva($conexion, $codUsuario, $codVuelo, $cantidadPasajeros)
             ->fetch_assoc();
 
 
+        // VALIDAR EXISTENCIA DEL VUELO
+
         if (!$vuelo) {
+
             throw new RuntimeException(
-                "No se encontró el vuelo."
+                "El vuelo no existe o ya no está disponible."
             );
         }
 
 
+        // VALIDAR ASIENTOS DISPONIBLES
+
         if ($vuelo["asientosDisponibles"] < $cantidadPasajeros) {
+
             throw new RuntimeException(
                 "No hay suficientes asientos disponibles."
             );
         }
 
 
-        $precioFinal =
-            $vuelo["precioVuelo"]
-            * $cantidadPasajeros;
+        // =========================================
+        // OBTENER DESCUENTO APROBADO
+        // =========================================
+
+        $descuento = obtenerDescuentoAprobado(
+            $conexion,
+            $vuelo["codAerolinea"]
+        );
+
+
+        // VALIDAR DESCUENTO
+
+        if ($descuento < 0 || $descuento > 100) {
+
+            throw new RuntimeException(
+                "El descuento de la promoción no es válido."
+            );
+        }
+
+
+        // =========================================
+        // CALCULAR PRECIO CON DESCUENTO
+        // =========================================
+
+        $precioOriginal = (float) $vuelo["precioVuelo"];
+
+
+        $precioConDescuento = round(
+            $precioOriginal * (1 - $descuento / 100),
+            2
+        );
+
+
+        $precioFinal = round(
+            $precioConDescuento * $cantidadPasajeros,
+            2
+        );
+
 
         $estado = "pendiente de pago";
 
 
-        // Creamos la reserva
+        // =========================================
+        // CREAR RESERVA
+        // =========================================
+
         $consulta = $conexion->prepare(
             "INSERT INTO reservas
             (
@@ -382,11 +469,16 @@ function crearReserva($conexion, $codUsuario, $codVuelo, $cantidadPasajeros)
         $codReserva = $conexion->insert_id;
 
 
-        // Descontamos los asientos
+        // =========================================
+        // DESCONTAR ASIENTOS
+        // =========================================
+
         $actualizarAsientos = $conexion->prepare(
             "UPDATE vuelos
+
              SET asientosDisponibles =
                  asientosDisponibles - ?
+
              WHERE codVuelo = ?
                AND asientosDisponibles >= ?"
         );
@@ -402,6 +494,7 @@ function crearReserva($conexion, $codUsuario, $codVuelo, $cantidadPasajeros)
 
 
         if ($actualizarAsientos->affected_rows !== 1) {
+
             throw new RuntimeException(
                 "No se pudieron actualizar los asientos."
             );
@@ -427,4 +520,3 @@ function crearReserva($conexion, $codUsuario, $codVuelo, $cantidadPasajeros)
         ];
     }
 }
-

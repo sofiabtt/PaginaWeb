@@ -38,7 +38,7 @@ function obtenerPromocionesActivas($conexion)
 
 // OBTENER PROMOCIONES DE UNA AEROLÍNEA
 
-function obtenerPromocionesPorAerolinea($conexion,$codAerolinea)
+function obtenerPromocionesPorAerolinea($conexion, $codAerolinea)
 {
     $consulta = $conexion->prepare("
         SELECT
@@ -68,7 +68,7 @@ function obtenerPromocionesPorAerolinea($conexion,$codAerolinea)
 
 // OBTENER UNA PROMOCIÓN DE UNA AEROLÍNEA
 
-function obtenerPromocion($conexion,$codPromocion,$codAerolinea)
+function obtenerPromocion($conexion, $codPromocion, $codAerolinea)
 {
     $consulta = $conexion->prepare("
         SELECT
@@ -100,7 +100,7 @@ function obtenerPromocion($conexion,$codPromocion,$codAerolinea)
 
 // CREAR PROMOCIÓN
 
-function crearPromocion($conexion,$descripcion,$descuento,$codAerolinea)
+function crearPromocion($conexion, $descripcion, $descuento, $codAerolinea)
 {
     $estadoPromocion = "Pendiente";
     $activoPromocion = 1;
@@ -133,7 +133,13 @@ function crearPromocion($conexion,$descripcion,$descuento,$codAerolinea)
 
 // MODIFICAR PROMOCIÓN
 
-function modificarPromocion($conexion,$codPromocion,$codAerolinea,$descripcion,$descuento)
+function modificarPromocion(
+    $conexion,
+    $codPromocion,
+    $codAerolinea,
+    $descripcion,
+    $descuento
+)
 {
     $consulta = $conexion->prepare("
         UPDATE promociones
@@ -188,12 +194,14 @@ function eliminarPromocion($conexion, $codPromocion, $codAerolinea)
 
 // APROBAR O RECHAZAR UNA PROMOCIÓN
 
-function cambiarEstadoPromocion($conexion,$codPromocion,$nuevoEstado)
+function cambiarEstadoPromocion($conexion, $codPromocion, $nuevoEstado)
 {
     $consulta = "UPDATE promociones
+
                  SET estadoPromocion = ?
+
                  WHERE codPromocion = ?
-                 AND activoPromocion = 1";
+                   AND activoPromocion = 1";
 
     $stmt = $conexion->prepare($consulta);
 
@@ -212,13 +220,17 @@ function cambiarEstadoPromocion($conexion,$codPromocion,$nuevoEstado)
 function cantidadPromocionesPendientes($conexion)
 {
     $consulta = "SELECT COUNT(*) AS cantidad
+
                  FROM promociones
-                 WHERE estadoPromocion = 'Pendiente'";
+
+                 WHERE estadoPromocion = 'Pendiente'
+                   AND activoPromocion = 1";
 
     $resultado = $conexion->query($consulta);
 
     return $resultado->fetch_assoc()["cantidad"];
 }
+
 
 // CANTIDAD DE PROMOCIONES DE UNA AEROLÍNEA
 
@@ -233,6 +245,7 @@ function cantidadPromocionesPorAerolinea(
         FROM promociones
 
         WHERE codAerolinea = ?
+          AND activoPromocion = 1
     ");
 
     $consulta->bind_param(
@@ -262,6 +275,7 @@ function cantidadPromocionesPendientesPorAerolinea(
 
         WHERE codAerolinea = ?
           AND estadoPromocion = 'Pendiente'
+          AND activoPromocion = 1
     ");
 
     $consulta->bind_param(
@@ -274,4 +288,33 @@ function cantidadPromocionesPendientesPorAerolinea(
     $resultado = $consulta->get_result();
 
     return $resultado->fetch_assoc()["cantidad"];
+}
+
+
+// OBTENER EL MAYOR DESCUENTO APROBADO DE UNA AEROLÍNEA
+
+function obtenerDescuentoAprobado($conexion, $codAerolinea)
+{
+    $consulta = $conexion->prepare("
+        SELECT COALESCE(MAX(descuentoPromocion), 0) AS descuento
+
+        FROM promociones
+
+        WHERE codAerolinea = ?
+          AND estadoPromocion = 'Aprobada'
+          AND activoPromocion = 1
+    ");
+
+    $consulta->bind_param(
+        "i",
+        $codAerolinea
+    );
+
+    $consulta->execute();
+
+    $resultado = $consulta->get_result();
+
+    $fila = $resultado->fetch_assoc();
+
+    return (float) $fila["descuento"];
 }

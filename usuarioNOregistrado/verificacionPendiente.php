@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="../css/estilos.css">
 </head>
 
-<body class="nuvia-navbar">
+<body class="nuvia-registro nuvia-navbar">
 
     <?php include __DIR__ . "/../includes/navbar.php"; ?>
 

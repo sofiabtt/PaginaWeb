@@ -157,7 +157,7 @@ require_once __DIR__ . '/../../php/conexionBD.php';
     <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/bootstrap-icons.css'), ENT_QUOTES, 'UTF-8') ?>">
 
     <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>">
-
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 </head>
 
 
@@ -458,14 +458,15 @@ require_once __DIR__ . '/../../php/conexionBD.php';
                             <i class="bi bi-calendar"></i>
 
                             <input
-                                type="date"
-                                class="form-control"
-                                id="fecha"
-                                name="fecha"
-                                min="<?= date('Y-m-d') ?>"
-                                value="<?= htmlspecialchars($_POST['fecha'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                                required
-                            >
+                            type="text"
+                            class="form-control"
+                            id="fecha"
+                            name="fecha"
+                            placeholder="Seleccioná fecha"
+                            value="<?= htmlspecialchars($_POST['fecha'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                            readonly
+                            required
+                        >
 
                         </div>
 
@@ -628,7 +629,24 @@ require_once __DIR__ . '/../../php/conexionBD.php';
     <?php include __DIR__ . "/../../includes/footer.php"; ?>
 
     <script src="<?= htmlspecialchars(urlApp('js/bootstrap.bundle.min.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
+
+    <script>
+
+    flatpickr("#fecha", {
+        locale: "es",
+        dateFormat: "Y-m-d",
+        altInput: true,
+        altFormat: "d/m/Y",
+        minDate: "<?= date('Y-m-d') ?>",
+        allowInput: false,
+        disableMobile: true,
+        clickOpens: true
+    });
+
+    </script>
 </body>
 
 </html> 

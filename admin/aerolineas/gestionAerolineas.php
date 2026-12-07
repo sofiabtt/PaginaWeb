@@ -118,7 +118,7 @@ $resultado = obtenerAerolineasActivasPaginadas(
 
         <!-- TABLA -->
 
-        <section class="tabla-contenedor tabla-tarjetas">
+        <section class="tabla-contenedor tabla-tarjetas tabla-cinco-columnas">
 
             <table class="table align-middle">
 

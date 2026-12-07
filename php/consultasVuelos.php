@@ -212,6 +212,7 @@ function obtenerAeropuertos($conexion)
     return $conexion->query($consulta);
 }
 
+
 // OBTENER CÓDIGO DEL VUELO
 
 function obtenerCodVuelo()
@@ -225,6 +226,7 @@ function obtenerCodVuelo()
 
     return intval($_GET["id"]);
 }
+
 
 // CANTIDAD DE VUELOS DE UNA AEROLÍNEA
 
@@ -293,22 +295,52 @@ function obtenerProximosVuelos(
     return $consulta->get_result();
 }
 
+
 // BUSCAR VUELOS DISPONIBLES PARA USUARIO
 
 function buscarVuelosUsuario($conexion, $origen, $destino, $fecha)
 {
-    $sql = "SELECT v.codVuelo,
-                   v.origenVuelo,
-                   v.destinoVuelo,
-                   v.fechaSalidaVuelo,
-                   v.horaSalidaVuelo,
-                   v.precioVuelo,
-                   v.asientosDisponibles,
-                   a.nombreAerolinea
+    $sql = "SELECT
+                v.codVuelo,
+                v.codAerolinea,
+                v.origenVuelo,
+                v.destinoVuelo,
+                v.fechaSalidaVuelo,
+                v.horaSalidaVuelo,
+                v.precioVuelo,
+                v.asientosDisponibles,
+                a.nombreAerolinea,
+
+                COALESCE(p.descuentoPromocion, 0)
+                    AS descuentoPromocion,
+
+                ROUND(
+                    v.precioVuelo *
+                    (1 - COALESCE(p.descuentoPromocion, 0) / 100),
+                    2
+                ) AS precioConDescuento
+
             FROM vuelos v
+
             INNER JOIN aerolineas a
                 ON a.codAerolinea = v.codAerolinea
+
+            LEFT JOIN (
+                SELECT
+                    codAerolinea,
+                    MAX(descuentoPromocion) AS descuentoPromocion
+
+                FROM promociones
+
+                WHERE estadoPromocion = 'Aprobada'
+                  AND activoPromocion = 1
+
+                GROUP BY codAerolinea
+
+            ) p ON p.codAerolinea = v.codAerolinea
+
             WHERE v.activoVuelo = 1
+              AND a.activoAerolinea = 1
               AND v.asientosDisponibles > 0
               AND v.fechaSalidaVuelo >= CURDATE()";
 
@@ -360,29 +392,56 @@ function buscarVuelosUsuario($conexion, $origen, $destino, $fecha)
     return $consulta->get_result();
 }
 
+
 // OBTENER DETALLE DE VUELO PARA USUARIO
 
 function obtenerVueloUsuario($conexion, $codVuelo)
 {
-    $consulta = $conexion->prepare(
-        "SELECT
+    $consulta = $conexion->prepare("
+        SELECT
             v.*,
             a.nombreAerolinea,
             p.descripcionPromocion,
-            p.descuentoPromocion
-         FROM vuelos v
-         INNER JOIN aerolineas a
+
+            COALESCE(p.descuentoPromocion, 0)
+                AS descuentoPromocion,
+
+            ROUND(
+                v.precioVuelo *
+                (1 - COALESCE(p.descuentoPromocion, 0) / 100),
+                2
+            ) AS precioConDescuento
+
+        FROM vuelos v
+
+        INNER JOIN aerolineas a
             ON a.codAerolinea = v.codAerolinea
-         LEFT JOIN promociones p
-            ON p.codAerolinea = v.codAerolinea
-            AND p.estadoPromocion = 'Aprobada'
-            AND p.activoPromocion = 1
-         WHERE v.codVuelo = ?
-           AND v.activoVuelo = 1
-           AND v.asientosDisponibles > 0
-           AND v.fechaSalidaVuelo >= CURDATE()
-         LIMIT 1"
-    );
+
+        LEFT JOIN promociones p
+            ON p.codPromocion = (
+                SELECT p2.codPromocion
+
+                FROM promociones p2
+
+                WHERE p2.codAerolinea = v.codAerolinea
+                  AND p2.estadoPromocion = 'Aprobada'
+                  AND p2.activoPromocion = 1
+
+                ORDER BY
+                    p2.descuentoPromocion DESC,
+                    p2.codPromocion DESC
+
+                LIMIT 1
+            )
+
+        WHERE v.codVuelo = ?
+          AND v.activoVuelo = 1
+          AND a.activoAerolinea = 1
+          AND v.asientosDisponibles > 0
+          AND v.fechaSalidaVuelo >= CURDATE()
+
+        LIMIT 1
+    ");
 
     $consulta->bind_param(
         "i",
@@ -395,40 +454,18 @@ function obtenerVueloUsuario($conexion, $codVuelo)
         ->get_result()
         ->fetch_assoc();
 }
+
+
 // OBTENER VUELO ELEGIDO
 
 function obtenerVueloElegido($conexion, $codVuelo)
 {
-    $consulta = $conexion->prepare(
-        "SELECT
-            v.codVuelo,
-            v.origenVuelo,
-            v.destinoVuelo,
-            v.fechaSalidaVuelo,
-            v.horaSalidaVuelo,
-            v.precioVuelo,
-            v.asientosDisponibles,
-            a.nombreAerolinea
-         FROM vuelos v
-         INNER JOIN aerolineas a
-            ON v.codAerolinea = a.codAerolinea
-        WHERE v.codVuelo = ?
-            AND v.activoVuelo = 1
-            AND v.asientosDisponibles > 0
-            AND v.fechaSalidaVuelo >= CURDATE()"
-    );
-
-    $consulta->bind_param(
-        "i",
+    return obtenerVueloUsuario(
+        $conexion,
         $codVuelo
     );
-
-    $consulta->execute();
-
-    return $consulta
-        ->get_result()
-        ->fetch_assoc();
 }
+
 
 // OBTENER TODOS LOS VUELOS PARA ADMINISTRADOR
 
@@ -463,6 +500,7 @@ function obtenerTodosLosVuelos($conexion)
 
     return $consulta->get_result();
 }
+
 
 // CONTAR TODOS LOS VUELOS PARA ADMINISTRADOR
 
