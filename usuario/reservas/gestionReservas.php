@@ -4,7 +4,7 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
-verificarRol('usuario');
+verificarRol(["usuario", "ceo", "administrador"]);
 require_once __DIR__ . "/../../php/consultasReservas.php";
 
 
@@ -208,7 +208,7 @@ $reservasPaginadas = array_slice(
 
     <link rel="stylesheet" href="../../css/bootstrap.min.css">
     <link rel="stylesheet" href="../../css/bootstrap-icons.css">
-    <link rel="stylesheet" href="../../css/estilos.css">
+    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261207">
     <link rel="stylesheet" href="../../css/progresoReserva.css?v=4">
 
 
@@ -563,7 +563,7 @@ $reservasPaginadas = array_slice(
 
                         <th>Estado</th>
 
-                        <th></th>
+                        <th>Acciones</th>
 
                     </tr>
 
@@ -771,7 +771,7 @@ $reservasPaginadas = array_slice(
                                 echo "$ "
                                     . number_format(
                                         (float) $reserva["precioFinalReserva"],
-                                        0,
+                                        2,
                                         ",",
                                         "."
                                     );

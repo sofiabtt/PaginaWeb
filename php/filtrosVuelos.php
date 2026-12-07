@@ -621,7 +621,6 @@ $vuelosIda =
 $cantidadIda =
     $resultadoIda["cantidad"];
 
-
 // =====================================================
 // BUSCAR VUELOS DE VUELTA
 // =====================================================
@@ -630,43 +629,120 @@ $vuelosVuelta = [];
 
 $cantidadVuelta = 0;
 
+$etapa = $_GET["etapa"] ?? "";
+
+$reservaIda = (int) ($_GET["reservaIda"] ?? 0);
+
 
 if ($tipoViaje === "idaVuelta") {
 
+    // Datos originales del buscador
 
-    $resultadoVuelta = obtenerVuelos(
+    $origenVuelta = $destino;
 
-        $conexion,
+    $destinoVuelta = $origen;
 
-        $destino,
+    $fechaMinimaVuelta = $fechaIda;
 
-        $origen,
-
-        $fechaVuelta,
-
-        $aerolinea,
-
-        $precioMin,
-
-        $precioMax,
-
-        $horario,
-
-        $orden,
-
-        $vuelosPorPagina,
-
-        $fechaIda
-
-    );
+    $buscarVuelta = true;
 
 
-    $vuelosVuelta =
-        $resultadoVuelta["vuelos"];
+    // SI YA RESERVÓ EL VUELO DE IDA
+
+    if ($etapa === "vuelta") {
+
+        $buscarVuelta = false;
+
+        if (
+            $reservaIda > 0
+            && isset($_SESSION["codUsuario"])
+        ) {
+
+            $codUsuario = (int) $_SESSION["codUsuario"];
+
+            $consultaIda = $conexion->prepare("
+                SELECT
+                    V.origenVuelo,
+                    V.destinoVuelo,
+                    V.fechaSalidaVuelo
+
+                FROM reservas R
+
+                INNER JOIN vuelos V
+                    ON R.codVuelo = V.codVuelo
+
+                WHERE R.codReserva = ?
+                  AND R.codUsuario = ?
+                  AND (
+                      R.estadoReserva = 'confirmada'
+                      OR (
+                          R.estadoReserva = 'pendiente de pago'
+                          AND R.fechaReserva >
+                              DATE_SUB(NOW(), INTERVAL 30 MINUTE)
+                      )
+                  )
+            ");
+
+            $consultaIda->bind_param(
+                "ii",
+                $reservaIda,
+                $codUsuario
+            );
+
+            $consultaIda->execute();
+
+            $vueloIda = $consultaIda
+                ->get_result()
+                ->fetch_assoc();
+
+            $consultaIda->close();
 
 
-    $cantidadVuelta =
-        $resultadoVuelta["cantidad"];
+            if ($vueloIda) {
+
+                $origenVuelta =
+                    $vueloIda["destinoVuelo"];
+
+                $destinoVuelta =
+                    $vueloIda["origenVuelo"];
+
+                $fechaMinimaVuelta =
+                    $vueloIda["fechaSalidaVuelo"];
+
+                $buscarVuelta = true;
+
+            }
+
+        }
+
+    }
+
+
+    // OBTENER VUELOS DE VUELTA
+
+    if ($buscarVuelta) {
+
+        $resultadoVuelta = obtenerVuelos(
+            $conexion,
+            $origenVuelta,
+            $destinoVuelta,
+            $fechaVuelta,
+            $aerolinea,
+            $precioMin,
+            $precioMax,
+            $horario,
+            $orden,
+            $vuelosPorPagina,
+            $fechaMinimaVuelta
+        );
+
+        $vuelosVuelta =
+            $resultadoVuelta["vuelos"];
+
+        $cantidadVuelta =
+            $resultadoVuelta["cantidad"];
+
+    }
 
 }
 

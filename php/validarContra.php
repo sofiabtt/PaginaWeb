@@ -5,82 +5,140 @@ session_start();
 require_once __DIR__ . "/conexionBD.php";
 require_once __DIR__ . "/consultasUsuarios.php";
 
-// Si el usuario ya inició sesión, enviarlo al home
+
+// SI EL USUARIO YA INICIÓ SESIÓN
+
 if (isset($_SESSION["codUsuario"])) {
+
     header("Location: " . urlApp("index.php"));
+
     exit();
 }
 
-// Solo aceptar solicitudes POST
+
+// SOLO ACEPTAR SOLICITUDES POST
+
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
+
     header("Location: " . urlApp("inicioSesion.php"));
+
     exit();
 }
 
-// Obtener los datos ingresados
+
+// OBTENER LOS DATOS INGRESADOS
+
 $contrasena = $_POST["contrasena"] ?? "";
+
 $gmail = $_SESSION["gmailIngreso"] ?? "";
 
-// Si no hay un correo guardado, volver al inicio de sesión
+
+// VERIFICAR QUE EXISTA UN CORREO GUARDADO
+
 if ($gmail === "") {
+
     header("Location: " . urlApp("inicioSesion.php"));
+
     exit();
 }
 
-// Buscar el usuario en la base de datos
+
+// BUSCAR USUARIO EN LA BASE DE DATOS
+
 $usuario = obtenerUsuarioPorEmail($conexion, $gmail);
 
-// Verificar la contraseña una sola vez
+
+// VERIFICAR CONTRASEÑA
+
 $contrasenaCorrecta = $usuario &&
-    password_verify($contrasena, $usuario["claveUsuario"]);
+    password_verify(
+        $contrasena,
+        $usuario["claveUsuario"]
+    );
+
 
 if (!$contrasenaCorrecta) {
 
-    // Contraseña incorrecta
-    $destino = urlApp("ingresoContra.php?error=contrasena");
+    $destino = urlApp(
+        "ingresoContra.php?error=contrasena"
+    );
 
 } elseif ((int) $usuario["verificado"] !== 1) {
 
-    // Cuenta sin verificar
-    $destino = urlApp("ingresoContra.php?error=no_verificado");
+    $destino = urlApp(
+        "ingresoContra.php?error=no_verificado"
+    );
 
 } else {
 
-    // Inicio de sesión exitoso
+
+    // INICIO DE SESIÓN EXITOSO
+
     session_regenerate_id(true);
 
     $_SESSION["codUsuario"] = $usuario["codUsuario"];
+
     $_SESSION["nombreUsuario"] = $usuario["nombreUsuario"];
+
     $_SESSION["emailUsuario"] = $usuario["emailUsuario"];
+
     $_SESSION["tipoUsuario"] = $usuario["tipoUsuario"];
 
-    // Por defecto, todos ingresan al home
+
+    // POR DEFECTO TODOS INGRESAN AL HOME
+
     $destino = urlApp("index.php");
 
-    // Si había una reserva pendiente, retomarla
-    if ($usuario["tipoUsuario"] === "usuario") {
 
-        if (
-            isset($_SESSION["reservaTemporal"]) &&
-            isset($_SESSION["reservaTemporal"]["codVuelo"])
-        ) {
+    // RETOMAR RESERVA TEMPORAL PARA CUALQUIER ROL
 
-            $_SESSION["restaurarReservaTemporal"] = true;
+    if (
+        in_array(
+            $usuario["tipoUsuario"],
+            ["usuario", "ceo", "administrador"],
+            true
+        )
+        && isset($_SESSION["reservaTemporal"]["codVuelo"])
+    ) {
 
-            $codVuelo = $_SESSION["reservaTemporal"]["codVuelo"];
+        $_SESSION["restaurarReservaTemporal"] = true;
 
-            $destino = urlApp(
-                "vueloElegido.php?codVuelo=" . urlencode((string) $codVuelo)
-            );
-        }
+        $reserva = $_SESSION["reservaTemporal"];
+
+        $parametros = [
+
+            "codVuelo" => $reserva["codVuelo"],
+
+            "tipoViaje" => $reserva["tipoViaje"] ?? "soloIda",
+
+            "origen" => $reserva["origen"] ?? "",
+
+            "destino" => $reserva["destino"] ?? "",
+
+            "fechaIda" => $reserva["fechaIda"] ?? "",
+
+            "fechaVuelta" => $reserva["fechaVuelta"] ?? "",
+
+            "tramo" => $reserva["tramo"] ?? "ida",
+
+            "reservaIda" => $reserva["reservaIda"] ?? 0
+
+        ];
+
+        $destino = urlApp(
+            "vueloElegido.php?" . http_build_query($parametros)
+        );
     }
 }
 
-// Cerrar conexión
+
+// CERRAR CONEXIÓN
+
 $conexion->close();
 
-// Redirigir
-header("Location: " . $destino);
-exit();
 
-?>
+// REDIRIGIR
+
+header("Location: " . $destino);
+
+exit();

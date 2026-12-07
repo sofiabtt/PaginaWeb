@@ -3714,7 +3714,7 @@ html:has(body.nuvia-navbar) {
     display: flex;
     align-items: center;
 
-    gap: 26px;
+    gap: 16px;
 }
 
 :where(body.nuvia-navbar) .nav-link {
@@ -7467,6 +7467,111 @@ body.nuvia-pago .pago-opcion > i { font-size: 22px !important; }
     }
 
     .tabla-cinco-columnas td {
+        overflow-wrap: anywhere;
+    }
+}
+/* NAVBAR UNIFICADO - ESCRITORIO */
+
+@media (min-width: 1200px) {
+
+    body.nuvia-navbar .navbar-brand {
+        padding-right: 20px;
+    }
+
+    body.nuvia-navbar .navbar-nav-general {
+        flex-wrap: nowrap;
+    }
+
+    body.nuvia-navbar .navbar-nav-general .nav-link {
+        white-space: nowrap;
+        font-family: "Montserrat", sans-serif;
+        font-size: 14px;
+        letter-spacing: 0;
+    }
+
+    body.nuvia-navbar .info-usuario {
+        font-size: 14px;
+        white-space: nowrap;
+    }
+}
+/* =====================================
+   TABLA DE MIS RESERVAS - ESCRITORIO
+===================================== */
+
+@media (min-width: 768px) {
+
+    .gestion-reservas .tabla-contenedor table {
+        width: 100%;
+        table-layout: fixed !important;
+    }
+
+    /* Código */
+
+    .gestion-reservas .tabla-contenedor table th:nth-child(1),
+    .gestion-reservas .tabla-contenedor table td:nth-child(1) {
+        width: 7%;
+    }
+
+    /* Vuelo */
+
+    .gestion-reservas .tabla-contenedor table th:nth-child(2),
+    .gestion-reservas .tabla-contenedor table td:nth-child(2) {
+        width: 28%;
+    }
+
+    /* Salida */
+
+    .gestion-reservas .tabla-contenedor table th:nth-child(3),
+    .gestion-reservas .tabla-contenedor table td:nth-child(3) {
+        width: 15%;
+    }
+
+    /* Precio */
+
+    .gestion-reservas .tabla-contenedor table th:nth-child(4),
+    .gestion-reservas .tabla-contenedor table td:nth-child(4) {
+        width: 17%;
+    }
+
+    /* Estado */
+
+    .gestion-reservas .tabla-contenedor table th:nth-child(5),
+    .gestion-reservas .tabla-contenedor table td:nth-child(5) {
+        width: 15%;
+    }
+
+    /* Acciones */
+
+    .gestion-reservas .tabla-contenedor table th:nth-child(6),
+    .gestion-reservas .tabla-contenedor table td:nth-child(6) {
+        width: 18%;
+    }
+
+    .gestion-reservas .acciones-reserva {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        width: 100%;
+    }
+
+    .gestion-reservas .acciones-reserva .btn {
+        width: 100%;
+        white-space: normal;
+        text-align: center;
+    }
+
+    .gestion-reservas .tiempo-pago {
+        white-space: normal;
+    }
+
+    .gestion-reservas .badge {
+        white-space: normal;
+        max-width: 100%;
+    }
+
+    .gestion-reservas .precio-reserva {
+        white-space: normal;
         overflow-wrap: anywhere;
     }
 }

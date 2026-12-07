@@ -1,7 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../includes/verificarRol.php';
-verificarRol('usuario');
+verificarRol(["usuario", "ceo", "administrador"]);
 
 require_once __DIR__ . "/../php/consultasReservas.php";
 
@@ -22,7 +22,7 @@ $resultado = obtenerHistorialCompras($conexion, $codUsuario);
     <link rel="icon" type="image/png" href="../imagenes/logo.png">
     <link rel="stylesheet" href="../css/bootstrap.min.css">
     <link rel="stylesheet" href="../css/bootstrap-icons.css">
-    <link rel="stylesheet" href="../css/estilos.css">
+    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261207">
 
 
 </head>
@@ -94,7 +94,7 @@ $resultado = obtenerHistorialCompras($conexion, $codUsuario);
                             <td>
                                 $<?php echo number_format(
                                     (float) $compra["precioFinalReserva"],
-                                    0,
+                                    2,
                                     ",",
                                     "."
                                 ); ?>

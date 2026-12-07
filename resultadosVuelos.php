@@ -36,8 +36,8 @@ $seleccionandoVuelta =
 
     <link rel="stylesheet" href="css/bootstrap.min.css">
     <link rel="stylesheet" href="css/bootstrap-icons.css">
+    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261207">
     
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261108">
 
     <link rel="stylesheet" href="css/estilosResultados.css?v=6">
     <link rel="stylesheet" href="css/progresoReserva.css?v=5">
@@ -201,7 +201,7 @@ $seleccionandoVuelta =
 
             </h1>
 
-
+            <?php if ($origen !== "" || $destino !== ""): ?>
             <div class="resumen-vuelo">
 
                 <div class="resumen-aeropuerto">
@@ -310,7 +310,7 @@ $seleccionandoVuelta =
                 </div>
 
             </div>
-
+            <?php endif; ?>
         </div>
 
 
@@ -421,30 +421,28 @@ $seleccionandoVuelta =
                             <input
                                 type="hidden"
                                 name="fechaVuelta"
-                                value="<?php
-
-                                echo htmlspecialchars(
-                                    $fechaVuelta
-                                );
-
-                                ?>
+                                value="<?php echo htmlspecialchars($fechaVuelta); ?>"
+                            >
 
                             <?php if ($etapa !== ""): ?>
+
                                 <input
                                     type="hidden"
                                     name="etapa"
                                     value="<?php echo htmlspecialchars($etapa); ?>"
                                 >
+
                             <?php endif; ?>
 
                             <?php if ($reservaIda > 0): ?>
+
                                 <input
                                     type="hidden"
                                     name="reservaIda"
                                     value="<?php echo $reservaIda; ?>"
                                 >
-                            <?php endif; ?>"
-                            >
+
+                            <?php endif; ?>
 
 
                             <!-- AEROLÍNEA -->
@@ -1148,38 +1146,47 @@ $seleccionandoVuelta =
                                                 </span>
 
 
-                                                <strong>
+                                                <?php if ($vuelo["descuentoPromocion"] > 0): ?>
 
+                                                <div class="mb-1">
 
-                                                    $
+                                                    <span class="badge bg-success">
+                                                        <?php echo $vuelo["descuentoPromocion"]; ?>% OFF
+                                                    </span>
 
+                                                </div>
 
-                                                    <?php
+                                                <div class="text-muted text-decoration-line-through">
 
-                                                    echo number_format(
-                                                        $vuelo[
-                                                            "precioVuelo"
-                                                        ],
-                                                        0,
+                                                    $ <?php echo number_format(
+                                                        $vuelo["precioVuelo"],
+                                                        2,
                                                         ",",
                                                         "."
-                                                    );
+                                                    ); ?>
 
-                                                    ?>
+                                                </div>
 
+                                            <?php endif; ?>
 
-                                                </strong>
+                                            <strong>
+
+                                                $ <?php echo number_format(
+                                                    $vuelo["precioConDescuento"],
+                                                    2,
+                                                    ",",
+                                                    "."
+                                                ); ?>
+
+                                            </strong>
 
 
                                                 <a
-                                                    href="vueloElegido.php?codVuelo=<?php echo $vuelo['codVuelo']; ?>&tramo=ida&tipoViaje=<?php echo urlencode($tipoViaje); ?>&origen=<?php echo urlencode($vuelo["origenVuelo"]); ?>&destino=<?php echo urlencode($vuelo["destinoVuelo"]); ?>&fechaIda=<?php echo urlencode($vuelo["fechaSalidaVuelo"]); ?>&fechaVuelta=<?php echo urlencode($fechaVuelta); ?>"
+                                                    href="vueloElegido.php?codVuelo=<?php echo $vuelo['codVuelo']; ?>&tramo=ida&tipoViaje=<?php echo urlencode($tipoViaje); ?>&origen=<?php echo urlencode($origen); ?>&destino=<?php echo urlencode($destino); ?>&fechaIda=<?php echo urlencode($fechaIda); ?>&fechaVuelta=<?php echo urlencode($fechaVuelta); ?>"
                                                     class="btn btn-nuvia"
                                                 >
-
                                                     Elegir vuelo
-
                                                 </a>
-
 
                                             </div>
 
@@ -1578,31 +1585,43 @@ $seleccionandoVuelta =
                                                     </span>
 
 
-                                                    <strong>
+                                                    <?php if ($vuelo["descuentoPromocion"] > 0): ?>
 
+                                                    <div class="mb-1">
 
-                                                        $
+                                                        <span class="badge bg-success">
+                                                            <?php echo $vuelo["descuentoPromocion"]; ?>% OFF
+                                                        </span>
 
+                                                    </div>
 
-                                                        <?php
+                                                    <div class="text-muted text-decoration-line-through">
 
-                                                        echo number_format(
-                                                            $vuelo[
-                                                                "precioVuelo"
-                                                            ],
-                                                            0,
+                                                        $ <?php echo number_format(
+                                                            $vuelo["precioVuelo"],
+                                                            2,
                                                             ",",
                                                             "."
-                                                        );
+                                                        ); ?>
 
-                                                        ?>
+                                                    </div>
 
+                                                <?php endif; ?>
 
-                                                    </strong>
+                                                <strong>
+
+                                                    $ <?php echo number_format(
+                                                        $vuelo["precioConDescuento"],
+                                                        2,
+                                                        ",",
+                                                        "."
+                                                    ); ?>
+
+                                                </strong>
 
 
                                                     <a
-                                                        href="vueloElegido.php?codVuelo=<?php echo $vuelo['codVuelo']; ?>&tramo=vuelta&tipoViaje=<?php echo urlencode($tipoViaje); ?>&origen=<?php echo urlencode($vuelo["origenVuelo"]); ?>&destino=<?php echo urlencode($vuelo["destinoVuelo"]); ?>&fechaIda=<?php echo urlencode($fechaIda); ?>&fechaVuelta=<?php echo urlencode($fechaVuelta); ?>&etapa=vuelta&reservaIda=<?php echo $reservaIda; ?>"
+                                                        href="vueloElegido.php?codVuelo=<?php echo $vuelo['codVuelo']; ?>&tramo=vuelta&tipoViaje=<?php echo urlencode($tipoViaje); ?>&origen=<?php echo urlencode($origen); ?>&destino=<?php echo urlencode($destino); ?>&fechaIda=<?php echo urlencode($fechaIda); ?>&fechaVuelta=<?php echo urlencode($fechaVuelta); ?>&etapa=vuelta&reservaIda=<?php echo $reservaIda; ?>"
                                                         class="btn btn-nuvia"
                                                     >
                                                         Elegir vuelo

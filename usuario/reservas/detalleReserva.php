@@ -1,7 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
-verificarRol('usuario');
+verificarRol(["usuario", "ceo", "administrador"]);
 
 require_once __DIR__ . "/../../php/consultasReservas.php";
 
@@ -322,7 +322,7 @@ if (!$reserva) {
                     echo number_format(
                         (float)
                         $reserva["precioFinalReserva"],
-                        0,
+                        2,
                         ",",
                         "."
                     );

@@ -1,43 +1,71 @@
 <?php
 
-// Cargar la conexión y la función urlApp()
 require_once __DIR__ . '/../php/conexionBD.php';
 
 if (session_status() === PHP_SESSION_NONE) {
+
     session_start();
 }
 
+
 $estaLogueado = isset($_SESSION["codUsuario"]);
+
 
 if ($estaLogueado) {
 
     $tipoUsuario = $_SESSION["tipoUsuario"];
-    $primerNombre = explode(" ", $_SESSION["nombreUsuario"])[0];
 
-    // Ruta del perfil según el tipo de usuario
+    $primerNombre = explode(
+        " ",
+        $_SESSION["nombreUsuario"]
+    )[0];
+
+
+    // RUTA DEL PERFIL Y PANEL SEGÚN EL ROL
+
     if ($tipoUsuario === "administrador") {
+
         $rutaPerfil = "admin/perfilAdmin.php";
+
+        $rutaPanel = "admin/admin.php";
+
     } elseif ($tipoUsuario === "ceo") {
+
         $rutaPerfil = "ceo/perfilCeo.php";
+
+        $rutaPanel = "ceo/ceo.php";
+
     } else {
+
         $rutaPerfil = "usuario/perfil.php";
+
+        $rutaPanel = null;
     }
 
 } else {
 
     $tipoUsuario = null;
+
     $primerNombre = null;
+
     $rutaPerfil = null;
 
+    $rutaPanel = null;
 }
 
 ?>
 
 <nav class="navbar navbar-expand-xl">
+
     <div class="container-fluid">
 
+
         <!-- LOGO NUVIA -->
-        <a class="navbar-brand" href="<?= htmlspecialchars(urlApp('index.php'), ENT_QUOTES, 'UTF-8') ?>">
+
+        <a
+            class="navbar-brand"
+            href="<?= htmlspecialchars(urlApp('index.php'), ENT_QUOTES, 'UTF-8') ?>"
+        >
 
             <img
                 src="<?= htmlspecialchars(urlApp('imagenes/logo.png'), ENT_QUOTES, 'UTF-8') ?>"
@@ -45,29 +73,35 @@ if ($estaLogueado) {
             >
 
             <h1>Nuvia</h1>
+
         </a>
 
+
         <!-- ACCIONES DEL NAVBAR RESPONSIVE -->
+
         <div class="acciones-navbar-mobile d-xl-none">
 
             <?php if ($estaLogueado) { ?>
 
-                <!-- USUARIO LOGUEADO -->
                 <a
                     class="perfil-navbar-mobile"
                     href="<?= htmlspecialchars(urlApp($rutaPerfil), ENT_QUOTES, 'UTF-8') ?>"
                     aria-label="Ir a mi perfil"
                 >
+
                     <i class="bi bi-person-circle"></i>
 
                     <span>
                         <?= htmlspecialchars($primerNombre, ENT_QUOTES, 'UTF-8') ?>
                     </span>
+
                 </a>
 
             <?php } ?>
 
+
             <!-- MENÚ HAMBURGUESA -->
+
             <button
                 class="navbar-toggler"
                 type="button"
@@ -77,60 +111,112 @@ if ($estaLogueado) {
                 aria-expanded="false"
                 aria-label="Abrir menú de navegación"
             >
+
                 <span class="navbar-toggler-icon"></span>
+
             </button>
 
         </div>
 
-        <div class="collapse navbar-collapse" id="navbarNavAltMarkup">
+
+        <div
+            class="collapse navbar-collapse"
+            id="navbarNavAltMarkup"
+        >
+
 
             <!-- NAVEGACIÓN GENERAL -->
+
             <div class="navbar-nav-general">
 
-                <a class="nav-link" href="<?= htmlspecialchars(urlApp('index.php'), ENT_QUOTES, 'UTF-8') ?>">
+
+                <!-- INICIO -->
+
+                <a
+                    class="nav-link"
+                    href="<?= htmlspecialchars(urlApp('index.php'), ENT_QUOTES, 'UTF-8') ?>"
+                >
                     Inicio
                 </a>
 
-                <?php if ($estaLogueado && $tipoUsuario === "usuario") { ?>
 
-                    <a class="nav-link" href="<?= htmlspecialchars(urlApp('usuario/novedades.php'), ENT_QUOTES, 'UTF-8') ?>">
+                <!-- OPCIONES PARA TODOS LOS USUARIOS LOGUEADOS -->
+
+                <?php if ($estaLogueado) { ?>
+
+
+                    <!-- NOVEDADES -->
+
+                    <a
+                        class="nav-link"
+                        href="<?= htmlspecialchars(urlApp('usuario/novedades.php'), ENT_QUOTES, 'UTF-8') ?>"
+                    >
                         Novedades
                     </a>
 
-                    <a class="nav-link" href="<?= htmlspecialchars(urlApp('usuario/historialCompras.php'), ENT_QUOTES, 'UTF-8') ?>">
+
+                    <!-- HISTORIAL DE COMPRAS -->
+
+                    <a
+                        class="nav-link"
+                        href="<?= htmlspecialchars(urlApp('usuario/historialCompras.php'), ENT_QUOTES, 'UTF-8') ?>"
+                    >
                         Historial de compras
                     </a>
 
-                    <a class="nav-link" href="<?= htmlspecialchars(urlApp('usuario/reservas/gestionReservas.php'), ENT_QUOTES, 'UTF-8') ?>">
+
+                    <!-- MIS RESERVAS -->
+
+                    <a
+                        class="nav-link"
+                        href="<?= htmlspecialchars(urlApp('usuario/reservas/gestionReservas.php'), ENT_QUOTES, 'UTF-8') ?>"
+                    >
                         Mis reservas
                     </a>
 
-                    <a class="nav-link" href="<?= htmlspecialchars(urlApp('index.php#buscador'), ENT_QUOTES, 'UTF-8') ?>">
+
+                    <!-- BUSCAR VUELOS -->
+
+                    <a
+                        class="nav-link"
+                        href="<?= htmlspecialchars(urlApp('index.php#buscador'), ENT_QUOTES, 'UTF-8') ?>"
+                    >
+
                         <i class="bi bi-search"></i>
+
                         Buscar vuelos
+
                     </a>
 
-                <?php } elseif ($estaLogueado && $tipoUsuario === "administrador") { ?>
 
-                    <a class="nav-link" href="<?= htmlspecialchars(urlApp('admin/admin.php'), ENT_QUOTES, 'UTF-8') ?>">
-                        <i class="bi bi-calendar3"></i>
-                        Ir al panel de gestión
-                    </a>
+                    <!-- PANEL DE GESTIÓN: SOLO CEO Y ADMIN -->
 
-                <?php } elseif ($estaLogueado && $tipoUsuario === "ceo") { ?>
+                    <?php if ($rutaPanel !== null) { ?>
 
-                    <a class="nav-link" href="<?= htmlspecialchars(urlApp('ceo/ceo.php'), ENT_QUOTES, 'UTF-8') ?>">
-                        <i class="bi bi-calendar3"></i>
-                        Ir al panel de gestión
-                    </a>
+                        <a
+                            class="nav-link"
+                            href="<?= htmlspecialchars(urlApp($rutaPanel), ENT_QUOTES, 'UTF-8') ?>"
+                        >
+
+                            <i class="bi bi-calendar3"></i>
+
+                            Ir al panel de gestión
+
+                        </a>
+
+                    <?php } ?>
+
 
                 <?php } ?>
 
             </div>
 
+
             <?php if ($estaLogueado) { ?>
 
+
                 <!-- OPCIONES DE CUENTA -->
+
                 <div class="opciones-cuenta dropdown">
 
                     <button
@@ -139,102 +225,122 @@ if ($estaLogueado) {
                         data-bs-toggle="dropdown"
                         aria-expanded="false"
                     >
+
                         <i class="bi bi-person-circle"></i>
-                        Hola, <?= htmlspecialchars($primerNombre) ?>!
+
+                        Hola, <?= htmlspecialchars($primerNombre, ENT_QUOTES, 'UTF-8') ?>!
+
                     </button>
+
 
                     <ul class="menu-usuarios dropdown-menu dropdown-menu-end">
 
-                        <?php if ($tipoUsuario === "administrador") { ?>
 
-                            <li>
-                                <a class="dropdown-item" href="<?= htmlspecialchars(urlApp('admin/perfilAdmin.php'), ENT_QUOTES, 'UTF-8') ?>">
-                                    <i class="bi bi-person"></i>
-                                    Mi perfil
-                                </a>
-                            </li>
-
-                        <?php } elseif ($tipoUsuario === "ceo") { ?>
-
-                            <li>
-                                <a class="dropdown-item" href="<?= htmlspecialchars(urlApp('ceo/perfilCeo.php'), ENT_QUOTES, 'UTF-8') ?>">
-                                    <i class="bi bi-person"></i>
-                                    Mi perfil
-                                </a>
-                            </li>
-
-                        <?php } elseif ($tipoUsuario === "usuario") { ?>
-
-                            <li>
-                                <a class="dropdown-item" href="<?= htmlspecialchars(urlApp('usuario/perfil.php'), ENT_QUOTES, 'UTF-8') ?>">
-                                    <i class="bi bi-person"></i>
-                                    Mi perfil
-                                </a>
-                            </li>
-
-                        <?php } ?>
+                        <!-- MI PERFIL -->
 
                         <li>
-                            <hr class="dropdown-divider">
+
+                            <a
+                                class="dropdown-item"
+                                href="<?= htmlspecialchars(urlApp($rutaPerfil), ENT_QUOTES, 'UTF-8') ?>"
+                            >
+
+                                <i class="bi bi-person"></i>
+
+                                Mi perfil
+
+                            </a>
+
                         </li>
 
+
                         <li>
-                            <a class="dropdown-item" href="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>">
+
+                            <hr class="dropdown-divider">
+
+                        </li>
+
+
+                        <!-- CERRAR SESIÓN -->
+
+                        <li>
+
+                            <a
+                                class="dropdown-item"
+                                href="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>"
+                            >
+
                                 <i class="bi bi-box-arrow-right"></i>
+
                                 Cerrar sesión
+
                             </a>
+
                         </li>
 
                     </ul>
 
                 </div>
 
+
                 <!-- OPCIONES PARA CELULAR -->
+
                 <div class="usuario-mobile">
 
-                    <?php if ($tipoUsuario === "usuario") { ?>
+                    <a
+                        class="nav-link"
+                        href="<?= htmlspecialchars(urlApp($rutaPerfil), ENT_QUOTES, 'UTF-8') ?>"
+                    >
 
-                        <a class="nav-link" href="<?= htmlspecialchars(urlApp('usuario/perfil.php'), ENT_QUOTES, 'UTF-8') ?>">
-                            <i class="bi bi-person"></i>
-                            Mi perfil
-                        </a>
+                        <i class="bi bi-person"></i>
 
-                    <?php } elseif ($tipoUsuario === "administrador") { ?>
+                        Mi perfil
 
-                        <a class="nav-link" href="<?= htmlspecialchars(urlApp('admin/perfilAdmin.php'), ENT_QUOTES, 'UTF-8') ?>">
-                            <i class="bi bi-person"></i>
-                            Mi perfil
-                        </a>
+                    </a>
 
-                    <?php } elseif ($tipoUsuario === "ceo") { ?>
 
-                        <a class="nav-link" href="<?= htmlspecialchars(urlApp('ceo/perfilCeo.php'), ENT_QUOTES, 'UTF-8') ?>">
-                            <i class="bi bi-person"></i>
-                            Mi perfil
-                        </a>
+                    <a
+                        class="nav-link"
+                        href="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>"
+                    >
 
-                    <?php } ?>
-
-                    <a class="nav-link" href="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>">
                         <i class="bi bi-box-arrow-right"></i>
+
                         Cerrar sesión
+
                     </a>
 
                 </div>
 
+
             <?php } else { ?>
 
+
                 <!-- USUARIO NO REGISTRADO -->
+
                 <div class="opciones-acceso">
 
-                    <a class="nav-link btn-iniciosesion" href="<?= htmlspecialchars(urlApp('inicioSesion.php'), ENT_QUOTES, 'UTF-8') ?>">
+                    <a
+                        class="nav-link btn-iniciosesion"
+                        href="<?= htmlspecialchars(urlApp('inicioSesion.php'), ENT_QUOTES, 'UTF-8') ?>"
+                    >
+
                         <i class="bi bi-person-check"></i>
+
                         Iniciar sesión
+
                     </a>
 
-                    <a class="nav-link btn-registro" href="<?= htmlspecialchars(urlApp('registro.php'), ENT_QUOTES, 'UTF-8') ?>">
+
+                    <a
+                        class="nav-link btn-registro"
+                        href="<?= htmlspecialchars(urlApp('registro.php'), ENT_QUOTES, 'UTF-8') ?>"
+                    >
+
                         <i class="bi bi-person-plus"></i>
+
                         Registrate
+
                     </a>
 
                 </div>
@@ -242,5 +348,7 @@ if ($estaLogueado) {
             <?php } ?>
 
         </div>
+
     </div>
+
 </nav>

@@ -397,7 +397,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         if (
             !isset($_SESSION["codUsuario"])
             || !isset($_SESSION["tipoUsuario"])
-            || $_SESSION["tipoUsuario"] !== "usuario"
+            || !in_array(
+            $_SESSION["tipoUsuario"] ?? null,
+            ["usuario", "ceo", "administrador"],
+            true
+        )
         ) {
 
             $_SESSION["restaurarReservaTemporal"] = true;
@@ -1584,7 +1588,11 @@ $precioTotal = round($totalPasajeros * $precioConDescuento, 2);
                             echo (
                                 !isset($_SESSION["codUsuario"])
                                 || !isset($_SESSION["tipoUsuario"])
-                                || $_SESSION["tipoUsuario"] !== "usuario"
+                                || !in_array(
+                                $_SESSION["tipoUsuario"] ?? null,
+                                ["usuario", "ceo", "administrador"],
+                                true
+                            )
                             )
                                 ? '#necesitas-registrarte'
                                 : '';

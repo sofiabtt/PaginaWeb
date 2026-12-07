@@ -1,7 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
-verificarRol('usuario');
+verificarRol(["usuario", "ceo", "administrador"]);
 
 include "../../php/consultasReservas.php";
 

@@ -5,7 +5,7 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
-verificarRol('usuario');
+verificarRol(["usuario", "ceo", "administrador"]);
 
 require_once __DIR__ . "/../../php/consultasReservas.php";
 
@@ -47,6 +47,8 @@ if ($id <= 0) {
     header("Location: gestionReservas.php");
     exit();
 }
+
+cancelarReservasVencidas($conexion);
 
 $reserva = obtenerDetalleReserva($conexion, $id, $codUsuario);
 
@@ -120,15 +122,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["csrf"])) {
             $error = "Esta reserva ya no está disponible para pagar.";
         }
     } else {
-        //Confirmar la reserva (solo si sigue pendiente de pago)
-        $actualizar = $conexion->prepare(
-            "UPDATE reservas SET estadoReserva = 'confirmada'
-             WHERE codReserva = ? AND codUsuario = ? AND estadoReserva = 'pendiente de pago'"
+        // CONFIRMAR LA RESERVA
+
+        $confirmada = confirmarReserva(
+            $conexion,
+            $id,
+            $codUsuario
         );
-        $actualizar->bind_param("ii", $id, $codUsuario);
-        $actualizar->execute();
-        $confirmada = $actualizar->affected_rows === 1;
-        $actualizar->close();
 
         if (!$confirmada) {
             $error = "No se pudo procesar el pago. Verificá la reserva e intentá otra vez.";
@@ -192,7 +192,7 @@ $queryVolver = $contexto ? "?" . http_build_query($contexto) : "";
     <link rel="icon" type="image/png" href="../../imagenes/logo.png">
     <link rel="stylesheet" href="../../css/bootstrap.min.css">
     <link rel="stylesheet" href="../../css/bootstrap-icons.css">
-    <link rel="stylesheet" href="../../css/estilos.css">
+    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261207">
 </head>
 <body class="nuvia-pago nuvia-navbar">
     <?php include __DIR__ . "/../../includes/navbar.php"; ?>
@@ -226,7 +226,7 @@ $queryVolver = $contexto ? "?" . http_build_query($contexto) : "";
                 <div class="pago-resumen-total">
                     <dt>Total a pagar</dt>
                     <dd class="pago-total">
-                        $<?= number_format((float) $reserva["precioFinalReserva"], 0, ",", ".") ?>
+                        $<?= number_format((float) $reserva["precioFinalReserva"], 2, ",", ".") ?>
                     </dd>
                 </div>
             </dl>
@@ -378,7 +378,7 @@ $queryVolver = $contexto ? "?" . http_build_query($contexto) : "";
                     </p>
 
                     <button class="pago-boton" type="submit">
-                        Pagar $<?= number_format((float) $reserva["precioFinalReserva"], 0, ",", ".") ?>
+                        Pagar $<?= number_format((float) $reserva["precioFinalReserva"], 2, ",", ".") ?>
                     </button>
                 </form>
             <?php endif; ?>

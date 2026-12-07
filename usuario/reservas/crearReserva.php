@@ -1,7 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
-verificarRol('usuario');
+verificarRol(["usuario", "ceo", "administrador"]);
 
 include "../../php/consultasReservas.php";
 
@@ -15,18 +15,18 @@ mysqli_report(
 // =====================================
 
 if (
-    !isset($_SESSION["codUsuario"]) ||
-    !isset($_SESSION["tipoUsuario"]) ||
-    $_SESSION["tipoUsuario"] !== "usuario"
+    !isset($_SESSION["codUsuario"])
+    || !in_array(
+        $_SESSION["tipoUsuario"] ?? null,
+        ["usuario", "ceo", "administrador"],
+        true
+    )
 ) {
 
-    header(
-        "Location: ../../inicioSesion.php"
-    );
+    header("Location: ../../inicioSesion.php");
 
     exit();
 }
-
 
 // =====================================
 // VERIFICAR RESERVA TEMPORAL
@@ -138,7 +138,6 @@ unset($_SESSION["reservaTemporal"]);
 
 unset($_SESSION["crearReservaDesdeVuelo"]);
 
-
 // =====================================
 // IDA Y VUELTA - RESERVA DE IDA
 // =====================================
@@ -147,13 +146,6 @@ if (
     $tipoViaje === "idaVuelta"
     && $tramo === "ida"
 ) {
-
-    /*
-        Ya reservamos la ida.
-
-        Ahora mandamos al usuario a elegir
-        el vuelo de vuelta.
-    */
 
     $url =
         "../../resultadosVuelos.php"
@@ -166,14 +158,10 @@ if (
         . "&reservaIda=" . $codReserva
         . "#vuelo-vuelta";
 
-    header(
-        "Location: " . $url
-    );
+    header("Location: " . $url);
 
     exit();
 }
-
-
 // =====================================
 // IDA Y VUELTA - RESERVA DE VUELTA
 // =====================================
