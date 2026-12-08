@@ -1,4 +1,9 @@
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
+controlarEnvioFormulario();
+
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('ceo');
@@ -50,14 +55,16 @@ if (!$promocion) {
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
-    $descripcion = trim($_POST["descripcion"]);
-    $descuento = $_POST["descuento"];
+    $descripcion = trim(($_POST["descripcion"] ?? ""));
+    $descuento = ($_POST["descuento"] ?? "");
 
 
     if (empty($descripcion) || empty($descuento)) {
 
         $error = "Debe completar todos los campos.";
 
+    } elseif (($error = primerError(validarTexto($descripcion, 200), validarEnteroPositivo($descuento, 100))) !== "") {
+        // Mostrar el error en el formulario.
     } elseif ($descuento <= 0) {
 
         $error = "El descuento debe ser mayor a 0.";
@@ -151,6 +158,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
 
             <form method="POST">
+                <?= campoTokenFormulario() ?>
 
 
                 <!-- DESCRIPCIÓN -->
@@ -176,7 +184,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                         echo isset($_POST["descripcion"])
                             ? htmlspecialchars(
-                                $_POST["descripcion"]
+                                ($_POST["descripcion"] ?? "")
                             )
                             : htmlspecialchars(
                                 $promocion["descripcionPromocion"]
@@ -211,7 +219,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                             echo isset($_POST["descuento"])
                                 ? htmlspecialchars(
-                                    $_POST["descuento"]
+                                    ($_POST["descuento"] ?? "")
                                 )
                                 : htmlspecialchars(
                                     $promocion["descuentoPromocion"]

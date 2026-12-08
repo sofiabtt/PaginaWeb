@@ -1,7 +1,12 @@
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
+controlarEnvioFormulario();
 
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
+
+ini_set('display_errors', 0);
+ini_set('display_startup_errors', 0);
 error_reporting(E_ALL);
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
@@ -115,8 +120,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["csrf"])) {
         $error = "Seleccioná un medio de pago.";
     } elseif (!isset($entidades[$metodoSeleccionado][$entidad])) {
         $error = "Elegí una opción de la lista para continuar con el pago.";
-    } elseif ($dato === "") {
-        $error = "Completá todos los datos del medio de pago.";
+    } elseif (validarTexto($dato, 100) !== "") {
+        $error = validarTexto($dato, 100);
     } elseif (!$esPendiente) {
         if ($reserva["estadoReserva"] !== "confirmada") {
             $error = "Esta reserva ya no está disponible para pagar.";
@@ -257,6 +262,7 @@ $queryVolver = $contexto ? "?" . http_build_query($contexto) : "";
 
             <?php else: ?>
                 <form method="POST" action="pagarReserva.php">
+                    <?= campoTokenFormulario() ?>
                     <input type="hidden" name="id" value="<?= (int) $id ?>">
                     <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION["csrfPago"]) ?>">
                     <?php foreach ($contexto as $clave => $valor): ?>

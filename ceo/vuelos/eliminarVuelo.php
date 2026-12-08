@@ -1,4 +1,9 @@
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
+controlarEnvioFormulario();
+
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('ceo');
@@ -141,6 +146,7 @@ require_once __DIR__ . "/../../php/conexionBD.php";
         </p>
 
         <form method="POST">
+            <?= campoTokenFormulario() ?>
 
             <div class="perfil-acciones">
 

@@ -1,6 +1,13 @@
 <?php
+require_once __DIR__ . "/../php/controlEnvios.php";
+controlarEnvioFormulario();
 
-session_start();
+require_once __DIR__ . "/../php/validaciones.php";
+validarEstructuraSolicitud();
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
@@ -43,7 +50,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     // NOMBRE Y APELLIDO
 
-    if (!preg_match("/^[\p{L}]+(?:[-'’][\p{L}]+)*(?: +[\p{L}]+(?:[-'’][\p{L}]+)*)+$/u", $nombreApellido)) {
+    if (validarNombre($nombreApellido) !== "") {
 
         $errorNombre = true;
 
@@ -66,7 +73,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     // CONTRASEÑA
 
     if (
-        strlen($contrasena) < 6
+        validarContrasena($contrasena) !== ""
         || !preg_match('/[A-Z]/', $contrasena)
         || !preg_match('/[0-9]/', $contrasena)
     ) {
@@ -152,7 +159,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
        VALIDAR GMAIL
     ========================= */
 
-    if (!filter_var($gmail, FILTER_VALIDATE_EMAIL)) {
+    if (validarEmail($gmail) !== "") {
 
         echo "El correo electrónico no es válido.";
         exit();

@@ -1,4 +1,9 @@
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
+controlarEnvioFormulario();
+
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('administrador');
@@ -10,23 +15,19 @@ $error = "";
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
-    $texto = $_POST["textoNovedad"];
-    $fechaPublicacion = $_POST["fechaPublicacionNovedad"];
-    $fechaExpiracion = $_POST["fechaExpiracionNovedad"];
+    $texto = ($_POST["textoNovedad"] ?? "");
+    $fechaPublicacion = ($_POST["fechaPublicacionNovedad"] ?? "");
+    $fechaExpiracion = ($_POST["fechaExpiracionNovedad"] ?? "");
 
-    if (empty($texto) || empty($fechaPublicacion) || empty($fechaExpiracion)) {
-
-        die("Todos los campos son obligatorios.");
-
-    }
-
-    if ($fechaExpiracion < $fechaPublicacion) {
+    if (($error = primerError(validarTexto(trim($texto), 200), validarFecha($fechaPublicacion), validarFecha($fechaExpiracion))) !== "") {
+        // Mostrar el error en el formulario.
+    } elseif ($fechaExpiracion < $fechaPublicacion) {
 
         $error = "La fecha de expiración no puede ser anterior a la fecha de publicación.";
 
     }
 
-    if (strtotime($fechaPublicacion) < strtotime(date("Y-m-d"))) {
+    if ($error === "" && strtotime($fechaPublicacion) < strtotime(date("Y-m-d"))) {
 
         $error = "La fecha de publicación no puede ser anterior a la fecha actual.";
 
@@ -84,6 +85,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         <section class="tabla-contenedor">
 
             <form method="POST">
+                <?= campoTokenFormulario() ?>
                 <?php if (!empty($error)) { ?>
                       <div class="alert alert-danger" role="alert">
                         <?php echo $error; ?>

@@ -1,6 +1,13 @@
 <?php
+require_once __DIR__ . "/controlEnvios.php";
+controlarEnvioFormulario();
 
-session_start();
+require_once __DIR__ . "/../php/validaciones.php";
+validarEstructuraSolicitud();
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 require_once __DIR__ . "/conexionBD.php";
 require_once __DIR__ . "/consultasUsuarios.php";
@@ -65,7 +72,7 @@ $usuario = obtenerUsuarioPorEmail($conexion, $gmail);
 
 // VERIFICAR CONTRASEÑA
 
-$contrasenaCorrecta = $usuario &&
+$contrasenaCorrecta = strlen($contrasena) <= 72 && $usuario && !empty($usuario["claveUsuario"]) &&
     password_verify(
         $contrasena,
         $usuario["claveUsuario"]

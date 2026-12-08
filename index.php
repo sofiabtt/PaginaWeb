@@ -1,6 +1,6 @@
 <?php
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+ini_set('display_errors', 0);
 
 session_start();
 
@@ -284,7 +284,7 @@ $consultaOrigenes = $conexion->query("
 
                     <img
                         src="imagenes/brasil.jpg"
-                        alt=""
+                        alt="Brasil, Río de Janeiro" title="Brasil, Río de Janeiro"
                     >
 
                     <span class="titulo-tarjeta">
@@ -305,7 +305,7 @@ $consultaOrigenes = $conexion->query("
 
                     <img
                         src="imagenes/bsas.jpg"
-                        alt=""
+                        alt="Argentina, Buenos Aires" title="Argentina, Buenos Aires"
                     >
 
                     <span class="titulo-tarjeta">
@@ -326,7 +326,7 @@ $consultaOrigenes = $conexion->query("
 
                     <img
                         src="imagenes/madrid.jpg"
-                        alt=""
+                        alt="España, Madrid" title="España, Madrid"
                     >
 
                     <span class="titulo-tarjeta">
@@ -347,7 +347,7 @@ $consultaOrigenes = $conexion->query("
 
                     <img
                         src="imagenes/roma.jpg"
-                        alt=""
+                        alt="Italia, Roma" title="Italia, Roma"
                     >
 
                     <span class="titulo-tarjeta">

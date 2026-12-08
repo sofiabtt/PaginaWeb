@@ -1,4 +1,9 @@
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
+controlarEnvioFormulario();
+
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('administrador');
@@ -69,7 +74,8 @@ require_once __DIR__ . '/../../php/paginacion.php';
 $consulta = obtenerPromocionesActivas($conexion);
 
 if (!$consulta) {
-    die("Error al cargar las promociones: " . $conexion->error);
+    error_log($conexion->error);
+    exit("No se pudieron cargar las promociones.");
 }
 
 // Guardar las promociones
@@ -135,7 +141,7 @@ $promociones = array_slice(
         <?php } ?>
 
         <!-- TABLA DE PROMOCIONES -->
-        <section class="tabla-contenedor">
+        <section class="tabla-contenedor tabla-tarjetas">
             <div class="table-responsive">
                 <table class="table align-middle tabla-promociones">
                     <thead>
@@ -203,12 +209,12 @@ $promociones = array_slice(
                                     </td>
 
                                     <!-- ACCIONES -->
-                                    <td data-label="Acciones">
+                                    <td data-label="Acciones" class="acciones-tabla">
 
                                         <!-- VER DETALLE -->
                                         <button
                                             type="button"
-                                            class="btn btn-sm btn-outline-primary"
+                                            class="btn btn-sm btn-outline-secondary"
                                             data-bs-toggle="modal"
                                             data-bs-target="#detallePromocion<?php echo (int) $promocion["codPromocion"]; ?>"
                                             aria-label="Ver detalle de la promoción <?php echo (int) $promocion["codPromocion"]; ?>"
@@ -222,6 +228,7 @@ $promociones = array_slice(
 
                                             <!-- APROBAR -->
                                             <form method="POST" class="d-inline">
+                                                <?= campoTokenFormulario() ?>
                                                 <input
                                                     type="hidden"
                                                     name="codPromocion"
@@ -246,6 +253,7 @@ $promociones = array_slice(
 
                                             <!-- RECHAZAR -->
                                             <form method="POST" class="d-inline">
+                                                <?= campoTokenFormulario() ?>
                                                 <input
                                                     type="hidden"
                                                     name="codPromocion"
@@ -396,6 +404,7 @@ $promociones = array_slice(
 
                                 <!-- RECHAZAR -->
                                 <form method="POST">
+                                    <?= campoTokenFormulario() ?>
                                     <input
                                         type="hidden"
                                         name="codPromocion"
@@ -416,6 +425,7 @@ $promociones = array_slice(
 
                                 <!-- APROBAR -->
                                 <form method="POST">
+                                    <?= campoTokenFormulario() ?>
                                     <input
                                         type="hidden"
                                         name="codPromocion"

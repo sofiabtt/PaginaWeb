@@ -1,4 +1,9 @@
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
+controlarEnvioFormulario();
+
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('ceo');
@@ -40,22 +45,22 @@ if (!$vuelo || $vuelo["activoVuelo"] != 1) {
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     $origen =
-        trim($_POST["origen"]);
+        trim(($_POST["origen"] ?? ""));
 
     $destino =
-        trim($_POST["destino"]);
+        trim(($_POST["destino"] ?? ""));
 
     $fecha =
-        $_POST["fecha"];
+        ($_POST["fecha"] ?? "");
 
     $hora =
-        $_POST["hora"];
+        ($_POST["hora"] ?? "");
 
     $precio =
-        $_POST["precio"];
+        ($_POST["precio"] ?? "");
 
     $asientos =
-        $_POST["asientos"];
+        ($_POST["asientos"] ?? "");
 
 
     // VALIDACIONES
@@ -71,6 +76,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         $error = "Debe completar todos los campos.";
 
+    } elseif (($error = primerError(validarTexto($origen, 200), validarTexto($destino, 200), validarFecha($fecha), validarHora($hora), validarPrecio($precio), validarEnteroPositivo($asientos))) !== "") {
+        // Mostrar el error en el formulario.
     } elseif ($origen == $destino) {
 
         $error = "El origen y el destino no pueden ser iguales.";
@@ -186,6 +193,7 @@ if (!$consultaAeropuertos || !$consultaAeropuertosDestino) {
 
 
             <form method="POST">
+                <?= campoTokenFormulario() ?>
 
                 <!-- ORIGEN Y DESTINO -->
 

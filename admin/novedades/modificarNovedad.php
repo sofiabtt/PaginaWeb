@@ -1,4 +1,9 @@
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
+controlarEnvioFormulario();
+
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('administrador');
@@ -28,8 +33,7 @@ if ($novedad && $_SERVER["REQUEST_METHOD"] == "POST") {
     $fechaPublicacion = $_POST["fechaPublicacionNovedad"] ?? "";
     $fechaExpiracion = $_POST["fechaExpiracionNovedad"] ?? "";
 
-    if (empty($texto) || empty($fechaPublicacion) || empty($fechaExpiracion)) {
-        $error = "Todos los campos son obligatorios.";
+    if (($error = primerError(validarTexto($texto, 200), validarFecha($fechaPublicacion), validarFecha($fechaExpiracion))) !== "") {
 
     } elseif (mb_strlen($texto) > 200) {
         $error = "El texto no puede superar los 200 caracteres.";
@@ -98,6 +102,7 @@ if ($novedad && $_SERVER["REQUEST_METHOD"] == "POST") {
 
             <?php if ($novedad) { ?>
                 <form method="POST">
+                    <?= campoTokenFormulario() ?>
 
                     <?php if (!empty($error)) { ?>
                         <div class="alert alert-danger" role="alert">

@@ -67,17 +67,17 @@ Antes de entregar, revisá **cada punto** de esta lista. Si algo no se cumple, e
 - [X] Todos los campos obligatorios están validados **en el servidor** (no solo en el navegador).
 - [X] Los errores se muestran al lado del campo que falla y no se pierde lo que el usuario ya cargó.
 - [X] Emails, números y fechas se validan con su formato.
-- [ ] No se puede romper el sistema mandando datos vacíos, muy largos o con caracteres raros.
-- [ ] No se puede enviar el mismo formulario dos veces por doble clic.
+- [X] No se puede romper el sistema mandando datos vacíos, muy largos o con caracteres raros.
+- [X] No se puede enviar el mismo formulario dos veces por doble clic.
 
 ## 8. Seguridad mínima
 
-- [ ] Las contraseñas están hasheadas en la base de datos, nunca en texto plano.
-- [ ] Las páginas privadas no se pueden abrir sin estar logueado (probá pegando la URL directa en una ventana de incógnito).
-- [ ] Un usuario no puede ver ni editar datos de otro usuario cambiando el ID en la URL.
-- [ ] Las consultas usan sentencias preparadas (nada de concatenar SQL).
-- [ ] El contenido cargado por usuarios se escapa al mostrarlo (sin XSS).
-- [ ] El logout funciona y cierra realmente la sesión.
+- [X] Las contraseñas están hasheadas en la base de datos, nunca en texto plano.
+- [X] Las páginas privadas no se pueden abrir sin estar logueado (probá pegando la URL directa en una ventana de incógnito).
+- [X] Un usuario no puede ver ni editar datos de otro usuario cambiando el ID en la URL.
+- [X] Las consultas usan sentencias preparadas (nada de concatenar SQL).
+- [X] El contenido cargado por usuarios se escapa al mostrarlo (sin XSS).
+- [X] El logout funciona y cierra realmente la sesión.
 
 ## 9. Visual y responsive
 

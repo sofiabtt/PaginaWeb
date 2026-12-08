@@ -1,4 +1,9 @@
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
+controlarEnvioFormulario();
+
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('ceo');
@@ -165,6 +170,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
 
             <form method="POST">
+                <?= campoTokenFormulario() ?>
 
 
                 <div class="perfil-acciones">

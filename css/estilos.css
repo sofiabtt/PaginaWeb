@@ -2063,28 +2063,51 @@ html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
         padding: 10px 0;
     }
 
+    :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) #buscador-ing-datos {
+        border-radius: 20px;
+        overflow: hidden;
+    }
+
     :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) #buscador-ing-datos .row {
         display: grid;
         grid-template-columns: 1fr 1fr;
+        margin: 0;
+        gap: 0;
     }
 
     :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) #buscador-ing-datos .row > div {
         width: 100%;
         max-width: 100%;
         min-width: 0;
+        padding: 0;
     }
 
-    :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) .form-control {
+    :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) #buscador-ing-datos .form-control {
         width: 100%;
         min-width: 0;
-        border-right: none;
+        height: 60px;
+        border: none;
+        border-radius: 0;
+        padding: 0 18px;
+    }
+
+    :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) #buscador-ing-datos .row > div:nth-child(odd) {
+        border-right: 1px solid #ddd;
+    }
+
+    :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) #buscador-ing-datos .row > div:nth-child(-n+2) {
         border-bottom: 1px solid #ddd;
     }
 
-    :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) .buscar {
-        height: 55px;
+    :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) #buscador-ing-datos .buscar {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 60px;
+        border-radius: 0;
+        margin: 0;
     }
-
     /* DESTINOS */
 
     :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) .destinos-destacados {
@@ -5793,11 +5816,18 @@ body.nuvia-pago .pago-opcion > i { font-size: 22px !important; }
         width: 100%;
     }
 
-    .encabezado-contenido > div:last-child {
+    .encabezado-contenido > div:last-child:not(:only-child) {
         display: flex;
         flex-direction: row;
         flex-wrap: wrap;
         gap: 10px;
+    }
+
+    .encabezado-contenido > div:only-child {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
     }
 
     .encabezado-contenido > div:last-child a {
@@ -5944,107 +5974,56 @@ body.nuvia-pago .pago-opcion > i { font-size: 22px !important; }
 
 
 /* =====================================
-   ANCHO DE COLUMNAS - ESCRITORIO
+   TABLAS GENERALES - ESCRITORIO
 ===================================== */
 
 @media (min-width: 1277px) {
+
+    .tabla-contenedor {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow-x: auto;
+    }
 
     .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table {
         width: 100%;
-        table-layout: fixed;
+        table-layout: auto;
     }
 
-    /* Código */
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table th:nth-child(1),
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table td:nth-child(1) {
-        width: 5%;
-    }
-
-    /* Origen */
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table th:nth-child(2),
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table td:nth-child(2) {
-        width: 16%;
-    }
-
-    /* Destino */
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table th:nth-child(3),
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table td:nth-child(3) {
-        width: 16%;
-    }
-
-    /* Fecha */
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table th:nth-child(4),
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table td:nth-child(4) {
-        width: 8%;
-    }
-
-    /* Hora */
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table th:nth-child(5),
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table td:nth-child(5) {
-        width: 5%;
-    }
-
-    /* Precio */
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table th:nth-child(6),
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table td:nth-child(6) {
-        width: 8%;
-    }
-
-    /* Asientos */
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table th:nth-child(7),
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table td:nth-child(7) {
-        width: 9%;
-    }
-
-    /* Acciones */
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table th:nth-child(8),
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table td:nth-child(8) {
-        width: 19%;
-    }
-
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table th,
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table td {
+    .tabla-contenedor table th {
         padding: 12px 8px;
         vertical-align: middle;
-    }
-
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table td {
-        overflow-wrap: break-word;
-    }
-
-    .tabla-contenedor .acciones-tabla {
         white-space: nowrap;
     }
 
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table td.acciones-tabla {
-    white-space: nowrap;
-    padding-left: 4px;
-    padding-right: 4px;
+    .tabla-contenedor table td {
+        padding: 12px 8px;
+        vertical-align: middle;
+        white-space: normal;
+        overflow-wrap: normal;
+        word-break: normal;
     }
 
-    .tabla-contenedor:not(.tabla-ocupacion):not(.tabla-reporte-ventas) table td.acciones-tabla .btn {
-        margin: 1px;
-    }
-
-}
-
-
-/* =====================================
-   ACCIONES DE TABLAS - ESCRITORIO
-===================================== */
-
-@media (min-width: 1277px) {
-
-    .tabla-contenedor .acciones-tabla {
-        white-space: nowrap;
-        min-width: 200px;
+    .tabla-contenedor table td.acciones-tabla {
+        white-space: normal;
+        min-width: 0;
+        padding-left: 4px;
+        padding-right: 4px;
     }
 
     .tabla-contenedor .acciones-tabla .btn {
         display: inline-flex;
         align-items: center;
+        justify-content: center;
         white-space: nowrap;
         margin: 2px;
+        gap: 4px;
+    }
+
+    .tabla-contenedor .acciones-tabla form {
+        display: inline-block;
+        margin: 0;
     }
 
 }
@@ -7428,48 +7407,7 @@ body.nuvia-pago .pago-opcion > i { font-size: 22px !important; }
     border-radius: 9px;
     color: #9b2c2c;
 }
-/* =====================================
-   TABLAS DE CINCO COLUMNAS
-===================================== */
 
-@media (min-width: 768px) {
-
-    .tabla-cinco-columnas table {
-        width: 100%;
-        table-layout: auto !important;
-    }
-
-    .tabla-cinco-columnas th:nth-child(1) {
-        width: 8%;
-    }
-
-    .tabla-cinco-columnas th:nth-child(2) {
-        width: 35%;
-    }
-
-    .tabla-cinco-columnas th:nth-child(3),
-    .tabla-cinco-columnas th:nth-child(4) {
-        width: 15%;
-    }
-
-    .tabla-cinco-columnas th:nth-child(5) {
-        width: 27%;
-    }
-
-    .tabla-cinco-columnas .acciones-tabla {
-        white-space: normal !important;
-        min-width: 0;
-    }
-
-    .tabla-cinco-columnas .acciones-tabla .btn {
-        margin: 3px 2px;
-        white-space: nowrap;
-    }
-
-    .tabla-cinco-columnas td {
-        overflow-wrap: anywhere;
-    }
-}
 /* NAVBAR UNIFICADO - ESCRITORIO */
 
 @media (min-width: 1200px) {

@@ -1,4 +1,9 @@
 <?php
+require_once __DIR__ . "/../php/controlEnvios.php";
+controlarEnvioFormulario();
+
+require_once __DIR__ . "/../php/validaciones.php";
+validarEstructuraSolicitud();
 
 require_once __DIR__ . '/../includes/verificarRol.php';
 verificarRol('usuario');
@@ -12,16 +17,18 @@ $error = null;
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    $nombre = $_POST["nombreUsuario"] ?? "";
-    $email = $_POST["emailUsuario"] ??"";
-    $telefono = $_POST["telefonoUsuario"] ?? "";
+    $nombre = obtenerTexto($_POST["nombreUsuario"] ?? "");
+    $email = obtenerTexto($_POST["emailUsuario"] ??"");
+    $telefono = obtenerTexto($_POST["telefonoUsuario"] ?? "");
     $claveNueva = $_POST["claveNueva"] ?? "";
     $confirmarClave = $_POST["confirmarClave"] ?? "";
 
     //Validar si la contraseña se cargó
-    if($claveNueva !== "" && strlen($claveNueva) < 8) {
+    if (($error = primerError(validarNombre(trim($nombre)), validarEmail(trim($email)), validarTelefono(trim($telefono)))) !== "") {
+        // Mostrar el error.
+    } elseif ($claveNueva !== "" && validarContrasena($claveNueva, 8, false) !== "") {
 
-        $error = "La contraseña debe tener al menos 8 caracteres.";
+        $error = "La contraseña debe tener entre 8 y 72 bytes.";
 
     } elseif($claveNueva !== $confirmarClave) {
 
@@ -136,6 +143,7 @@ $usuario = obtenerPerfilUsuario(
 
                     <!--Formulario-->
                     <form method="POST" class="text-start">
+                        <?= campoTokenFormulario() ?>
 
                         <div class="row g-4">
 
@@ -151,7 +159,7 @@ $usuario = obtenerPerfilUsuario(
                                         <i class="bi bi-person"></i>
                                     </span>
 
-                                    <input type="text" class="form-control" id="nombreUsuario" name="nombreUsuario" value="<?php echo htmlspecialchars($usuario["nombreUsuario"]); ?>" required>
+                                    <input maxlength="100" type="text" class="form-control" id="nombreUsuario" name="nombreUsuario" value="<?php echo htmlspecialchars($usuario["nombreUsuario"]); ?>" required>
 
                                 </div>
 
@@ -169,7 +177,7 @@ $usuario = obtenerPerfilUsuario(
                                         <i class="bi bi-envelope"></i>
                                     </span>
 
-                                    <input type="email" class="form-control" id="emailUsuario" name="emailUsuario" value="<?php echo htmlspecialchars($usuario["emailUsuario"]); ?>" required>
+                                    <input maxlength="100" type="email" class="form-control" id="emailUsuario" name="emailUsuario" value="<?php echo htmlspecialchars($usuario["emailUsuario"]); ?>" required>
 
                                 </div>
 
@@ -187,7 +195,7 @@ $usuario = obtenerPerfilUsuario(
                                         <i class="bi bi-telephone"></i>
                                     </span>
 
-                                    <input type="tel" class="form-control" id="telefonoUsuario" name="telefonoUsuario" value="<?php echo htmlspecialchars($usuario["telefonoUsuario"]); ?>" required>
+                                    <input maxlength="20" type="tel" class="form-control" id="telefonoUsuario" name="telefonoUsuario" value="<?php echo htmlspecialchars($usuario["telefonoUsuario"]); ?>" required>
 
                                 </div>
 

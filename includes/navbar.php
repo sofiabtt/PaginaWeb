@@ -69,7 +69,7 @@ if ($estaLogueado) {
 
             <img
                 src="<?= htmlspecialchars(urlApp('imagenes/logo.png'), ENT_QUOTES, 'UTF-8') ?>"
-                alt="Logo Nuvia"
+                alt="Logo Nuvia" title="Logo Nuvia"
             >
 
             <h1>Nuvia</h1>

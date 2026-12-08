@@ -21,7 +21,7 @@ $tipoUsuario = $_SESSION["tipoUsuario"] ?? null;
 
                     <img
                         src="<?= htmlspecialchars(urlApp('imagenes/logo.png'), ENT_QUOTES, 'UTF-8') ?>"
-                        alt="Nuvia"
+                        alt="Nuvia" title="Nuvia"
                         class="img-fluid"
                     >
 

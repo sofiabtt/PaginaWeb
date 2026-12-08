@@ -1,4 +1,9 @@
 <?php
+require_once __DIR__ . "/php/controlEnvios.php";
+controlarEnvioFormulario();
+
+require_once __DIR__ . "/php/validaciones.php";
+validarEstructuraSolicitud();
 
 require_once __DIR__ . '/php/conexionBD.php';
 
@@ -74,6 +79,7 @@ $error = $_GET["error"] ?? "";
                 method="POST"
                 novalidate
             >
+                <?= campoTokenFormulario() ?>
 
                 <div class="mb-4">
 

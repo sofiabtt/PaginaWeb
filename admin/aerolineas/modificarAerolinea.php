@@ -1,4 +1,9 @@
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
+controlarEnvioFormulario();
+
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('administrador');
@@ -21,15 +26,17 @@ $codAerolinea = $_GET["id"];
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
-    $nombre = $_POST["nombreAerolinea"];
-    $iata = $_POST["codigoIATA"];
-    $descripcion = $_POST["descripcionAerolinea"];
-    $pais = $_POST["codPais"];
+    $nombre = ($_POST["nombreAerolinea"] ?? "");
+    $iata = ($_POST["codigoIATA"] ?? "");
+    $descripcion = ($_POST["descripcionAerolinea"] ?? "");
+    $pais = ($_POST["codPais"] ?? "");
 
 
     // MODIFICAR AEROLÍNEA
 
-    if (modificarAerolinea($conexion, $codAerolinea, $nombre, $iata, $descripcion, $pais)) {
+    if (($mensaje = primerError(validarTexto(trim($nombre), 100), validarIATA($iata), validarTexto(trim($descripcion), 200), validarCodigoExistente($conexion, $pais, "pais"))) !== "") {
+        // Mostrar el error sin modificar los datos.
+    } elseif (modificarAerolinea($conexion, $codAerolinea, $nombre, $iata, $descripcion, $pais)) {
 
         registrarActividad($conexion,"Administrador","Modificó la aerolínea " . $nombre);
 
@@ -107,7 +114,7 @@ if (!$aerolinea) {
 
         <!-- MENSAJE DE ERROR -->
 
-        <?php if (isset($mensaje)) { ?>
+        <?php if (!empty($mensaje)) { ?>
 
             <div class="alert alert-danger">
 
@@ -132,6 +139,7 @@ if (!$aerolinea) {
                         method="POST"
                         action="modificarAerolinea.php?id=<?php echo $codAerolinea; ?>"
                     >
+                        <?= campoTokenFormulario() ?>
 
                         <!-- NOMBRE -->
 
@@ -144,7 +152,7 @@ if (!$aerolinea) {
                                 Nombre de la aerolínea
                             </label>
 
-                            <input
+                            <input maxlength="100"
                                 type="text"
                                 class="form-control"
                                 id="nombreAerolinea"
@@ -214,7 +222,7 @@ if (!$aerolinea) {
                             </label>
 
 
-                            <textarea
+                            <textarea maxlength="200"
                                 class="form-control"
                                 id="descripcionAerolinea"
                                 name="descripcionAerolinea"

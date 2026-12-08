@@ -1,6 +1,13 @@
 <?php
+require_once __DIR__ . "/php/controlEnvios.php";
+controlarEnvioFormulario();
 
-session_start();
+require_once __DIR__ . "/php/validaciones.php";
+validarEstructuraSolicitud();
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 include "php/conexionBD.php";
 include "php/consultasVuelos.php";
@@ -226,6 +233,12 @@ foreach ($datosGuardados as $campo => $valores) {
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     $accion = $_POST["accion"] ?? "";
+    foreach (["adultos", "menores"] as $campoCantidad) {
+        if (isset($_POST[$campoCantidad]) && !preg_match('/^(?:[0-9]|10)$/D', $_POST[$campoCantidad])) {
+            http_response_code(400);
+            exit('<p style="color:red">Cantidad de pasajeros inválida.</p>');
+        }
+    }
 
 
     // VOLVER A CANTIDAD DE PASAJEROS
@@ -376,6 +389,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         foreach ($datosGuardados as $campo => $valores) {
             $_POST[$campo] = $valores;
+        }
+
+        if ($adultos < 1 || $menores < 0 || $adultos + $menores > 10 ||
+            validarAdultos($datosGuardados["nombreAdulto"] ?? [], $datosGuardados["apellidoAdulto"] ?? [], $datosGuardados["emailAdulto"] ?? [], $datosGuardados["fechaAdulto"] ?? [], $adultos) !== "" ||
+            validarMenores($datosGuardados["nombreMenor"] ?? [], $datosGuardados["apellidoMenor"] ?? [], $datosGuardados["emailMenor"] ?? [], $datosGuardados["fechaMenor"] ?? [], $menores) !== "") {
+            http_response_code(400);
+            exit('<p style="color:red">Revisá los datos de los pasajeros antes de reservar.</p>');
         }
 
         guardarReservaTemporal(
@@ -603,6 +623,7 @@ $precioTotal = round($totalPasajeros * $precioConDescuento, 2);
                             : '#datos-pasajeros';
                     ?>"
                 >
+                    <?= campoTokenFormulario() ?>
 
                     <input
                         type="hidden"
@@ -1085,6 +1106,7 @@ $precioTotal = round($totalPasajeros * $precioConDescuento, 2);
                         method="POST"
                         action="#datos-pasajeros"
                     >
+                        <?= campoTokenFormulario() ?>
 
                         <input
                             type="hidden"
@@ -1196,6 +1218,7 @@ $precioTotal = round($totalPasajeros * $precioConDescuento, 2);
                         method="POST"
                         action="#resumen-reserva"
                     >
+                        <?= campoTokenFormulario() ?>
 
                         <input
                             type="hidden"
@@ -1459,6 +1482,7 @@ $precioTotal = round($totalPasajeros * $precioConDescuento, 2);
                         action="#datos-pasajeros"
                         class="mb-3"
                     >
+                        <?= campoTokenFormulario() ?>
 
                         <input
                             type="hidden"
@@ -1598,6 +1622,7 @@ $precioTotal = round($totalPasajeros * $precioConDescuento, 2);
                                 : '';
                         ?>"
                     >
+                        <?= campoTokenFormulario() ?>
 
                         <input
                             type="hidden"
@@ -1732,6 +1757,7 @@ $precioTotal = round($totalPasajeros * $precioConDescuento, 2);
                         action="#datos-pasajeros"
                         class="form-volver-registro"
                     >
+                        <?= campoTokenFormulario() ?>
 
                         <input
                             type="hidden"

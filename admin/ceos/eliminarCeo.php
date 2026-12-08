@@ -1,4 +1,9 @@
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
+controlarEnvioFormulario();
+
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('administrador');
 include "../../php/conexionBD.php";
@@ -222,6 +227,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                             method="POST"
                             action="eliminarCeo.php?id=<?php echo $codUsuario; ?>"
                         >
+                            <?= campoTokenFormulario() ?>
 
                             <button
                                 type="submit"

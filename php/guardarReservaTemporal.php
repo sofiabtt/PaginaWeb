@@ -1,6 +1,20 @@
 <?php
+require_once __DIR__ . "/controlEnvios.php";
+controlarEnvioFormulario();
 
-session_start();
+require_once __DIR__ . "/../php/validaciones.php";
+validarEstructuraSolicitud();
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || validarEnteroPositivo($_POST['codVuelo'] ?? '') !== '' ||
+    validarEnteroPositivo($_POST['adultos'] ?? '', 10) !== '' || !preg_match('/^(?:[0-9]|10)$/D', $_POST['menores'] ?? '') ||
+    (int) $_POST['adultos'] + (int) $_POST['menores'] > 10) {
+    http_response_code(400);
+    exit('Datos de reserva inválidos.');
+}
 
 $_SESSION["reservaTemporal"] = [
 

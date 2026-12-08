@@ -1,4 +1,9 @@
 <?php
+require_once __DIR__ . "/../php/controlEnvios.php";
+controlarEnvioFormulario();
+
+require_once __DIR__ . "/../php/validaciones.php";
+validarEstructuraSolicitud();
 
 require_once __DIR__ . '/../includes/verificarRol.php';
 verificarRol('administrador');
@@ -12,14 +17,16 @@ $codAdmin = $_SESSION["codUsuario"];
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
-    $nombre = $_POST["nombreUsuario"];
-    $email = $_POST["emailUsuario"];
-    $telefono = $_POST["telefonoUsuario"];
+    $nombre = obtenerTexto(($_POST["nombreUsuario"] ?? ""));
+    $email = obtenerTexto(($_POST["emailUsuario"] ?? ""));
+    $telefono = obtenerTexto(($_POST["telefonoUsuario"] ?? ""));
 
     //Verificar que el mail ingresado no esté en uso por otra cuenta
     $existente = obtenerUsuarioPorEmail($conexion, $email);
 
-    if ($existente && (int) $existente["codUsuario"] !== $codAdmin) {
+    if (($mensaje = primerError(validarNombre(trim($nombre)), validarEmail(trim($email)), validarTelefono(trim($telefono)))) !== "") {
+        $error = true;
+    } elseif ($existente && (int) $existente["codUsuario"] !== $codAdmin) {
         
         $mensaje = "Ese email ya está en uso por otra cuenta.";
         $error = true;
@@ -82,7 +89,7 @@ $admin = obtenerUsuario($conexion, $codAdmin);
             </div>
         </section>
 
-        <?php if (isset($mensaje)) { ?>
+        <?php if (!empty($mensaje)) { ?>
 
             <div class="alert <?php echo isset($error) ? 'alert-danger' : 'alert-success'; ?>" role="alert">
                 <?php echo $mensaje; ?>
@@ -116,6 +123,7 @@ $admin = obtenerUsuario($conexion, $codAdmin);
                         action="perfilAdmin.php"
                         class="text-start"
                     >
+                        <?= campoTokenFormulario() ?>
                         <div class="row g-4">
                             <!-- NOMBRE -->
                             <div class="col-md-6">
@@ -131,7 +139,7 @@ $admin = obtenerUsuario($conexion, $codAdmin);
                                         <i class="bi bi-person"></i>
                                     </span>
 
-                                    <input
+                                    <input maxlength="100"
                                         type="text"
                                         class="form-control"
                                         id="nombreUsuario"
@@ -156,7 +164,7 @@ $admin = obtenerUsuario($conexion, $codAdmin);
                                         <i class="bi bi-envelope"></i>
                                     </span>
 
-                                    <input
+                                    <input maxlength="100"
                                         type="email"
                                         class="form-control"
                                         id="emailUsuario"
@@ -181,7 +189,7 @@ $admin = obtenerUsuario($conexion, $codAdmin);
                                         <i class="bi bi-telephone"></i>
                                     </span>
 
-                                    <input
+                                    <input maxlength="20"
                                         type="tel"
                                         class="form-control"
                                         id="telefonoUsuario"

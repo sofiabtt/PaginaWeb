@@ -1,8 +1,15 @@
 <?php
-error_reporting(E_ALL);
-ini_set('display_errors', 1);
+require_once __DIR__ . "/../php/controlEnvios.php";
+controlarEnvioFormulario();
 
-session_start();
+require_once __DIR__ . "/../php/validaciones.php";
+validarEstructuraSolicitud();
+error_reporting(E_ALL);
+ini_set('display_errors', 0);
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 require_once __DIR__ . "/../php/conexionBD.php";
 
@@ -29,9 +36,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     $email = trim($_POST["email"] ?? "");
 
-    if ($email === "") {
+    if (validarEmail($email) !== "") {
 
-        $error = "Ingresá tu correo electrónico.";
+        $error = validarEmail($email);
 
     } else {
 
@@ -313,7 +320,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 $error =
                     "No se pudo enviar el correo: "
-                    . $mail->ErrorInfo;
+                    ;
+                error_log($mail->ErrorInfo);
             }
 
 
@@ -387,6 +395,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 
         <form method="POST">
+            <?= campoTokenFormulario() ?>
 
             <div class="campo-recuperacion">
 

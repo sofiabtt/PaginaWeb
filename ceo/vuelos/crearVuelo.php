@@ -1,5 +1,10 @@
 
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
+controlarEnvioFormulario();
+
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('ceo');
@@ -43,12 +48,12 @@ $error = "";
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
-    $origen = trim($_POST["origen"]);
-    $destino = trim($_POST["destino"]);
-    $fecha = $_POST["fecha"];
-    $hora = $_POST["hora"];
-    $precio = $_POST["precio"];
-    $asientos = $_POST["asientos"];
+    $origen = trim(($_POST["origen"] ?? ""));
+    $destino = trim(($_POST["destino"] ?? ""));
+    $fecha = ($_POST["fecha"] ?? "");
+    $hora = ($_POST["hora"] ?? "");
+    $precio = ($_POST["precio"] ?? "");
+    $asientos = ($_POST["asientos"] ?? "");
 
 
     // VALIDACIONES
@@ -64,6 +69,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         $error = "Debe completar todos los campos.";
 
+    } elseif (($error = primerError(validarTexto($origen, 200), validarTexto($destino, 200), validarFecha($fecha), validarHora($hora), validarPrecio($precio), validarEnteroPositivo($asientos))) !== "") {
+        // Mostrar el error en el formulario.
     } elseif ($origen == $destino) {
 
         $error = "El origen y el destino no pueden ser iguales.";
@@ -126,10 +133,8 @@ $consultaAeropuertosDestino = obtenerAeropuertos($conexion);
 
 if (!$consultaAeropuertos) {
 
-    die(
-        "Error al obtener los aeropuertos: " .
-        $conexion->error
-    );
+    error_log($conexion->error);
+    exit("No se pudieron cargar los aeropuertos.");
 
 }
 
@@ -202,6 +207,7 @@ require_once __DIR__ . '/../../php/conexionBD.php';
 
 
             <form method="POST">
+                <?= campoTokenFormulario() ?>
 
                 <!-- ORIGEN Y DESTINO -->
 
@@ -266,7 +272,7 @@ require_once __DIR__ . '/../../php/conexionBD.php';
 
                                         if (
                                             isset($_POST["origen"]) &&
-                                            $_POST["origen"] == $valorAeropuerto
+                                            ($_POST["origen"] ?? "") == $valorAeropuerto
                                         ) {
 
                                             echo "selected";
@@ -358,10 +364,8 @@ require_once __DIR__ . '/../../php/conexionBD.php';
 
                                 if (!$consultaAeropuertosDestino) {
 
-                                    die(
-                                        "Error al obtener los aeropuertos: "
-                                        . $conexion->error
-                                    );
+                                    error_log($conexion->error);
+                                    exit("No se pudieron cargar los aeropuertos.");
 
                                 }
 
@@ -394,7 +398,7 @@ require_once __DIR__ . '/../../php/conexionBD.php';
 
                                         if (
                                             isset($_POST["destino"]) &&
-                                            $_POST["destino"] == $valorAeropuerto
+                                            ($_POST["destino"] ?? "") == $valorAeropuerto
                                         ) {
 
                                             echo "selected";
@@ -496,7 +500,7 @@ require_once __DIR__ . '/../../php/conexionBD.php';
                                 name="hora"
                                 value="<?php
                                     echo isset($_POST["hora"])
-                                        ? htmlspecialchars($_POST["hora"])
+                                        ? htmlspecialchars(($_POST["hora"] ?? ""))
                                         : "";
                                 ?>"
                                 required
@@ -543,7 +547,7 @@ require_once __DIR__ . '/../../php/conexionBD.php';
                                 placeholder="Ej. 50000"
                                 value="<?php
                                     echo isset($_POST["precio"])
-                                        ? htmlspecialchars($_POST["precio"])
+                                        ? htmlspecialchars(($_POST["precio"] ?? ""))
                                         : "";
                                 ?>"
                                 required
@@ -580,7 +584,7 @@ require_once __DIR__ . '/../../php/conexionBD.php';
                                 placeholder="Ej. 150"
                                 value="<?php
                                     echo isset($_POST["asientos"])
-                                        ? htmlspecialchars($_POST["asientos"])
+                                        ? htmlspecialchars(($_POST["asientos"] ?? ""))
                                         : "";
                                 ?>"
                                 required

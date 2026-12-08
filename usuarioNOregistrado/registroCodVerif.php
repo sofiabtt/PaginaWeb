@@ -1,5 +1,10 @@
 <?php
-session_start();
+require_once __DIR__ . "/../php/controlEnvios.php";
+controlarEnvioFormulario();
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 ?>
 
 <!DOCTYPE html>
@@ -32,6 +37,7 @@ session_start();
             </h1>
 
             <form action="../php/verificarCod.php" method="POST">
+                <?= campoTokenFormulario() ?>
                 
 
                 <div class="mb-4">

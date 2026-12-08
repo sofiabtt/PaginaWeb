@@ -59,7 +59,7 @@
                 <div class="imagen-seccion">
                     <img
                         src="<?= htmlspecialchars(urlApp('imagenes/logo.png'), ENT_QUOTES, 'UTF-8') ?>"
-                        alt="Logotipo de Nuvia">
+                        alt="Logotipo de Nuvia" title="Logotipo de Nuvia">
                 </div>
             </div>
         </section>

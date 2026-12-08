@@ -516,7 +516,7 @@ function crearReserva(
 
         return [
             "ok" => false,
-            "mensaje" => $e->getMessage()
+            "mensaje" => get_class($e) === RuntimeException::class ? $e->getMessage() : "No se pudo completar la reserva."
         ];
     }
 }

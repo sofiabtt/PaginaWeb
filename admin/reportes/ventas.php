@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('administrador');
@@ -328,7 +330,7 @@ $stmtImpresion->close();
         </section>
 
         <!-- TABLA -->
-        <section class="tabla-contenedor reporte-tabla reporte-tabla-pantalla">
+        <section class="tabla-contenedor tabla-tarjetas reporte-tabla reporte-tabla-pantalla">
             <div class="table-responsive">
                 <table class="table table-striped align-middle">
                     <thead>

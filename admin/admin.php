@@ -182,7 +182,7 @@ $resultadoActividad = obtenerActividadesRecientes($conexion);
             </div>
 
             <!-- TABLA DE ACTIVIDADES -->
-            <div class="tabla-contenedor">
+            <div class="tabla-contenedor tabla-tarjetas">
                 <table class="table align-middle tabla-actividad">
                     <thead>
                         <tr>

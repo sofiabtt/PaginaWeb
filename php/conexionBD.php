@@ -1,5 +1,8 @@
 <?php
 
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+
 require __DIR__ . '/../vendor/autoload.php';
 
 $rutaLocal = __DIR__ . '/..';
@@ -40,7 +43,9 @@ $conexion = new mysqli(
 
 if ($conexion->connect_error) {
 
-    die("Error de conexión: " . $conexion->connect_error);
+    error_log($conexion->connect_error);
+    http_response_code(503);
+    exit("No se pudo conectar al servicio. Intentá nuevamente más tarde.");
 
 }
 

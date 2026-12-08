@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('administrador');
@@ -212,7 +214,7 @@ function enlacePaginaUsuarios($pagina, $rol, $buscar)
         </section>
 
         <!-- TABLA DE USUARIOS -->
-        <section class="reporte-tabla reporte-tabla-pantalla">
+        <section class="tabla-contenedor tabla-tarjetas reporte-tabla reporte-tabla-pantalla">
             <div class="table-responsive">
                 <table class="table table-hover align-middle">
                     <thead>

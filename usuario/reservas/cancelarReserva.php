@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
+controlarEnvioFormulario();
+
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol(["usuario", "ceo", "administrador"]);

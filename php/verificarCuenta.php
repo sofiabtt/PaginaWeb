@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . "/../php/validaciones.php";
+validarEstructuraSolicitud();
 
 $token = $_GET["token"] ?? "";
 

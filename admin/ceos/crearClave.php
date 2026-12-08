@@ -1,6 +1,13 @@
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
+controlarEnvioFormulario();
 
-session_start();
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 include "../../php/conexionBD.php";
 include "../../php/consultasCeos.php";
@@ -71,12 +78,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $error = "Las contraseñas no coinciden.";
 
     } elseif (
-        strlen($nuevaClave) < 6 ||
+        validarContrasena($nuevaClave) !== "" ||
         !preg_match('/[A-Z]/', $nuevaClave) ||
         !preg_match('/[0-9]/', $nuevaClave)
     ) {
 
-        $error = "La contraseña debe tener al menos 6 caracteres, una letra mayúscula y un número.";
+        $error = "La contraseña debe tener entre 6 y 72 bytes, una letra mayúscula y un número.";
 
     }
 
@@ -228,6 +235,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
 
                 <form method="POST">
+                    <?= campoTokenFormulario() ?>
 
                     <!-- TOKEN -->
 

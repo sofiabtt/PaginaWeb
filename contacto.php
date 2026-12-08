@@ -1,4 +1,9 @@
 <?php
+require_once __DIR__ . "/php/controlEnvios.php";
+controlarEnvioFormulario();
+
+require_once __DIR__ . "/php/validaciones.php";
+validarEstructuraSolicitud();
 
 require_once __DIR__ . '/vendor/autoload.php';
 require_once __DIR__ . '/php/conexionBD.php';
@@ -152,6 +157,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </p>
 
                 <form id="formContacto" method="POST" action="">
+                    <?= campoTokenFormulario() ?>
 
                     <div class="campo-contacto">
                         <label for="nombre">Nombre y apellido</label>

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/../php/validaciones.php";
 
 // 1. CALCULAR EDAD (Validación estricta y segura en PHP)
 function calcularEdad($fechaNacimiento)
@@ -63,8 +64,12 @@ function validarAdultos(
         }
 
         // Email válido
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if (validarEmail($email, 254) !== "") {
             return "Ingresá un correo electrónico válido.";
+        }
+
+        if (validarNombre($nombre . " " . $apellido, 200) !== "" || mb_strlen($nombre) > 100 || mb_strlen($apellido) > 100) {
+            return "Ingresá nombres y apellidos válidos.";
         }
 
         // Validación de fecha y edad
@@ -109,8 +114,12 @@ function validarMenores(
         }
 
         // Email
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if (validarEmail($email, 254) !== "") {
             return "Ingresá un correo electrónico válido.";
+        }
+
+        if (validarNombre($nombre . " " . $apellido, 200) !== "" || mb_strlen($nombre) > 100 || mb_strlen($apellido) > 100) {
+            return "Ingresá nombres y apellidos válidos.";
         }
 
         // Validación de fecha y edad

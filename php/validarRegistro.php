@@ -1,6 +1,13 @@
 <?php
+require_once __DIR__ . "/controlEnvios.php";
+controlarEnvioFormulario();
 
-session_start();
+require_once __DIR__ . "/../php/validaciones.php";
+validarEstructuraSolicitud();
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 
 // =========================
@@ -34,12 +41,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     // VALIDAR FORMATO DEL MAIL
     // =========================
 
-    if (!filter_var($gmail, FILTER_VALIDATE_EMAIL)) {
+    if (validarEmail($gmail) !== "") {
 
         header(
             "Location: ../registro.php"
             . "?error=correo_invalido"
-            . "&gmail=" . urlencode($gmail)
+            . "&gmail=" . urlencode(mb_substr($gmail, 0, 100))
         );
 
         exit();
@@ -80,7 +87,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         header(
             "Location: ../registro.php"
             . "?error=usuario_existente"
-            . "&gmail=" . urlencode($gmail)
+            . "&gmail=" . urlencode(mb_substr($gmail, 0, 100))
         );
 
         exit();

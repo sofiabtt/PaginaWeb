@@ -1,4 +1,9 @@
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
+controlarEnvioFormulario();
+
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
 
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
@@ -32,6 +37,8 @@ require_once __DIR__ . "/../../php/consultasActividad.php";
 $error = "";
 
 $errorEmail = "";
+$errorNombre = $errorTelefono = $errorAerolinea = "";
+$nombre = $telefono = $codAerolinea = "";
 
 $email = "";
 
@@ -40,28 +47,24 @@ $email = "";
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
-    $nombre = trim($_POST["nombre"] ?? "");
+    $nombre = obtenerTexto($_POST["nombre"] ?? "");
 
     $email = isset($_POST["email"]) && is_string($_POST["email"])
         ? trim($_POST["email"])
         : "";
 
-    $telefono = trim($_POST["telefono"] ?? "");
+    $telefono = obtenerTexto($_POST["telefono"] ?? "");
 
     $codAerolinea = $_POST["codAerolinea"] ?? "";
 
 
     // VERIFICAR EMAIL
 
-    if ($email === "") {
-
-        $errorEmail = "Ingrese un correo electrónico *";
-
-    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-
-        $errorEmail = "Ingrese un correo válido *";
-
-    } elseif (emailExiste($conexion, $email)) {
+    $errorNombre = validarNombre($nombre);
+    $errorTelefono = validarTelefono($telefono);
+    $errorAerolinea = validarCodigoExistente($conexion, $codAerolinea, "aerolinea");
+    $errorEmail = validarEmail($email);
+    if ($errorEmail === "" && emailExiste($conexion, $email)) {
 
         $errorEmail = "El correo ya está registrado *";
 
@@ -70,7 +73,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     // CONTINUAR SI NO HAY ERROR
 
-    if ($error == "" && $errorEmail == "") {
+    if (primerError($error, $errorEmail, $errorNombre, $errorTelefono, $errorAerolinea) === "") {
 
         // GENERAR TOKEN
 
@@ -356,7 +359,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                 $error =
                     "El CEO fue creado correctamente, "
                     . "pero no se pudo enviar el correo: "
-                    . $mail->ErrorInfo;
+                    ;
+                error_log($mail->ErrorInfo);
 
             }
 
@@ -437,7 +441,8 @@ $consultaAerolineas =
             <?php } ?>
 
 
-            <form method="POST">
+            <form method="POST" novalidate>
+                <?= campoTokenFormulario() ?>
 
                 <div class="mb-3">
 
@@ -445,10 +450,10 @@ $consultaAerolineas =
                         for="nombre"
                         class="form-label"
                     >
-                        Nombre y apellido
+                        Nombre y apellido <span class="alerta-en-rojo"><?= htmlspecialchars($errorNombre) ?></span>
                     </label>
 
-                    <input
+                    <input maxlength="100"
                         type="text"
                         class="form-control"
                         id="nombre"
@@ -479,7 +484,7 @@ $consultaAerolineas =
 
                     </div>
 
-                    <input
+                    <input maxlength="100"
                         type="text"
                         inputmode="email"
                         autocomplete="email"
@@ -498,10 +503,10 @@ $consultaAerolineas =
                         for="telefono"
                         class="form-label"
                     >
-                        Teléfono
+                        Teléfono <span class="alerta-en-rojo"><?= htmlspecialchars($errorTelefono) ?></span>
                     </label>
 
-                    <input
+                    <input maxlength="20"
                         type="text"
                         class="form-control"
                         id="telefono"
@@ -519,7 +524,7 @@ $consultaAerolineas =
                         for="codAerolinea"
                         class="form-label"
                     >
-                        Aerolínea
+                        Aerolínea <span class="alerta-en-rojo"><?= htmlspecialchars($errorAerolinea) ?></span>
                     </label>
 
                     <select

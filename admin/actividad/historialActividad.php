@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('administrador');
@@ -96,75 +98,77 @@ $resultadoActividad = obtenerHistorialActividades(
 
         <section class="actividad-admin">
 
-            <h2 class="h4 mb-3">Buscar actividades</h2>
+            <section class="reporte-filtros">
+                <h2 class="h4 mb-3">Buscar actividades</h2>
 
-            <!-- FILTROS -->
+                <!-- FILTROS -->
 
-            <form method="GET" class="row g-3 mb-4">
+                <form method="GET" class="row g-3 align-items-end">
 
-                <div class="col-12 col-md-4">
+                    <div class="col-12 col-md-6 col-xl-4">
 
-                    <label for="buscar" class="form-label">
-                        Usuario
-                    </label>
+                        <label for="buscar" class="form-label">
+                            Usuario
+                        </label>
 
-                    <input
-                        type="search"
-                        id="buscar"
-                        name="buscar"
-                        class="form-control"
-                        placeholder="Buscar usuario"
-                        value="<?= htmlspecialchars($busqueda, ENT_QUOTES, 'UTF-8') ?>"
-                    >
+                        <input
+                            type="search"
+                            id="buscar"
+                            name="buscar"
+                            class="form-control"
+                            placeholder="Buscar usuario"
+                            value="<?= htmlspecialchars($busqueda, ENT_QUOTES, 'UTF-8') ?>"
+                        >
 
-                </div>
+                    </div>
 
-                <div class="col-12 col-md-3">
+                    <div class="col-12 col-md-3 col-xl-3">
 
-                    <label for="desde" class="form-label">
-                        Desde
-                    </label>
+                        <label for="desde" class="form-label">
+                            Desde
+                        </label>
 
-                    <input
-                        type="date"
-                        id="desde"
-                        name="desde"
-                        class="form-control"
-                        value="<?= htmlspecialchars($fechaDesde, ENT_QUOTES, 'UTF-8') ?>"
-                    >
+                        <input
+                            type="date"
+                            id="desde"
+                            name="desde"
+                            class="form-control"
+                            value="<?= htmlspecialchars($fechaDesde, ENT_QUOTES, 'UTF-8') ?>"
+                        >
 
-                </div>
+                    </div>
 
-                <div class="col-12 col-md-3">
+                    <div class="col-12 col-md-3 col-xl-3">
 
-                    <label for="hasta" class="form-label">
-                        Hasta
-                    </label>
+                        <label for="hasta" class="form-label">
+                            Hasta
+                        </label>
 
-                    <input
-                        type="date"
-                        id="hasta"
-                        name="hasta"
-                        class="form-control"
-                        value="<?= htmlspecialchars($fechaHasta, ENT_QUOTES, 'UTF-8') ?>"
-                    >
+                        <input
+                            type="date"
+                            id="hasta"
+                            name="hasta"
+                            class="form-control"
+                            value="<?= htmlspecialchars($fechaHasta, ENT_QUOTES, 'UTF-8') ?>"
+                        >
 
-                </div>
+                    </div>
 
-                <div class="col-12 col-md-2 d-flex align-items-end gap-2">
+                    <div class="col-12 col-xl-2 d-flex align-items-end flex-wrap gap-2">
 
-                    <button type="submit" class="btn btn-dark">
-                        Buscar
-                    </button>
+                        <button type="submit" class="btn btn-primary">
+                            Filtrar
+                        </button>
 
-                    <a href="historialActividad.php"
-                       class="btn btn-outline-secondary">
-                        Limpiar
-                    </a>
+                        <a href="historialActividad.php"
+                        class="btn btn-outline-secondary">
+                            Limpiar
+                        </a>
 
-                </div>
+                    </div>
 
-            </form>
+                </form>
+            </section>
 
             <p class="text-muted">
                 Total de actividades encontradas:
@@ -173,8 +177,7 @@ $resultadoActividad = obtenerHistorialActividades(
 
             <!-- TABLA -->
 
-            <div class="tabla-contenedor">
-
+            <div class="tabla-contenedor tabla-tarjetas">
                 <table class="table align-middle tabla-actividad">
 
                     <thead>

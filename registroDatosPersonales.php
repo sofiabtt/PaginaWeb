@@ -1,6 +1,13 @@
 <?php
+require_once __DIR__ . "/php/controlEnvios.php";
+controlarEnvioFormulario();
 
-session_start();
+require_once __DIR__ . "/php/validaciones.php";
+validarEstructuraSolicitud();
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 require_once __DIR__ . '/php/conexionBD.php';
 
@@ -49,6 +56,7 @@ if (empty($_SESSION["gmailRegistro"])) {
                 method="POST"
                 novalidate
             >
+                <?= campoTokenFormulario() ?>
 
                 <div class="mb-4">
 
@@ -78,7 +86,7 @@ if (empty($_SESSION["gmailRegistro"])) {
 
                     </div>
 
-                    <input
+                    <input maxlength="100"
                         type="text"
                         class="form-control"
                         id="nombreApellido"

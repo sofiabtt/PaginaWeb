@@ -1,4 +1,9 @@
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
+controlarEnvioFormulario();
+
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('administrador');
 
@@ -14,17 +19,15 @@ $mensaje = "";
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
-    $nombre = trim($_POST["nombreAerolinea"]);
-    $iata = strtoupper(trim($_POST["codigoIATA"]));
-    $descripcion = trim($_POST["descripcionAerolinea"]);
-    $codPais = $_POST["codPais"];
+    $nombre = trim(($_POST["nombreAerolinea"] ?? ""));
+    $iata = strtoupper(trim(($_POST["codigoIATA"] ?? "")));
+    $descripcion = trim(($_POST["descripcionAerolinea"] ?? ""));
+    $codPais = ($_POST["codPais"] ?? "");
 
 
     // VALIDAR CÓDIGO IATA
 
-    if (!preg_match('/^[A-Z]{3}$/', $iata)) {
-
-        $mensaje = "El código IATA debe tener exactamente 3 letras.";
+    if (($mensaje = primerError(validarTexto($nombre, 100), validarIATA($iata), validarTexto($descripcion, 200), validarCodigoExistente($conexion, $codPais, "pais"))) !== "") {
 
     } else {
 
@@ -120,6 +123,7 @@ $resultadoPaises = obtenerPaises($conexion);
                         method="POST"
                         action="crearAerolinea.php"
                     >
+                        <?= campoTokenFormulario() ?>
 
                         <!-- NOMBRE -->
 
@@ -132,7 +136,7 @@ $resultadoPaises = obtenerPaises($conexion);
                                 Nombre de la aerolínea
                             </label>
 
-                            <input
+                            <input maxlength="100"
                                 type="text"
                                 class="form-control"
                                 id="nombreAerolinea"
@@ -228,7 +232,7 @@ $resultadoPaises = obtenerPaises($conexion);
                                 Descripción
                             </label>
 
-                            <textarea
+                            <textarea maxlength="200"
                                 class="form-control"
                                 id="descripcionAerolinea"
                                 name="descripcionAerolinea"

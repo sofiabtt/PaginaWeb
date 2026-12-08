@@ -1,4 +1,9 @@
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
+controlarEnvioFormulario();
+
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('administrador');
@@ -173,6 +178,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                             method="POST"
                             action="eliminarAerolinea.php?id=<?php echo $codAerolinea; ?>"
                         >
+                            <?= campoTokenFormulario() ?>
 
                             <button
                                 type="submit"
