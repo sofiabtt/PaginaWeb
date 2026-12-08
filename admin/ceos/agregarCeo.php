@@ -39,6 +39,7 @@ $error = "";
 $errorEmail = "";
 $errorNombre = $errorTelefono = $errorAerolinea = "";
 $nombre = $telefono = $codAerolinea = "";
+$prefijo = "+54";
 
 $email = "";
 
@@ -53,6 +54,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         ? trim($_POST["email"])
         : "";
 
+    $prefijo = obtenerTexto($_POST["prefijo"] ?? "");
     $telefono = obtenerTexto($_POST["telefono"] ?? "");
 
     $codAerolinea = $_POST["codAerolinea"] ?? "";
@@ -61,7 +63,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     // VERIFICAR EMAIL
 
     $errorNombre = validarNombre($nombre);
-    $errorTelefono = validarTelefono($telefono);
+    if (
+        !preg_match('/^\+[1-9][0-9]{0,2}$/D', $prefijo)
+        || !preg_match('/^[0-9]{6,14}$/D', $telefono)
+        || strlen($prefijo . $telefono) - 1 > 15
+    ) {
+        $errorTelefono = "Teléfono inválido *";
+    }
     $errorAerolinea = validarCodigoExistente($conexion, $codAerolinea, "aerolinea");
     $errorEmail = validarEmail($email);
     if ($errorEmail === "" && emailExiste($conexion, $email)) {
@@ -105,7 +113,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $clave,
             $tipoUsuario,
             $email,
-            $telefono,
+            $prefijo . $telefono,
             $verificado,
             $token,
             $fechaVerificacion
@@ -503,17 +511,43 @@ $consultaAerolineas =
                         for="telefono"
                         class="form-label"
                     >
-                        Teléfono <span class="alerta-en-rojo"><?= htmlspecialchars($errorTelefono) ?></span>
+                        Teléfono
+                        <span class="alerta-en-rojo">
+                            <?= htmlspecialchars($errorTelefono) ?>
+                        </span>
                     </label>
 
-                    <input maxlength="20"
-                        type="text"
-                        class="form-control"
-                        id="telefono"
-                        name="telefono"
-                        value="<?php echo htmlspecialchars($_POST["telefono"] ?? ""); ?>"
-                        required
-                    >
+                    <div class="input-group grupo-telefono-ceo">
+
+                        <input
+                            type="tel"
+                            class="form-control text-center"
+                            id="prefijo"
+                            name="prefijo"
+                            style="max-width: 75px;"
+                            value="<?= htmlspecialchars($prefijo, ENT_QUOTES, 'UTF-8') ?>"
+                            maxlength="4"
+                            aria-label="Prefijo internacional"
+                            required
+                        >
+
+                        <input
+                            type="tel"
+                            class="form-control"
+                            id="telefono"
+                            name="telefono"
+                            placeholder="Ej.: 93411234567"
+                            maxlength="14"
+                            inputmode="numeric"
+                            value="<?= htmlspecialchars($telefono, ENT_QUOTES, 'UTF-8') ?>"
+                            required
+                        >
+
+                    </div>
+
+                    <small class="text-muted">
+                        Incluya el código de área.
+                    </small>
 
                 </div>
 

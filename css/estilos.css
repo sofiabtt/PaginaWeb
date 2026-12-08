@@ -7513,3 +7513,18 @@ body.nuvia-pago .pago-opcion > i { font-size: 22px !important; }
         overflow-wrap: anywhere;
     }
 }
+
+/* =========================================
+   TELÉFONO - FORMULARIO AGREGAR CEO
+========================================= */
+
+:where(body.nuvia-panel) .formulario-ceo .grupo-telefono-ceo .form-control {
+    padding-left: 12px;
+    padding-right: 12px;
+    min-width: 0;
+}
+
+:where(body.nuvia-panel) .formulario-ceo .grupo-telefono-ceo #prefijo {
+    flex: 0 0 75px;
+    text-align: center;
+}
