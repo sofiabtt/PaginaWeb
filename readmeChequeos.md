@@ -66,7 +66,7 @@ Antes de entregar, revisá **cada punto** de esta lista. Si algo no se cumple, e
 
 - [X] Todos los campos obligatorios están validados **en el servidor** (no solo en el navegador).
 - [X] Los errores se muestran al lado del campo que falla y no se pierde lo que el usuario ya cargó.
-- [ ] Emails, números y fechas se validan con su formato.
+- [X] Emails, números y fechas se validan con su formato.
 - [ ] No se puede romper el sistema mandando datos vacíos, muy largos o con caracteres raros.
 - [ ] No se puede enviar el mismo formulario dos veces por doble clic.
 

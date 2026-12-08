@@ -27,36 +27,50 @@ require_once __DIR__ . "/../../php/consultasCeos.php";
 require_once __DIR__ . "/../../php/consultasActividad.php";
 
 
-// Variable para mostrar errores
+// VARIABLES PARA MOSTRAR ERRORES
 
 $error = "";
+
+$errorEmail = "";
+
+$email = "";
 
 
 // CREAR CEO
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
-    $nombre = trim($_POST["nombre"]);
+    $nombre = trim($_POST["nombre"] ?? "");
 
-    $email = trim($_POST["email"]);
+    $email = isset($_POST["email"]) && is_string($_POST["email"])
+        ? trim($_POST["email"])
+        : "";
 
-    $telefono = trim($_POST["telefono"]);
+    $telefono = trim($_POST["telefono"] ?? "");
 
-    $codAerolinea = $_POST["codAerolinea"];
+    $codAerolinea = $_POST["codAerolinea"] ?? "";
 
 
     // VERIFICAR EMAIL
 
-    if (emailExiste($conexion, $email)) {
+    if ($email === "") {
 
-        $error = "El email ingresado ya pertenece a otro usuario.";
+        $errorEmail = "Ingrese un correo electrónico *";
+
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+
+        $errorEmail = "Ingrese un correo válido *";
+
+    } elseif (emailExiste($conexion, $email)) {
+
+        $errorEmail = "El correo ya está registrado *";
 
     }
 
 
     // CONTINUAR SI NO HAY ERROR
 
-    if ($error == "") {
+    if ($error == "" && $errorEmail == "") {
 
         // GENERAR TOKEN
 
@@ -373,13 +387,15 @@ $consultaAerolineas =
 <head>
 
     <meta charset="UTF-8">
+
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title> Nuvia - Administrador </title>
+    <title>Nuvia - Administrador</title>
 
     <link rel="icon" href="../../imagenes/logo.png" type="image/png">
 
     <link rel="stylesheet" href="../../css/bootstrap.min.css">
+
     <link rel="stylesheet" href="../../css/bootstrap-icons.css">
 
     <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261108">
@@ -420,6 +436,7 @@ $consultaAerolineas =
 
             <?php } ?>
 
+
             <form method="POST">
 
                 <div class="mb-3">
@@ -442,25 +459,38 @@ $consultaAerolineas =
 
                 </div>
 
+
                 <div class="mb-3">
 
-                    <label
-                        for="email"
-                        class="form-label"
-                    >
-                        Email
-                    </label>
+                    <div class="d-flex align-items-center gap-2">
+
+                        <label
+                            for="email"
+                            class="form-label mb-0"
+                        >
+                            Email
+                        </label>
+
+                        <span class="alerta-en-rojo">
+
+                            <?php echo htmlspecialchars($errorEmail); ?>
+
+                        </span>
+
+                    </div>
 
                     <input
-                        type="email"
+                        type="text"
+                        inputmode="email"
+                        autocomplete="email"
                         class="form-control"
                         id="email"
                         name="email"
-                        value="<?php echo htmlspecialchars($_POST["email"] ?? ""); ?>"
-                        required
+                        value="<?php echo htmlspecialchars($email); ?>"
                     >
 
                 </div>
+
 
                 <div class="mb-3">
 
@@ -481,6 +511,7 @@ $consultaAerolineas =
                     >
 
                 </div>
+
 
                 <div class="mb-3">
 
@@ -510,6 +541,7 @@ $consultaAerolineas =
 
                             <option
                                 value="<?php echo $aerolinea["codAerolinea"]; ?>"
+
                                 <?php
 
                                 if (
@@ -542,12 +574,14 @@ $consultaAerolineas =
 
                 </div>
 
+
                 <div class="alert alert-info">
 
                     Al crear la cuenta, el CEO recibirá un correo electrónico
                     con un enlace para establecer su contraseña.
 
                 </div>
+
 
                 <div class="d-flex gap-2">
 
