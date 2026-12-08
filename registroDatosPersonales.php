@@ -15,6 +15,7 @@ if (empty($_SESSION["gmailRegistro"])) {
 <html lang="es">
 
 <head>
+
     <meta charset="UTF-8">
 
     <meta
@@ -28,6 +29,7 @@ if (empty($_SESSION["gmailRegistro"])) {
     <link rel="stylesheet" href="css/bootstrap-icons.css">
     <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261108">
     <link rel="icon" type="image/png" href="imagenes/logo.png">
+
 </head>
 
 <body class="nuvia-registro nuvia-navbar">
@@ -42,7 +44,6 @@ if (empty($_SESSION["gmailRegistro"])) {
                 Crear Cuenta
             </h1>
 
-
             <form
                 action="usuarioNOregistrado/registroUsuario.php"
                 method="POST"
@@ -50,7 +51,6 @@ if (empty($_SESSION["gmailRegistro"])) {
             >
 
                 <div class="mb-4">
-
 
                     <!-- =========================
                          NOMBRE Y APELLIDO
@@ -68,7 +68,13 @@ if (empty($_SESSION["gmailRegistro"])) {
                         <span
                             id="error-nombre"
                             class="alerta-en-rojo"
-                        ></span>
+                        >
+                            <?php if (($_GET["errorNombre"] ?? "") === "1"): ?>
+
+                                Ingrese nombre y apellido válidos *
+
+                            <?php endif; ?>
+                        </span>
 
                     </div>
 
@@ -77,9 +83,10 @@ if (empty($_SESSION["gmailRegistro"])) {
                         class="form-control"
                         id="nombreApellido"
                         name="nombreApellido"
+                        placeholder="Ej.: María Pérez"
+                        value="<?= htmlspecialchars($_GET['nombre'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
                         required
                     >
-
 
 
                     <!-- =========================
@@ -98,18 +105,47 @@ if (empty($_SESSION["gmailRegistro"])) {
                         <span
                             id="error-telefono"
                             class="alerta-en-rojo"
-                        ></span>
+                        >
+                            <?php if (($_GET["errorTelefono"] ?? "") === "1"): ?>
+
+                                Teléfono inválido *
+
+                            <?php endif; ?>
+                        </span>
 
                     </div>
 
-                    <input
-                        type="tel"
-                        class="form-control"
-                        id="telefono"
-                        name="telefono"
-                        required
-                    >
+                    <div class="input-group">
 
+                        <input
+                            type="tel"
+                            class="form-control text-center"
+                            id="prefijo"
+                            name="prefijo"
+                            style="max-width: 75px;"
+                            value="<?= htmlspecialchars($_GET['prefijo'] ?? '+54', ENT_QUOTES, 'UTF-8') ?>"
+                            maxlength="4"
+                            aria-label="Prefijo internacional"
+                            required
+                        >
+
+                        <input
+                            type="tel"
+                            class="form-control"
+                            id="telefono"
+                            name="telefono"
+                            placeholder="Ej.: 93411234567"
+                            maxlength="14"
+                            inputmode="numeric"
+                            value="<?= htmlspecialchars($_GET['telefono'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                            required
+                        >
+
+                    </div>
+
+                    <small class="text-muted">
+                        Incluya el código de área.
+                    </small>
 
 
                     <!-- =========================
@@ -128,10 +164,15 @@ if (empty($_SESSION["gmailRegistro"])) {
                         <span
                             id="error-contrasena"
                             class="alerta-en-rojo"
-                        ></span>
+                        >
+                            <?php if (($_GET["errorContrasena"] ?? "") === "1"): ?>
+
+                                Contraseña inválida *
+
+                            <?php endif; ?>
+                        </span>
 
                     </div>
-
 
                     <div class="grupo-contrasena">
 
@@ -156,13 +197,11 @@ if (empty($_SESSION["gmailRegistro"])) {
 
                     </div>
 
-
                     <small class="text-muted">
                         Mínimo 6 caracteres, una letra mayúscula y un número.
                     </small>
 
                 </div>
-
 
 
                 <!-- =========================
@@ -186,7 +225,6 @@ if (empty($_SESSION["gmailRegistro"])) {
 
                     </div>
 
-
                     <button
                         type="submit"
                         class="btn btn-primary"
@@ -199,7 +237,6 @@ if (empty($_SESSION["gmailRegistro"])) {
             </form>
 
         </section>
-
 
 
         <!-- BOTÓN INICIO -->
@@ -215,77 +252,8 @@ if (empty($_SESSION["gmailRegistro"])) {
 
     <?php include "includes/footer.php"; ?>
 
+
     <script>
-
-        const parametros =
-            new URLSearchParams(window.location.search);
-
-
-        // =========================
-        // RECUPERAR NOMBRE
-        // =========================
-
-        const nombre =
-            parametros.get("nombre");
-
-        if (nombre !== null) {
-
-            document.getElementById("nombreApellido").value =
-                nombre;
-
-        }
-
-
-        // =========================
-        // RECUPERAR TELÉFONO
-        // =========================
-
-        const telefono =
-            parametros.get("telefono");
-
-        if (telefono !== null) {
-
-            document.getElementById("telefono").value =
-                telefono;
-
-        }
-
-
-        // =========================
-        // ERROR NOMBRE
-        // =========================
-
-        if (parametros.get("errorNombre") === "1") {
-
-            document.getElementById("error-nombre").textContent =
-                "Ingrese un nombre válido *";
-
-        }
-
-
-        // =========================
-        // ERROR TELÉFONO
-        // =========================
-
-        if (parametros.get("errorTelefono") === "1") {
-
-            document.getElementById("error-telefono").textContent =
-                "Ingrese un teléfono válido *";
-
-        }
-
-
-        // =========================
-        // ERROR CONTRASEÑA
-        // =========================
-
-        if (parametros.get("errorContrasena") === "1") {
-
-            document.getElementById("error-contrasena").textContent =
-                "Contraseña inválida *";
-
-        }
-
 
         // =========================
         // MOSTRAR / OCULTAR CONTRASEÑA
@@ -298,7 +266,6 @@ if (empty($_SESSION["gmailRegistro"])) {
 
             const icono =
                 document.querySelector("#boton-ojo i");
-
 
             if (input.type === "password") {
 
@@ -320,8 +287,8 @@ if (empty($_SESSION["gmailRegistro"])) {
 
     </script>
 
-
     <script src="js/bootstrap.bundle.min.js"></script>
+
 </body>
 
 </html>

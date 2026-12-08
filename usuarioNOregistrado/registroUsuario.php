@@ -27,6 +27,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     $gmail = trim($_SESSION["gmailRegistro"]);
     $nombreApellido = trim($_POST["nombreApellido"] ?? "");
+    $prefijo = trim($_POST["prefijo"] ?? "");
     $telefono = trim($_POST["telefono"] ?? "");
     $contrasena = $_POST["contrasena"] ?? "";
 
@@ -42,16 +43,20 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     // NOMBRE Y APELLIDO
 
-    if ($nombreApellido === "") {
+    if (!preg_match("/^[\p{L}]+(?:[-'’][\p{L}]+)*(?: +[\p{L}]+(?:[-'’][\p{L}]+)*)+$/u", $nombreApellido)) {
 
         $errorNombre = true;
 
     }
 
 
-    // TELÉFONO
+    // TELÉFONO Y PREFIJO INTERNACIONAL
 
-    if ($telefono === "") {
+    if (
+        !preg_match('/^\+[1-9][0-9]{0,2}$/', $prefijo)
+        || !preg_match('/^[0-9]{6,14}$/', $telefono)
+        || strlen($prefijo . $telefono) - 1 > 15
+    ) {
 
         $errorTelefono = true;
 
@@ -82,6 +87,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     ) {
 
         $parametros = [];
+
+
+        // CONSERVAR PREFIJO
+
+        $parametros[] =
+            "prefijo=" . urlencode($prefijo);
 
 
         // CONSERVAR NOMBRE SI ESTÁ BIEN
@@ -160,10 +171,18 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
        PREPARAR DATOS
     ========================= */
 
+    // UNIR PREFIJO Y TELÉFONO
+
+    $telefono = $prefijo . $telefono;
+
+
+    // ENCRIPTAR CONTRASEÑA
+
     $claveHash = password_hash(
         $contrasena,
         PASSWORD_DEFAULT
     );
+
 
     $tipoUsuario = "usuario";
 
@@ -254,6 +273,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             );
 
             $mail->addAddress($gmail);
+
+            $mail->CharSet = 'UTF-8';
 
             $mail->isHTML(true);
 
@@ -418,10 +439,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         } catch (Exception $e) {
 
-            echo
-                "El usuario se registró correctamente, "
-                . "pero no se pudo enviar el correo: "
-                . $mail->ErrorInfo;
+            error_log($mail->ErrorInfo);
+
+            echo "El usuario se registró correctamente, "
+                . "pero no se pudo enviar el correo.";
 
         }
 

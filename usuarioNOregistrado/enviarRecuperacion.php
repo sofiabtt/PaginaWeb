@@ -334,30 +334,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 <html lang="es">
 
 <head>
-
     <meta charset="UTF-8">
-
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Recuperar contraseña</title>
-    
+    <link rel="icon" type="image/png" href="../imagenes/logo.png">
 
-    <link
-        rel="stylesheet"
-        href="../css/bootstrap.min.css"
-    >
-
+    <link rel="stylesheet" href="../css/bootstrap.min.css">
     <link rel="stylesheet" href="../css/bootstrap-icons.css">
 
     <link rel="stylesheet" href="../css/estilos.css">
-    <link
-    rel="stylesheet"
-    href="../css/estilosRecuperacion.css"
-    >
-
+    <link rel="stylesheet" href="../css/estilosRecuperacion.css">
 </head>
 
 

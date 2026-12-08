@@ -124,3 +124,27 @@ Para ejecutar el proyecto localmente, se requiere un entorno compatible con PHP 
 Proyecto desarrollado en equipo para la materia **Entornos Gráficos** de la Universidad Tecnológica Nacional (UTN).
 
 El proyecto integra contenidos de desarrollo web, gestión de bases de datos, diseño de interfaces y control de versiones.
+
+---
+
+## Usuarios de prueba
+
+Para facilitar la evaluación de Nuvia, se proporciona una
+cuenta de prueba con el rol de usuario registrado.
+
+- **Correo electrónico:** maciajulieta7@gmail.com
+- **Contraseña:** juliUsuario1
+
+Esta cuenta permite probar la búsqueda de vuelos, la reserva
+de pasajes, la simulación de pagos y la consulta del historial
+de reservas.
+
+El sistema también dispone de cuentas de prueba para los roles
+de Administrador y CEO de aerolínea. Por motivos de seguridad,
+sus credenciales se encuentran documentadas exclusivamente
+en la sección "Puesta en Funcionamiento" del informe
+entregado al equipo docente.
+
+El acceso como usuario no registrado no requiere credenciales.
+
+---
