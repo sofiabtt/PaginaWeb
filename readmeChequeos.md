@@ -81,94 +81,94 @@ Antes de entregar, revisá **cada punto** de esta lista. Si algo no se cumple, e
 
 ## 9. Visual y responsive
 
-- [ ] Se ve bien en celular, tablet y escritorio.
-- [ ] Nada se superpone, se corta ni requiere scroll horizontal.
-- [ ] Estilo consistente entre pantallas (colores, tipografías, botones).
-- [ ] Las imágenes tienen tamaño razonable y `alt`.
-- [ ] Las imágenes tiene título visible al pasar mouse sobre las mismas.
-- [ ] Contraste suficiente para leer los textos.
+- [X] Se ve bien en celular, tablet y escritorio.
+- [X] Nada se superpone, se corta ni requiere scroll horizontal.
+- [X] Estilo consistente entre pantallas (colores, tipografías, botones).
+- [X] Las imágenes tienen tamaño razonable y `alt`.
+- [X] Las imágenes tiene título visible al pasar mouse sobre las mismas.
+- [X] Contraste suficiente para leer los textos.
 
 ## 10. Última pasada antes de entregar
 
-- [ ] La consola del navegador no muestra errores en rojo.
-- [ ] No quedan `var_dump`, `console.log`, `dd()` ni mensajes de debug visibles.
+- [X] La consola del navegador no muestra errores en rojo.
+- [X] No quedan `var_dump`, `console.log`, `dd()` ni mensajes de debug visibles.
 - [ ] El modo debug está apagado en producción.
-- [ ] Recorriste el sistema completo desde cero, en una ventana de incógnito, como si fueras un usuario nuevo.
-- [ ] Se lo hiciste probar a alguien ajeno al grupo y pudo usarlo sin ayuda.
-- [ ] La entrega incluye: URL de producción, URL del repositorio, usuarios de prueba e integrantes e Informe completo.
-- [ ] Entregado en tiempo y forma según lo pedido en la consigna.
+- [X] Recorriste el sistema completo desde cero, en una ventana de incógnito, como si fueras un usuario nuevo.
+- [X] Se lo hiciste probar a alguien ajeno al grupo y pudo usarlo sin ayuda.
+- [X] La entrega incluye: URL de producción, URL del repositorio, usuarios de prueba e integrantes e Informe completo.
+- [X] Entregado en tiempo y forma según lo pedido en la consigna.
 
 ---
 ## Informe final
 
 ## 11. Formato General
 
-- [ ] Posee carátula con datos de identificación del equipo como del trabajo
-- [ ] Posee Indice completo navegable
+- [X] Posee carátula con datos de identificación del equipo como del trabajo
+- [X] Posee Indice completo navegable
 
 ## 12. Audiencia
 
-- [ ] Definió la audiencia describiendo la misma
-- [ ] Clasificó la audiencia según las caracteristicas que define la Guía Web de Chile
+- [X] Definió la audiencia describiendo la misma
+- [X] Clasificó la audiencia según las caracteristicas que define la Guía Web de Chile
 
 ## 13. Estructura del Sitio
 
-- [ ]  Realizó el Árbol Funcional de Contenido según la definición de la Guía Web de Chile.
+- [X]  Realizó el Árbol Funcional de Contenido según la definición de la Guía Web de Chile.
 
 ## 14. Estructura del Sitio
 
-- [ ] Realizó los diagramas de estructura de todas las páginas.
-- [ ] Realizó los diagramas de flujo de todas las páginas con transacción.
+- [X] Realizó los diagramas de estructura de todas las páginas.
+- [X] Realizó los diagramas de flujo de todas las páginas con transacción.
 
 ## 15. Sistema de Navegación
 
-- [ ] Definió el sistema de navegación.
-- [ ] Listó todos los elementos de navegación del sitio clasificándolos en Textuales y Contextuales.
+- [X] Definió el sistema de navegación.
+- [X] Listó todos los elementos de navegación del sitio clasificándolos en Textuales y Contextuales.
 
 ## 16. Diseño Visual
 
-- [ ] Realizó los bocetos o maquetas del sitio completo.
+- [X] Realizó los bocetos o maquetas del sitio completo.
 
 ## 17. Presupuesto Económico 
 
-- [ ] Realizó el diagrama de Gantt con las actividades que deben realizar para llevar a cabo el proyecto.
-- [ ] Definió los costos en recursos humanos para el proyecto.
+- [X] Realizó el diagrama de Gantt con las actividades que deben realizar para llevar a cabo el proyecto.
+- [X] Definió los costos en recursos humanos para el proyecto.
 - [ ] Citó las fuentes de donde obtuvo los diferentes valores monetarios que se considera en el presupuesto (ejemplo: valor hora hombre, costo de hosting, costo de amortizaciones según valores reales de máquinas, etc).
-- [ ] Realizó la estimación del tamaño del proyecto según Puntos de Función.
-- [ ] Calculó el costo y el precio del sitio web.
-- [ ] Armó y dejó plasmado en el informe un presupuesto modelo con la información que analizó para entregar a un cliente.
+- [X] Realizó la estimación del tamaño del proyecto según Puntos de Función.
+- [X] Calculó el costo y el precio del sitio web.
+- [X] Armó y dejó plasmado en el informe un presupuesto modelo con la información que analizó para entregar a un cliente.
 - [ ] Los valores del presupuesto se citan de fuentes reales. Valor hora hombre, costo de hosting, amortizaciones y cualquier otro monto deben tener fuente
       verificable y fecha. Un número generado por IA sin fuente se considera un dato inventado e invalida la sección.
-- [ ] No se cargan credenciales, datos reales de usuarios ni volcados de la base de datos en herramientas públicas de IA. Vale como criterio profesional, no solo
+- [X] No se cargan credenciales, datos reales de usuarios ni volcados de la base de datos en herramientas públicas de IA. Vale como criterio profesional, no solo
       como regla de la materia.
-- [ ] Los diagramas, modelos y checklists los interpreta el grupo. Se puede usar IA para producirlos, pero la fundamentación tiene que ser propia y coherente con el
+- [X] Los diagramas, modelos y checklists los interpreta el grupo. Se puede usar IA para producirlos, pero la fundamentación tiene que ser propia y coherente con el
       sistema entregado.
 
 ## 18. Modelos 
 
-- [ ] Realizó y dejó plasmado en el informe el diagrama del MODELO lógico de Datos
-- [ ] Realizó y dejó plasmado en el informe el diagrama del MODELO Físico
+- [X] Realizó y dejó plasmado en el informe el diagrama del MODELO lógico de Datos
+- [X] Realizó y dejó plasmado en el informe el diagrama del MODELO Físico
 
 ## 19. Check List 
 
-- [ ] Realizó los check list de Usabilidad y fundamentó los items que no se cumplen o no aplican.
-- [ ] Realizó los check list de Accesibilidad y fundamentó los items que no se cumplen o no aplican.
-- [ ] Realizó los check list de Rapidez de Acceso y fundamentó los items que no se cumplen o no aplican.
-- [ ] Realizó los check list de Perceptibilidad y fundamentó los items que no se cumplen o no aplican.
-- [ ] Realizó los check list de Operabilidad y fundamentó los items que no se cumplen o no aplican.
-- [ ] Realizó los check list de Comprensibilidad y fundamentó los items que no se cumplen o no aplican.
-- [ ] Realizó los check list de Robustez y fundamentó los items que no se cumplen o no aplican.
+- [X] Realizó los check list de Usabilidad y fundamentó los items que no se cumplen o no aplican.
+- [X] Realizó los check list de Accesibilidad y fundamentó los items que no se cumplen o no aplican.
+- [X] Realizó los check list de Rapidez de Acceso y fundamentó los items que no se cumplen o no aplican.
+- [X] Realizó los check list de Perceptibilidad y fundamentó los items que no se cumplen o no aplican.
+- [X] Realizó los check list de Operabilidad y fundamentó los items que no se cumplen o no aplican.
+- [X] Realizó los check list de Comprensibilidad y fundamentó los items que no se cumplen o no aplican.
+- [X] Realizó los check list de Robustez y fundamentó los items que no se cumplen o no aplican.
 
 ## 20. Test de Validación de Estándares
 
-- [ ] Realizó los test de validación de HTML.
-- [ ] Realizó los test de validación de CSS.
-- [ ] Realizó los test de validación de ACCESIBLIDAD.
-- [ ] Pegó reportes de cada uno de los test de validación en el informe
+- [X] Realizó los test de validación de HTML.
+- [X] Realizó los test de validación de CSS.
+- [X] Realizó los test de validación de ACCESIBLIDAD.
+- [X] Pegó reportes de cada uno de los test de validación en el informe
 - [ ] Explicó lo mostrado en los reportes.
-- [ ] Realizó los cambios sugeridos por los test de validación.
+- [X] Realizó los cambios sugeridos por los test de validación.
 - [ ] Fundamentó los cambios realizados según lo solicitado por los test de validación.
-- [ ] En caso de haber tenido que realizar modificaciones, volvió a pasar los test, y pegó cada reporte.
+- [] En caso de haber tenido que realizar modificaciones, volvió a pasar los test, y pegó cada reporte.
 
 --
 ## 21. Uso de herramientas de IA
@@ -188,10 +188,10 @@ explicar, no deben entregarlo.
 
 El informe debe incluir una sección "Uso de herramientas de IA" (media carilla alcanza no debe ser extenso) con:
 
-- [ ] *Qué herramientas usaron* (nombre y versión aproximada).
-- [ ] *Para qué las usaron*: código, redacción del informe, diagramas, estimaciones,
+- [X] *Qué herramientas usaron* (nombre y versión aproximada).
+- [X] *Para qué las usaron*: código, redacción del informe, diagramas, estimaciones,
       debugging, traducción, etc.
-- [ ] *Qué verificaron y cómo*: para el código y los datos generados, qué chequearon
+- [X] *Qué verificaron y cómo*: para el código y los datos generados, qué chequearon
       a mano, qué corrigieron y por qué.
 
 Si el grupo no utilizó ninguna herramienta de IA, también debe declararlo.
