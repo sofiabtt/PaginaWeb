@@ -92,14 +92,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $email
         );
 
-        error_log("PRUEBA CEO: " . json_encode([
-    "tipoUsuario" => $usuarioExistente["tipoUsuario"] ?? null,
-    "activoUsuario" => $usuarioExistente["activoUsuario"] ?? null,
-    "condicion" => (
-        ($usuarioExistente["tipoUsuario"] ?? "") === "ceo"
-        && (int) ($usuarioExistente["activoUsuario"] ?? -1) === 0
-    )
-]));
+        
 
         if ($usuarioExistente) {
 
