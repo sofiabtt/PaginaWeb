@@ -42,6 +42,7 @@ $nombre = $telefono = $codAerolinea = "";
 $prefijo = "+54";
 
 $email = "";
+$ceoParaReactivar = null;
 
 
 // CREAR CEO
@@ -82,10 +83,31 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     ) {
         $errorAerolinea = "Esta aerolínea ya tiene un CEO asignado *";
     }
-    $errorEmail = validarEmail($email);
-    if ($errorEmail === "" && emailExiste($conexion, $email)) {
 
-        $errorEmail = "El correo ya está registrado *";
+    $errorEmail = validarEmail($email);
+    if ($errorEmail === "") {
+
+        $usuarioExistente = obtenerUsuarioPorEmail(
+            $conexion,
+            $email
+        );
+
+        if ($usuarioExistente) {
+
+            if (
+                $usuarioExistente["tipoUsuario"] === "ceo"
+                && (int) $usuarioExistente["activoUsuario"] === 0
+            ) {
+
+                $ceoParaReactivar = (int) $usuarioExistente["codUsuario"];
+
+            } else {
+
+                $errorEmail = "El correo ya está registrado *";
+
+            }
+
+        }
 
     }
 
@@ -116,7 +138,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $clave = NULL;
 
 
-        // CREAR CEO Y ASIGNAR AEROLÍNEA
+        // CREAR O REACTIVAR CEO Y ASIGNAR AEROLÍNEA
 
         $codUsuarioNuevo = false;
 
@@ -124,25 +146,56 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         try {
 
-            $codUsuarioNuevo = crearCeo(
-                $conexion,
-                $nombre,
-                $clave,
-                $tipoUsuario,
-                $email,
-                $prefijo . $telefono,
-                $verificado,
-                $token,
-                $fechaVerificacion
-            );
+            if ($ceoParaReactivar !== null) {
 
-            if ($codUsuarioNuevo === false) {
+                // REACTIVAR CEO EXISTENTE
 
-                throw new \RuntimeException(
-                    "No se pudo crear el CEO."
+                $reactivado = reactivarCeo(
+                    $conexion,
+                    $ceoParaReactivar,
+                    $nombre,
+                    $prefijo . $telefono,
+                    $token,
+                    $fechaVerificacion
                 );
 
+                if (!$reactivado) {
+
+                    throw new \RuntimeException(
+                        "No se pudo reactivar el CEO."
+                    );
+
+                }
+
+                $codUsuarioNuevo = $ceoParaReactivar;
+
+            } else {
+
+                // CREAR NUEVO CEO
+
+                $codUsuarioNuevo = crearCeo(
+                    $conexion,
+                    $nombre,
+                    $clave,
+                    $tipoUsuario,
+                    $email,
+                    $prefijo . $telefono,
+                    $verificado,
+                    $token,
+                    $fechaVerificacion
+                );
+
+                if ($codUsuarioNuevo === false) {
+
+                    throw new \RuntimeException(
+                        "No se pudo crear el CEO."
+                    );
+
+                }
+
             }
+
+            // ASIGNAR AEROLÍNEA
 
             if (!asignarCeoAerolinea(
                 $conexion,
@@ -174,7 +227,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             registrarActividad(
                 $conexion,
                 "Administrador",
-                "Creó un nuevo CEO: " . $nombre
+                $ceoParaReactivar !== null
+                    ? "Reactivó el CEO: " . $nombre
+                    : "Creó un nuevo CEO: " . $nombre
             );
 
 

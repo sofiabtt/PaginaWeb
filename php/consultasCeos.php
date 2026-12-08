@@ -310,3 +310,66 @@ function obtenerCeosPaginados($conexion, $limite, $offset)
 
     return $consulta->get_result();
 }
+
+// OBTENER USUARIO POR EMAIL
+
+function obtenerUsuarioPorEmail($conexion, $email)
+{
+    $consulta = "SELECT codUsuario,
+                        tipoUsuario,
+                        activoUsuario
+                 FROM usuarios
+                 WHERE emailUsuario = ?";
+
+    $stmt = $conexion->prepare($consulta);
+
+    $stmt->bind_param("s", $email);
+
+    $stmt->execute();
+
+    $resultado = $stmt->get_result();
+
+    return $resultado->fetch_assoc();
+}
+
+
+// REACTIVAR CEO ELIMINADO
+
+function reactivarCeo(
+    $conexion,
+    $codUsuario,
+    $nombre,
+    $telefono,
+    $token,
+    $fechaVerificacion
+)
+{
+    $consulta = "UPDATE usuarios
+                 SET nombreUsuario = ?,
+                     telefonoUsuario = ?,
+                     claveUsuario = NULL,
+                     verificado = 0,
+                     tokenVerificacion = ?,
+                     fechaVerificacion = ?,
+                     activoUsuario = 1,
+                     fechaEliminacion = NULL,
+                     tokenRecuperacion = NULL,
+                     expiracionTokenRecuperacion = NULL
+                 WHERE codUsuario = ?
+                 AND tipoUsuario = 'ceo'
+                 AND activoUsuario = 0";
+
+    $stmt = $conexion->prepare($consulta);
+
+    $stmt->bind_param(
+        "ssssi",
+        $nombre,
+        $telefono,
+        $token,
+        $fechaVerificacion,
+        $codUsuario
+    );
+
+    return $stmt->execute()
+        && $stmt->affected_rows === 1;
+}
