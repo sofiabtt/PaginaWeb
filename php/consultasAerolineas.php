@@ -155,12 +155,14 @@ function obtenerPaises($conexion)
 
 // ASIGNAR CEO A UNA AEROLÍNEA
 
+
 function asignarCeoAerolinea($conexion, $codUsuario, $codAerolinea)
 {
     $consulta = "UPDATE aerolineas
                  SET codUsuario = ?
                  WHERE codAerolinea = ?
-                 AND activoAerolinea = 1";
+                 AND activoAerolinea = 1
+                 AND codUsuario IS NULL";
 
     $stmt = $conexion->prepare($consulta);
 
@@ -170,7 +172,12 @@ function asignarCeoAerolinea($conexion, $codUsuario, $codAerolinea)
         $codAerolinea
     );
 
-    return $stmt->execute();
+    $resultado = $stmt->execute()
+        && $stmt->affected_rows === 1;
+
+    $stmt->close();
+
+    return $resultado;
 }
 
 
@@ -244,4 +251,46 @@ function contarAerolineasActivas($conexion)
     $resultado = $conexion->query($consulta);
 
     return (int) $resultado->fetch_assoc()["total"];
+}
+
+// OBTENER AEROLÍNEAS ACTIVAS SIN CEO
+
+function obtenerAerolineasSinCeo($conexion)
+{
+    $consulta = "SELECT aerolineas.*,
+                        paises.nombrePais
+                 FROM aerolineas
+                 INNER JOIN paises
+                    ON aerolineas.codPais = paises.codPais
+                 WHERE aerolineas.activoAerolinea = 1
+                 AND aerolineas.codUsuario IS NULL
+                 ORDER BY aerolineas.nombreAerolinea";
+
+    return $conexion->query($consulta);
+}
+
+
+// VERIFICAR SI UNA AEROLÍNEA ESTÁ DISPONIBLE PARA ASIGNAR CEO
+
+function aerolineaDisponibleParaCeo($conexion, $codAerolinea)
+{
+    $consulta = "SELECT codAerolinea
+                 FROM aerolineas
+                 WHERE codAerolinea = ?
+                 AND activoAerolinea = 1
+                 AND codUsuario IS NULL";
+
+    $stmt = $conexion->prepare($consulta);
+
+    $stmt->bind_param("i", $codAerolinea);
+
+    $stmt->execute();
+
+    $resultado = $stmt->get_result();
+
+    $disponible = $resultado->num_rows > 0;
+
+    $stmt->close();
+
+    return $disponible;
 }

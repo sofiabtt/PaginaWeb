@@ -70,7 +70,18 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     ) {
         $errorTelefono = "Teléfono inválido *";
     }
-    $errorAerolinea = validarCodigoExistente($conexion, $codAerolinea, "aerolinea");
+    $errorAerolinea = validarCodigoExistente(
+        $conexion,
+        $codAerolinea,
+        "aerolinea"
+    );
+
+    if (
+        $errorAerolinea === ""
+        && !aerolineaDisponibleParaCeo($conexion, $codAerolinea)
+    ) {
+        $errorAerolinea = "Esta aerolínea ya tiene un CEO asignado *";
+    }
     $errorEmail = validarEmail($email);
     if ($errorEmail === "" && emailExiste($conexion, $email)) {
 
@@ -105,28 +116,59 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $clave = NULL;
 
 
-        // CREAR CEO
+        // CREAR CEO Y ASIGNAR AEROLÍNEA
 
-        $codUsuarioNuevo = crearCeo(
-            $conexion,
-            $nombre,
-            $clave,
-            $tipoUsuario,
-            $email,
-            $prefijo . $telefono,
-            $verificado,
-            $token,
-            $fechaVerificacion
-        );
+        $codUsuarioNuevo = false;
 
+        $conexion->begin_transaction();
 
-        if ($codUsuarioNuevo !== false) {
+        try {
 
-            asignarCeoAerolinea(
+            $codUsuarioNuevo = crearCeo(
+                $conexion,
+                $nombre,
+                $clave,
+                $tipoUsuario,
+                $email,
+                $prefijo . $telefono,
+                $verificado,
+                $token,
+                $fechaVerificacion
+            );
+
+            if ($codUsuarioNuevo === false) {
+
+                throw new \RuntimeException(
+                    "No se pudo crear el CEO."
+                );
+
+            }
+
+            if (!asignarCeoAerolinea(
                 $conexion,
                 $codUsuarioNuevo,
                 $codAerolinea
-            );
+            )) {
+
+                throw new \RuntimeException(
+                    "La aerolínea ya no está disponible."
+                );
+
+            }
+
+            $conexion->commit();
+
+        } catch (\Throwable $e) {
+
+            $conexion->rollback();
+
+            $codUsuarioNuevo = false;
+
+            error_log($e->getMessage());
+
+        }
+
+        if ($codUsuarioNuevo !== false) {
 
 
             registrarActividad(
@@ -388,7 +430,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 // OBTENER AEROLÍNEAS ACTIVAS
 
 $consultaAerolineas =
-    obtenerAerolineasActivas($conexion);
+    obtenerAerolineasSinCeo($conexion);
 
 ?>
 
