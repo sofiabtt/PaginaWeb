@@ -2,10 +2,6 @@
 
 session_start();
 
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
-
 
 // =========================
 // CONEXIÓN
@@ -16,16 +12,35 @@ require_once __DIR__ . '/conexionBD.php';
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
-    $gmail = trim($_POST["gmail"]);
+    $gmail = isset($_POST["gmail"]) && is_string($_POST["gmail"])
+        ? trim($_POST["gmail"])
+        : "";
 
 
     // =========================
-    // VALIDAR MAIL
+    // VALIDAR MAIL VACÍO
     // =========================
 
     if (empty($gmail)) {
 
-        header("Location: ../registro.php");
+        header("Location: ../registro.php?error=correo_vacio");
+
+        exit();
+
+    }
+
+
+    // =========================
+    // VALIDAR FORMATO DEL MAIL
+    // =========================
+
+    if (!filter_var($gmail, FILTER_VALIDATE_EMAIL)) {
+
+        header(
+            "Location: ../registro.php"
+            . "?error=correo_invalido"
+            . "&gmail=" . urlencode($gmail)
+        );
 
         exit();
 

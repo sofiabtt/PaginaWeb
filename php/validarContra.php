@@ -28,16 +28,31 @@ if ($_SERVER["REQUEST_METHOD"] !== "POST") {
 
 // OBTENER LOS DATOS INGRESADOS
 
-$contrasena = $_POST["contrasena"] ?? "";
+$contrasena = isset($_POST["contrasena"]) && is_string($_POST["contrasena"])
+    ? $_POST["contrasena"]
+    : "";
 
 $gmail = $_SESSION["gmailIngreso"] ?? "";
 
 
-// VERIFICAR QUE EXISTA UN CORREO GUARDADO
+// VERIFICAR QUE EXISTA UN CORREO VÁLIDO GUARDADO
 
-if ($gmail === "") {
+if (!is_string($gmail) || !filter_var($gmail, FILTER_VALIDATE_EMAIL)) {
 
     header("Location: " . urlApp("inicioSesion.php"));
+
+    exit();
+}
+
+
+// VALIDAR CONTRASEÑA VACÍA
+
+if ($contrasena === "") {
+
+    header(
+        "Location: " .
+        urlApp("ingresoContra.php?error=contrasena_vacia")
+    );
 
     exit();
 }
@@ -83,6 +98,11 @@ if (!$contrasenaCorrecta) {
     $_SESSION["emailUsuario"] = $usuario["emailUsuario"];
 
     $_SESSION["tipoUsuario"] = $usuario["tipoUsuario"];
+
+
+    // ELIMINAR CORREO TEMPORAL DEL INICIO DE SESIÓN
+
+    unset($_SESSION["gmailIngreso"]);
 
 
     // POR DEFECTO TODOS INGRESAN AL HOME
