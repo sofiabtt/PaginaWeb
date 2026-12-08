@@ -92,7 +92,7 @@ Antes de entregar, revisá **cada punto** de esta lista. Si algo no se cumple, e
 
 - [X] La consola del navegador no muestra errores en rojo.
 - [X] No quedan `var_dump`, `console.log`, `dd()` ni mensajes de debug visibles.
-- [ ] El modo debug está apagado en producción.
+- [X] El modo debug está apagado en producción.
 - [X] Recorriste el sistema completo desde cero, en una ventana de incógnito, como si fueras un usuario nuevo.
 - [X] Se lo hiciste probar a alguien ajeno al grupo y pudo usarlo sin ayuda.
 - [X] La entrega incluye: URL de producción, URL del repositorio, usuarios de prueba e integrantes e Informe completo.
