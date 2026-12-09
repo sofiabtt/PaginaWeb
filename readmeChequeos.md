@@ -167,8 +167,8 @@ Antes de entregar, revisá **cada punto** de esta lista. Si algo no se cumple, e
 - [X] Pegó reportes de cada uno de los test de validación en el informe
 - [ ] Explicó lo mostrado en los reportes.
 - [X] Realizó los cambios sugeridos por los test de validación.
-- [ ] Fundamentó los cambios realizados según lo solicitado por los test de validación.
-- [ ] En caso de haber tenido que realizar modificaciones, volvió a pasar los test, y pegó cada reporte.
+- [X] Fundamentó los cambios realizados según lo solicitado por los test de validación.
+- [X] En caso de haber tenido que realizar modificaciones, volvió a pasar los test, y pegó cada reporte.
 
 --
 ## 21. Uso de herramientas de IA

@@ -55,6 +55,15 @@ Nuvia es un sitio web desarrollado como proyecto académico para la materia Ento
 
 ---
 
+## Checklist de revisión
+
+El proyecto incluye un archivo con las verificaciones
+realizadas sobre el sitio:
+
+- [Checklist de revisión](readmeChequeos.md)
+
+---
+
 ## Integrantes
 
 Proyecto desarrollado en equipo por cuatro integrantes:
@@ -68,33 +77,6 @@ Proyecto desarrollado en equipo por cuatro integrantes:
 - Magliaro Violeta
 
 --- 
-
-## Estructura del proyecto
-
-```text
-PaginaWeb/
-├── admin/                 # Funcionalidades del administrador
-├── ceo/                   # Panel de gestión de aerolíneas
-├── css/                   # Hojas de estilo
-├── database/              # Archivos relacionados con la base de datos
-├── destinosBurbujas/      # Recursos de destinos
-├── imagenes/              # Imágenes del sitio
-├── includes/              # Componentes compartidos
-├── js/                    # Scripts JavaScript
-├── php/                   # Archivos PHP auxiliares
-├── usuario/               # Funcionalidades de usuarios registrados
-├── usuarioNOregistrado/   # Funcionalidades de acceso público
-├── vendor/                # Dependencias de Composer
-├── index.php              # Página principal
-├── inicioSesion.php       # Inicio de sesión
-├── registro.php           # Registro de usuarios
-├── resultadosVuelos.php   # Resultados de búsqueda
-├── vueloElegido.php       # Vuelo seleccionado
-├── composer.json          # Dependencias del proyecto
-└── README.md              # Documentación del proyecto
-```
-
----
 
 ## Acceso al sitio
 
