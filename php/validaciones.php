@@ -119,12 +119,22 @@ function validarIATA($iata) {
 }
 
 function validarContrasena($clave, $minimo = 6, $complejidad = true) {
-    if (strlen($clave) < $minimo || strlen($clave) > 72 || strpos($clave, "\0") !== false) {
-        return "La contraseña debe tener entre $minimo y 72 bytes *";
+    if (mb_strlen($clave, "UTF-8") < $minimo) {
+        return "La contraseña debe tener al menos $minimo caracteres *";
     }
+
+    if (strlen($clave) > 72) {
+        return "La contraseña es demasiado larga *";
+    }
+
+    if (strpos($clave, "\0") !== false) {
+        return "La contraseña contiene caracteres no válidos *";
+    }
+
     if ($complejidad && (!preg_match('/[A-Z]/', $clave) || !preg_match('/[0-9]/', $clave))) {
-        return "Incluya una mayúscula y un número *";
+        return "Incluya al menos una letra mayúscula y un número *";
     }
+
     return "";
 }
 
