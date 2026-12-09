@@ -10,17 +10,29 @@ function verificarRol($rolPermitido)
 
     $rolesPermitidos = (array) $rolPermitido;
 
-    if (
-        !isset($_SESSION["codUsuario"]) ||
-        !in_array(
-            $_SESSION["tipoUsuario"] ?? null,
-            $rolesPermitidos,
-            true
-        )
-    ) {
+    //el usuario no inició sesión 
+    if (!isset($_SESSION["codUsuario"])) {
+        require_once __DIR__ . '/../php/mensajes.php';
 
-        http_response_code(403);
+        redirigirConMensaje(
+            'aviso',
+            'Iniciá sesión',
+            'Para acceder a esta sección necesitás iniciar sesión.',
+            'inicioSesion.php',
+            403
+        );
+    }
 
-        exit("No tenés permisos para realizar esta operación.");
+    //el usuario inició sesión, pero no tiene el rol permitido
+    if (!in_array($_SESSION["tipoUsuario"] ?? null, $rolesPermitidos, true)) {
+        require_once __DIR__ . '/../php/mensajes.php';
+
+        redirigirConMensaje(
+            'error',
+            'Acceso no autorizado',
+            'Tu cuenta no tiene permisos para acceder a esta sección.',
+            'index.php',
+            403
+        );
     }
 }

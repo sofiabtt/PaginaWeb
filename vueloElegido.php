@@ -391,52 +391,57 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $_POST[$campo] = $valores;
         }
 
+        $error = "";
+
         if ($adultos < 1 || $menores < 0 || $adultos + $menores > 10 ||
             validarAdultos($datosGuardados["nombreAdulto"] ?? [], $datosGuardados["apellidoAdulto"] ?? [], $datosGuardados["emailAdulto"] ?? [], $datosGuardados["fechaAdulto"] ?? [], $adultos) !== "" ||
             validarMenores($datosGuardados["nombreMenor"] ?? [], $datosGuardados["apellidoMenor"] ?? [], $datosGuardados["emailMenor"] ?? [], $datosGuardados["fechaMenor"] ?? [], $menores) !== "") {
-            http_response_code(400);
-            exit('<p style="color:red">Revisá los datos de los pasajeros antes de reservar.</p>');
-        }
-
-        guardarReservaTemporal(
-            $codVuelo,
-            $adultos,
-            $menores,
-            $tipoViaje,
-            $origen,
-            $destino,
-            $fechaIda,
-            $fechaVuelta,
-            $tramo,
-            $reservaIda
-        );
-
-
-        // SI NECESITA INICIAR SESIÓN
-
-        if (
-            !isset($_SESSION["codUsuario"])
-            || !isset($_SESSION["tipoUsuario"])
-            || !in_array(
-            $_SESSION["tipoUsuario"] ?? null,
-            ["usuario", "ceo", "administrador"],
-            true
-        )
-        ) {
-
-            $_SESSION["restaurarReservaTemporal"] = true;
-
-            $pasoFormulario = 4;
-
+            $error = "Revisá los datos de los pasajeros antes de reservar.";
+            $pasoFormulario = 2;
         } else {
+            guardarReservaTemporal(
+                $codVuelo,
+                $adultos,
+                $menores,
+                $tipoViaje,
+                $origen,
+                $destino,
+                $fechaIda,
+                $fechaVuelta,
+                $tramo,
+                $reservaIda
+            );
+    
+    
+            // SI NECESITA INICIAR SESIÓN
+    
+            if (
+                !isset($_SESSION["codUsuario"])
+                || !isset($_SESSION["tipoUsuario"])
+                || !in_array(
+                $_SESSION["tipoUsuario"] ?? null,
+                ["usuario", "ceo", "administrador"],
+                true
+            )
+            ) {
+    
+                $_SESSION["restaurarReservaTemporal"] = true;
+    
+                $pasoFormulario = 4;
+    
+            } else {
+    
+                $_SESSION["crearReservaDesdeVuelo"] = true;
+    
+                header("Location: usuario/reservas/crearReserva.php");
+    
+                exit();
+            }
 
-            $_SESSION["crearReservaDesdeVuelo"] = true;
-
-            header("Location: usuario/reservas/crearReserva.php");
-
-            exit();
         }
+
     }
+
 }
 
 

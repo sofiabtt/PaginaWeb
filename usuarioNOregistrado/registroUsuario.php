@@ -5,6 +5,8 @@ controlarEnvioFormulario();
 require_once __DIR__ . "/../php/validaciones.php";
 validarEstructuraSolicitud();
 
+require_once __DIR__ . "/../php/mensajes.php";
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -25,10 +27,13 @@ $dotenv->load();
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     if (!isset($_SESSION["gmailRegistro"])) {
-
-        echo "No se encontró el gmail ingresado.";
-        exit();
-
+        redirigirConMensaje(
+            'error',
+            'No se pudo continuar con el registro',
+            'No se encontró el correo electrónico asociado al registro. Volvé a ingresar tu correo.',
+            'registro.php',
+            400
+        );
     }
 
 
@@ -160,10 +165,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     ========================= */
 
     if (validarEmail($gmail) !== "") {
-
-        echo "El correo electrónico no es válido.";
-        exit();
-
+        redirigirConMensaje(
+            'error',
+            'Correo electrónico inválido',
+            'El correo electrónico asociado al registro no tiene un formato válido.',
+            'registro.php',
+            400
+        );
     }
 
 
@@ -448,15 +456,32 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
             error_log($mail->ErrorInfo);
 
-            echo "El usuario se registró correctamente, "
-                . "pero no se pudo enviar el correo.";
+            $consulta->close();
+            $conexion->close();
+
+            redirigirConMensaje(
+                'error',
+                'No se pudo enviar el correo',
+                'Tu cuenta fue registrada, pero no pudimos enviar el correo de verificación. No vuelvas a registrarte con otro correo; contactá con el soporte del sitio.',
+                'index.php',
+                500
+            );
 
         }
 
 
     } else {
 
-        echo "Error al registrar el usuario.";
+        $consulta->close();
+        $conexion->close();
+
+        redirigirConMensaje(
+            'error',
+            'No se pudo completar el registro',
+            'Ocurrió un problema al guardar tus datos. Intentá nuevamente más tarde.',
+            'registro.php',
+            500
+        );
 
     }
 
@@ -467,8 +492,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     if (isset($destino)) {
 
-        header("Location: $destino");
-        exit();
+        redirigirConMensaje(
+            'exito',
+            'Registro completado',
+            'Te enviamos un correo electrónico para verificar tu cuenta. Revisá tu bandeja de entrada.',
+            'usuarioNOregistrado/verificacionPendiente.php',
+            200
+        );
 
     }
 

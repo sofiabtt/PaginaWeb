@@ -154,27 +154,71 @@ function validarCodigoExistente($conexion, $codigo, $tipo) {
 
 function validarEstructuraSolicitud() {
     $listas = in_array(basename($_SERVER['SCRIPT_NAME'] ?? ''), ['vueloElegido.php', 'guardarReservaTemporal.php'], true)
-        ? ['nombreAdulto', 'apellidoAdulto', 'emailAdulto', 'fechaAdulto', 'nombreMenor', 'apellidoMenor', 'emailMenor', 'fechaMenor'] : [];
+        ? [
+            'nombreAdulto', 
+            'apellidoAdulto', 
+            'emailAdulto', 
+            'fechaAdulto', 
+            'nombreMenor', 
+            'apellidoMenor', 
+            'emailMenor', 
+            'fechaMenor'
+            ] : [];
+
     foreach ([$_GET, $_POST] as $indice => $datos) {
         foreach ($datos as $campo => $valor) {
+
+            //valida identificadores
             if ($campo === 'id' && (!is_string($valor) || validarEnteroPositivo($valor) !== '')) {
-                http_response_code(400);
-                exit('<p style="color:red">Identificador inválido.</p>');
+                require_once __DIR__ . '/mensajes.php';
+
+                redirigirConMensaje(
+                    'error',
+                    'Solicitud inválida',
+                    'El identificador proporcionado no es válido.',
+                    'index.php',
+                    400
+                );
             }
+
+            //valida listas de pasajeros
             if ($indice === 1 && in_array($campo, $listas, true) && (!is_array($valor) || !array_is_list($valor) || count($valor) > 10)) {
-                http_response_code(400);
-                exit('<p style="color:red">Datos de pasajeros inválidos.</p>');
+                require_once __DIR__ . '/mensajes.php';
+
+                redirigirConMensaje(
+                    'error',
+                    'Datos de pasajeros inválidos',
+                    'Los datos enviados para los pasajeros no tienen un formato válido.',
+                    'index.php',
+                    400
+                );
             }
+
+            //valida cada elemento de las listas 
             if (is_array($valor) && $indice === 1 && in_array($campo, $listas, true) && count($valor) <= 10) {
                 foreach ($valor as $elemento) {
                     if (!is_string($elemento) || strlen($elemento) > 1000 || !preg_match('//u', $elemento) || strpos($elemento, "\0") !== false) {
-                        http_response_code(400);
-                        exit('<p style="color:red">Datos de pasajeros inválidos.</p>');
+                        require_once __DIR__ . '/mensajes.php';
+
+                        redirigirConMensaje(
+                            'error',
+                            'Datos de pasajeros inválidos',
+                            'Uno o más datos de los pasajeros no son válidos.',
+                            'index.php',
+                            400
+                        );
                     }
                 }
             } elseif (!is_string($valor) || strlen($valor) > 20000 || strpos($valor, "\0") !== false || !preg_match('//u', $valor)) {
-                http_response_code(400);
-                exit('<p style="color:red">Los datos enviados no son válidos.</p>');
+                require_once __DIR__ . '/mensajes.php';
+
+                redirigirConMensaje(
+                    'error',
+                    'Solicitud inválida',
+                    'Los datos enviados no tienen un formato válido.',
+                    'index.php',
+                    400
+                );
             }
         }
     }
