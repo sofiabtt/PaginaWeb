@@ -355,7 +355,7 @@ $stmtImpresion->close();
 
                             <tr>
                                 <td data-label="Código">
-                                    #<?= (int) $vuelo['codVuelo'] ?>
+                                    <?= (int) $vuelo['codVuelo'] ?>
                                 </td>
 
                                 <td data-label="Aerolínea">
@@ -501,7 +501,7 @@ $stmtImpresion->close();
 
                             <tr>
                                 <td>
-                                    #<?= (int) $vuelo['codVuelo'] ?>
+                                    <?= (int) $vuelo['codVuelo'] ?>
                                 </td>
 
                                 <td>

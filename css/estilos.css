@@ -714,6 +714,7 @@ body:where(.nuvia-usuario) {
     margin-bottom: 40px;
 }
 
+
 /* =========================
    PERFIL
 ========================= */
@@ -1203,7 +1204,7 @@ body:where(.nuvia-usuario) {
     /* CONTENIDO GENERAL */
 
     :where(body.nuvia-usuario) .contenido-admin {
-        padding: 105px 15px 30px;
+        padding: 25px 15px 30px;
         width: 100%;
         max-width: 100%;
     }
@@ -1488,7 +1489,7 @@ body:where(.nuvia-usuario) {
 
     :where(body.nuvia-usuario) .detalle-reserva-card {
         padding: 20px;
-        margin-top: 20px;
+        margin-top: 0;
         border-radius: 15px;
     }
 
@@ -7527,4 +7528,68 @@ body.nuvia-pago .pago-opcion > i { font-size: 22px !important; }
 :where(body.nuvia-panel) .formulario-ceo .grupo-telefono-ceo #prefijo {
     flex: 0 0 75px;
     text-align: center;
+}
+
+/* =========================================
+   BOTÓN LIMPIAR FECHAS DEL BUSCADOR
+========================================= */
+
+:where(body.nuvia-home) .campo-fecha-buscador {
+    position: relative;
+    width: 100%;
+}
+
+:where(body.nuvia-home) .campo-fecha-buscador #fechaViaje {
+    width: 100%;
+    min-width: 0;
+    padding-right: 40px;
+    cursor: pointer;
+}
+
+:where(body.nuvia-home) .limpiar-fecha {
+    position: absolute;
+
+    top: 50%;
+    right: 8px;
+
+    transform: translateY(-50%);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 30px;
+    height: 30px;
+
+    padding: 0;
+
+    background: transparent;
+
+    border: none;
+    border-radius: 50%;
+
+    color: #835a40;
+
+    font-size: 23px;
+    font-weight: 500;
+    line-height: 1;
+
+    cursor: pointer;
+
+    transition: background-color 0.2s,
+                color 0.2s;
+}
+
+:where(body.nuvia-home) .limpiar-fecha:hover {
+    background-color: #f3ebe6;
+    color: #684028;
+}
+
+:where(body.nuvia-home) .limpiar-fecha:focus-visible {
+    outline: 2px solid #835a40;
+    outline-offset: 2px;
+}
+
+:where(body.nuvia-home) .limpiar-fecha[hidden] {
+    display: none;
 }

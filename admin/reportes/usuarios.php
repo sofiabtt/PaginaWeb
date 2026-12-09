@@ -235,7 +235,7 @@ function enlacePaginaUsuarios($pagina, $rol, $buscar)
                                 <tr>
                                     <!-- ID -->
                                     <td data-label="ID" class="fw-bold">
-                                        #<?= (int) $u['codUsuario'] ?>
+                                        <?= (int) $u['codUsuario'] ?>
                                     </td>
 
                                     <!-- NOMBRE -->

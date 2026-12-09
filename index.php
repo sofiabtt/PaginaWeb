@@ -51,7 +51,8 @@ $consultaOrigenes = $conexion->query("
 
     <link rel="stylesheet" href="css/bootstrap-icons.css">
 
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261207">
+    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261209">
+
     <link
         rel="stylesheet"
         href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"
@@ -139,7 +140,6 @@ $consultaOrigenes = $conexion->query("
                             placeholder="Desde"
                             list="aeropuertos"
                             autocomplete="off"
-                            
                         >
 
                     </div>
@@ -156,7 +156,6 @@ $consultaOrigenes = $conexion->query("
                             placeholder="Hacia"
                             list="aeropuertos"
                             autocomplete="off"
-                            
                         >
 
                     </div>
@@ -166,13 +165,29 @@ $consultaOrigenes = $conexion->query("
 
                     <div class="col-md-4">
 
-                        <input
-                            type="text"
-                            id="fechaViaje"
-                            class="form-control"
-                            placeholder="Seleccioná fecha"
-                            readonly
-                        >
+                        <div class="campo-fecha-buscador">
+
+                            <input
+                                type="text"
+                                id="fechaViaje"
+                                class="form-control"
+                                placeholder="Seleccioná fecha"
+                                aria-label="Fechas del viaje"
+                                readonly
+                            >
+
+                            <button
+                                type="button"
+                                id="limpiarFecha"
+                                class="limpiar-fecha"
+                                aria-label="Eliminar fechas seleccionadas"
+                                title="Eliminar fechas"
+                                hidden
+                            >
+                                &times;
+                            </button>
+
+                        </div>
 
                         <input
                             type="hidden"
@@ -284,7 +299,8 @@ $consultaOrigenes = $conexion->query("
 
                     <img
                         src="imagenes/brasil.jpg"
-                        alt="Brasil, Río de Janeiro" title="Brasil, Río de Janeiro"
+                        alt="Brasil, Río de Janeiro"
+                        title="Brasil, Río de Janeiro"
                     >
 
                     <span class="titulo-tarjeta">
@@ -305,7 +321,8 @@ $consultaOrigenes = $conexion->query("
 
                     <img
                         src="imagenes/bsas.jpg"
-                        alt="Argentina, Buenos Aires" title="Argentina, Buenos Aires"
+                        alt="Argentina, Buenos Aires"
+                        title="Argentina, Buenos Aires"
                     >
 
                     <span class="titulo-tarjeta">
@@ -326,7 +343,8 @@ $consultaOrigenes = $conexion->query("
 
                     <img
                         src="imagenes/madrid.jpg"
-                        alt="España, Madrid" title="España, Madrid"
+                        alt="España, Madrid"
+                        title="España, Madrid"
                     >
 
                     <span class="titulo-tarjeta">
@@ -347,7 +365,8 @@ $consultaOrigenes = $conexion->query("
 
                     <img
                         src="imagenes/roma.jpg"
-                        alt="Italia, Roma" title="Italia, Roma"
+                        alt="Italia, Roma"
+                        title="Italia, Roma"
                     >
 
                     <span class="titulo-tarjeta">
@@ -573,7 +592,24 @@ const fechaVuelta = document.getElementById("fechaVuelta");
 
 const tipoViajeForm = document.getElementById("tipoViajeForm");
 
+const campoFechaViaje = document.getElementById("fechaViaje");
+const botonLimpiarFecha = document.getElementById("limpiarFecha");
+
 let primeraFecha = null;
+
+
+// =========================================
+// VISIBILIDAD DEL BOTÓN LIMPIAR FECHA
+// =========================================
+
+function actualizarBotonLimpiarFecha() {
+
+    botonLimpiarFecha.hidden =
+        campoFechaViaje.value.trim() === ""
+        && fechaIda.value === ""
+        && fechaVuelta.value === "";
+
+}
 
 
 // =========================================
@@ -586,13 +622,15 @@ const calendario = flatpickr("#fechaViaje", {
 
     dateFormat: "d/m/Y",
 
-    rangeSeparator: " - ",
-
     minDate: "today",
+
+    disableMobile: true,
 
     locale: {
 
         firstDayOfWeek: 1,
+
+        rangeSeparator: " - ",
 
         weekdays: {
 
@@ -643,24 +681,39 @@ const calendario = flatpickr("#fechaViaje", {
 
     onChange: function(selectedDates, dateStr, instance) {
 
+        // LIMPIAR FECHAS
+
+        if (selectedDates.length === 0) {
+
+            primeraFecha = null;
+
+            fechaIda.value = "";
+            fechaVuelta.value = "";
+
+            actualizarBotonLimpiarFecha();
+
+            return;
+
+        }
+
+
         // SOLO IDA
 
         if (radioSoloIda.checked) {
 
-            if (selectedDates.length >= 1) {
+            fechaIda.value = instance.formatDate(
+                selectedDates[0],
+                "Y-m-d"
+            );
 
-                fechaIda.value = instance.formatDate(
-                    selectedDates[0],
-                    "Y-m-d"
-                );
+            fechaVuelta.value = "";
 
-                fechaVuelta.value = "";
+            actualizarBotonLimpiarFecha();
 
-                instance.close();
-
-            }
+            instance.close();
 
             return;
+
         }
 
 
@@ -699,7 +752,49 @@ const calendario = flatpickr("#fechaViaje", {
 
         }
 
+        actualizarBotonLimpiarFecha();
+
     }
+
+});
+
+
+// =========================================
+// LIMPIAR FECHAS DEL BUSCADOR
+// =========================================
+
+function limpiarFechasBuscador() {
+
+    primeraFecha = null;
+
+    calendario.clear();
+
+    campoFechaViaje.value = "";
+
+    fechaIda.value = "";
+    fechaVuelta.value = "";
+
+    calendario.close();
+
+    actualizarBotonLimpiarFecha();
+
+}
+
+
+// =========================================
+// BOTÓN ELIMINAR FECHAS
+// =========================================
+
+botonLimpiarFecha.addEventListener("click", function(event) {
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    limpiarFechasBuscador();
+
+    campoFechaViaje.focus();
+
+    calendario.close();
 
 });
 
@@ -712,17 +807,12 @@ radioSoloIda.addEventListener("change", function() {
 
     tipoViajeForm.value = "soloIda";
 
-    primeraFecha = null;
-
-    calendario.clear();
+    limpiarFechasBuscador();
 
     calendario.set("mode", "single");
 
-    document.getElementById("fechaViaje").placeholder =
+    campoFechaViaje.placeholder =
         "Seleccioná fecha de ida";
-
-    fechaIda.value = "";
-    fechaVuelta.value = "";
 
 });
 
@@ -735,19 +825,87 @@ radioIdaVuelta.addEventListener("change", function() {
 
     tipoViajeForm.value = "idaVuelta";
 
-    primeraFecha = null;
-
-    calendario.clear();
+    limpiarFechasBuscador();
 
     calendario.set("mode", "range");
 
-    document.getElementById("fechaViaje").placeholder =
+    campoFechaViaje.placeholder =
         "Seleccioná ida y vuelta";
 
-    fechaIda.value = "";
-    fechaVuelta.value = "";
+});
+
+
+// =========================================
+// RESTAURAR ESTADO AL VOLVER A LA PÁGINA
+// =========================================
+
+window.addEventListener("pageshow", function() {
+
+    const soloIda = radioSoloIda.checked;
+
+    const idaGuardada = fechaIda.value;
+    const vueltaGuardada = fechaVuelta.value;
+
+    tipoViajeForm.value = soloIda
+        ? "soloIda"
+        : "idaVuelta";
+
+    calendario.set(
+        "mode",
+        soloIda ? "single" : "range"
+    );
+
+    campoFechaViaje.placeholder = soloIda
+        ? "Seleccioná fecha de ida"
+        : "Seleccioná ida y vuelta";
+
+    const fechasGuardadas = [];
+
+    if (idaGuardada !== "") {
+
+        fechasGuardadas.push(idaGuardada);
+
+        if (!soloIda && vueltaGuardada !== "") {
+
+            fechasGuardadas.push(vueltaGuardada);
+
+        }
+
+    }
+
+    if (fechasGuardadas.length > 0) {
+
+        calendario.setDate(
+            fechasGuardadas,
+            false,
+            "Y-m-d"
+        );
+
+    } else {
+
+        calendario.clear(false);
+
+    }
+
+    const fechasSeleccionadas = calendario.selectedDates;
+
+    primeraFecha = fechasSeleccionadas.length > 0
+        ? fechasSeleccionadas[0]
+        : null;
+
+    fechaIda.value = fechasSeleccionadas.length > 0
+        ? calendario.formatDate(fechasSeleccionadas[0], "Y-m-d")
+        : "";
+
+    fechaVuelta.value = !soloIda && fechasSeleccionadas.length > 1
+        ? calendario.formatDate(fechasSeleccionadas[1], "Y-m-d")
+        : "";
+
+    actualizarBotonLimpiarFecha();
 
 });
+
+actualizarBotonLimpiarFecha();
 
 
 // =========================================
