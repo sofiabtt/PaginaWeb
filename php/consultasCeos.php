@@ -313,7 +313,7 @@ function obtenerCeosPaginados($conexion, $limite, $offset)
 
 // OBTENER USUARIO POR EMAIL
 
-function obtenerUsuarioPorEmail($conexion, $email)
+function buscarUsuarioPorEmailCeo($conexion, $email)
 {
     $consulta = "SELECT codUsuario,
                         tipoUsuario,

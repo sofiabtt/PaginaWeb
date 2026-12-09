@@ -87,7 +87,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $errorEmail = validarEmail($email);
     if ($errorEmail === "") {
 
-        $usuarioExistente = obtenerUsuarioPorEmail(
+        $usuarioExistente = buscarUsuarioPorEmailCeo(
             $conexion,
             $email
         );
