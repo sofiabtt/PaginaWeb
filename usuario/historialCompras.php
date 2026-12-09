@@ -19,15 +19,15 @@ $resultado = obtenerHistorialCompras($conexion, $codUsuario);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Nuvia - Historial</title>
+
     <link rel="icon" type="image/png" href="../imagenes/logo.png">
     <link rel="stylesheet" href="../css/bootstrap.min.css">
     <link rel="stylesheet" href="../css/bootstrap-icons.css">
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261207">
-
+    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261209">
 
 </head>
 
-<body class="nuvia-panel nuvia-navbar">
+<body class="nuvia-panel nuvia-navbar nuvia-historial">
 
     <?php include __DIR__ . "/../includes/navbar.php"; ?>
 
@@ -40,7 +40,7 @@ $resultado = obtenerHistorialCompras($conexion, $codUsuario);
             </div>
         </section>
 
-        <section class="tabla-contenedor">
+        <section class="tabla-contenedor tabla-tarjetas tabla-historial">
 
             <table class="table align-middle">
 
@@ -58,7 +58,7 @@ $resultado = obtenerHistorialCompras($conexion, $codUsuario);
 
                     <?php if ($resultado->num_rows === 0) { ?>
 
-                        <tr>
+                        <tr class="historial-vacio">
                             <td colspan="5" class="text-center text-muted py-4">
                                 Todavía no tenés compras confirmadas.
                             </td>
@@ -68,30 +68,30 @@ $resultado = obtenerHistorialCompras($conexion, $codUsuario);
 
                     <?php while ($compra = $resultado->fetch_assoc()) { ?>
 
-                        <tr>
+                        <tr class="fila-historial">
 
-                            <td>
+                            <td data-label="Reserva">
                                 #<?php echo (int) $compra["codReserva"]; ?>
                             </td>
 
-                            <td>
+                            <td data-label="Aerolínea">
                                 <?php echo htmlspecialchars($compra["nombreAerolinea"]); ?>
                             </td>
 
-                            <td>
+                            <td data-label="Vuelo">
                                 <?php echo htmlspecialchars(
                                     $compra["origenVuelo"] . " - " . $compra["destinoVuelo"]
                                 ); ?>
                             </td>
 
-                            <td>
+                            <td data-label="Salida">
                                 <?php echo date(
                                     "d/m/Y",
                                     strtotime($compra["fechaSalidaVuelo"])
                                 ); ?>
                             </td>
 
-                            <td>
+                            <td data-label="Importe">
                                 $<?php echo number_format(
                                     (float) $compra["precioFinalReserva"],
                                     2,
