@@ -42,11 +42,29 @@ $tipoUsuario = $_SESSION["tipoUsuario"] ?? null;
 
                     <?php if ($estaLogueado) { ?>
 
-                        <li>
-                            <a href="<?= htmlspecialchars(urlApp('usuario/perfil.php'), ENT_QUOTES, 'UTF-8') ?>">
-                                Mi perfil
-                            </a>
-                        </li>
+                        <?php if($tipoUsuario === "usuario") { ?>
+
+                            <li>
+                                <a href="<?= htmlspecialchars(urlApp('usuario/perfil.php'), ENT_QUOTES, 'UTF-8') ?>">
+                                    Mi perfil
+                                </a>
+                            </li>
+
+                        <?php } elseif($tipoUsuario === "ceo") { ?>
+                            <li>
+                                <a href="<?= htmlspecialchars(urlApp('ceo/perfilCeo.php'), ENT_QUOTES, 'UTF-8') ?>">
+                                    Mi perfil
+                                </a>
+                            </li>
+
+                        <?php } else { ?>
+                            <li>
+                                <a href="<?= htmlspecialchars(urlApp('admin/perfilAdmin.php'), ENT_QUOTES, 'UTF-8') ?>">
+                                    Mi perfil
+                                </a>
+                            </li>
+                        
+                        <?php } ?>
 
                         <li>
                             <a href="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>">
