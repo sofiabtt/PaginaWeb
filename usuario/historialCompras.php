@@ -7,7 +7,35 @@ require_once __DIR__ . "/../php/consultasReservas.php";
 
 $codUsuario = (int) $_SESSION["codUsuario"];
 
-$resultado = obtenerHistorialCompras($conexion, $codUsuario);
+// CONFIGURAR PAGINACIÓN
+
+$comprasPorPagina = 10;
+
+$pagina = max(1, (int) ($_GET["pagina"] ?? 1));
+
+// CONTAR COMPRAS
+
+$totalCompras = contarHistorialCompras($conexion, $codUsuario);
+
+$totalPaginas = max(
+    1,
+    (int) ceil($totalCompras / $comprasPorPagina)
+);
+
+// VALIDAR PÁGINA
+
+$pagina = min($pagina, $totalPaginas);
+
+$offset = ($pagina - 1) * $comprasPorPagina;
+
+// OBTENER COMPRAS DE LA PÁGINA ACTUAL
+
+$resultado = obtenerHistorialCompras(
+    $conexion,
+    $codUsuario,
+    $comprasPorPagina,
+    $offset
+);
 
 ?>
 
@@ -109,6 +137,13 @@ $resultado = obtenerHistorialCompras($conexion, $codUsuario);
             </table>
 
         </section>
+
+        <?php
+            $parametroPaginacion = "pagina";
+            $anclaPaginacion = "";
+
+            include __DIR__ . "/../php/paginacionVista.php";
+        ?>
 
     </main>
 

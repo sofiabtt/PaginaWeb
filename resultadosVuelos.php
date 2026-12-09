@@ -928,7 +928,7 @@ $seleccionandoVuelta =
 
                 <!-- IDA-->
 
-                <div class="mb-4">
+                <div class="mb-4" id="vuelo-ida">
 
 
                     <h2 class="h4 mb-1">
@@ -947,7 +947,12 @@ $seleccionandoVuelta =
 
                 </div>
 
-
+                <?php if ($mensajeFechasCercanasIda): ?>
+                    <div class="alert alert-info mb-4" role="alert">
+                        No encontramos vuelos para la fecha seleccionada.
+                        Te mostramos vuelos disponibles en fechas cercanas.
+                    </div>
+                <?php endif; ?>
 
                 <?php if (
                     $cantidadIda > 0
@@ -1310,6 +1315,14 @@ $seleccionandoVuelta =
 
                     </div>
 
+                    <?php
+                        $pagina = $paginaIda;
+                        $totalPaginas = $totalPaginasIda;
+                        $parametroPaginacion = "paginaIda";
+                        $anclaPaginacion = "#vuelo-ida";
+
+                        include "php/paginacionVista.php";
+                    ?>
 
                 <?php else: ?>
 
@@ -1336,13 +1349,9 @@ $seleccionandoVuelta =
                             </h2>
 
 
-                            <p
-                                class="text-muted mb-0"
-                            >
-
-                                No hay vuelos disponibles
-                                para esta ruta y fecha.
-
+                            <p class="text-muted mb-0">
+                                No hay vuelos disponibles para esta ruta
+                                en la fecha seleccionada ni en fechas cercanas.
                             </p>
 
 
@@ -1386,7 +1395,12 @@ $seleccionandoVuelta =
 
                     </div>
 
-
+                    <?php if ($mensajeFechasCercanasVuelta): ?>
+                        <div class="alert alert-info mb-4" role="alert">
+                            No encontramos vuelos de vuelta para la fecha seleccionada.
+                            Te mostramos vuelos disponibles en fechas cercanas.
+                        </div>
+                    <?php endif; ?>
 
                     <?php if (
                         $cantidadVuelta > 0
@@ -1747,6 +1761,14 @@ $seleccionandoVuelta =
 
                             <?php endforeach; ?>
 
+                            <?php
+                                $pagina = $paginaVuelta;
+                                $totalPaginas = $totalPaginasVuelta;
+                                $parametroPaginacion = "paginaVuelta";
+                                $anclaPaginacion = "#vuelo-vuelta";
+
+                                include "php/paginacionVista.php";
+                            ?>
 
                         </div>
 
@@ -1776,13 +1798,9 @@ $seleccionandoVuelta =
                                 </h2>
 
 
-                                <p
-                                    class="text-muted mb-0"
-                                >
-
-                                    No hay vuelos disponibles
-                                    para esta ruta y fecha. 
-
+                                <p class="text-muted mb-0">
+                                    No hay vuelos disponibles para esta ruta
+                                    en la fecha seleccionada ni en fechas cercanas.
                                 </p>
 
 

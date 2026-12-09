@@ -59,7 +59,13 @@ if (
 // VUELOS POR PÁGINA
 // =====================================================
 
-$vuelosPorPagina = 1000;
+$vuelosPorPagina = 4;
+
+$paginaIda = max(1, (int) ($_GET["paginaIda"] ?? 1));
+$paginaVuelta = max(1, (int) ($_GET["paginaVuelta"] ?? 1));
+
+$offsetIda = ($paginaIda - 1) * $vuelosPorPagina;
+$offsetVuelta = ($paginaVuelta - 1) * $vuelosPorPagina;
 
 
 // =====================================================
@@ -115,7 +121,9 @@ function obtenerVuelos(
     $horario,
     $orden,
     $limite,
-    $fechaMinima = ""
+    $fechaMinima = "", 
+    $buscarFechasCercanas = false,
+    $pagina = 1
 ) {
 
 
@@ -216,13 +224,31 @@ function obtenerVuelos(
 
     if ($fechaBusqueda !== "") {
 
-        $condiciones .= " AND V.fechaSalidaVuelo = ?";
+        if ($buscarFechasCercanas) {
 
-        $tipos .= "s";
+            //buscar hasta 5 días antes y 5 días después
+            $condiciones .= "
+                AND V.fechaSalidaVuelo BETWEEN
+                    DATE_SUB(?, INTERVAL 5 DAY)
+                    AND DATE_ADD(?, INTERVAL 5 DAY)
+            ";
 
-        $parametros[] = $fechaBusqueda;
+            $tipos .= "ss";
+
+            $parametros[] = $fechaBusqueda;
+            $parametros[] = $fechaBusqueda;
+
+        } else {
+
+            //primero se busca exclusivamente la fecha seleccionada
+            $condiciones .= " AND V.fechaSalidaVuelo = ?";
+
+            $tipos .= "s";
+
+            $parametros[] = $fechaBusqueda;
 
     }
+}
 
 
     // =================================================
@@ -439,6 +465,13 @@ function obtenerVuelos(
 
     $consultaCantidadPreparada->close();
 
+    $totalPaginas = max(1, (int) ceil($cantidad / $limite));
+
+    // Evita solicitar una página que ya no existe.
+    $pagina = min(max(1, (int) $pagina), $totalPaginas);
+
+    $offset = ($pagina - 1) * $limite;
+
 
     // =================================================
     // OBTENER VUELOS
@@ -498,7 +531,7 @@ function obtenerVuelos(
             ORDER BY $ordenSQL
 
 
-            LIMIT ?
+            LIMIT ? OFFSET ?
 
         ";
 
@@ -510,7 +543,7 @@ function obtenerVuelos(
 
 
         $tiposConsulta =
-            $tipos . "i";
+            $tipos . "ii";
 
 
         $parametrosConsulta =
@@ -519,6 +552,10 @@ function obtenerVuelos(
 
         $parametrosConsulta[] =
             $limite;
+
+        
+        $parametrosConsulta[] =
+            $offset;
 
 
         $parametrosBind = [];
@@ -578,8 +615,11 @@ function obtenerVuelos(
 
         "cantidad" => $cantidad,
 
-        "vuelos" => $vuelos
+        "vuelos" => $vuelos,    
 
+        "pagina" => $pagina,
+
+        "totalPaginas" => $totalPaginas
     ];
 
 }
@@ -588,6 +628,8 @@ function obtenerVuelos(
 // =====================================================
 // BUSCAR VUELOS DE IDA
 // =====================================================
+
+$mensajeFechasCercanasIda = false;
 
 $resultadoIda = obtenerVuelos(
 
@@ -609,10 +651,15 @@ $resultadoIda = obtenerVuelos(
 
     $orden,
 
-    $vuelosPorPagina
+    $vuelosPorPagina,
+
+    "", 
+
+    false,
+
+    $paginaIda
 
 );
-
 
 $vuelosIda =
     $resultadoIda["vuelos"];
@@ -620,6 +667,42 @@ $vuelosIda =
 
 $cantidadIda =
     $resultadoIda["cantidad"];
+
+$paginaIda = $resultadoIda["pagina"];
+
+$totalPaginasIda = $resultadoIda["totalPaginas"];
+
+// Si no hay vuelos exactos, buscar fechas cercanas
+if ($fechaIda !== "" && $cantidadIda === 0) {
+
+    $resultadoIda = obtenerVuelos(
+        $conexion,
+        $origen,
+        $destino,
+        $fechaIda,
+        $aerolinea,
+        $precioMin,
+        $precioMax,
+        $horario,
+        $orden,
+        $vuelosPorPagina,
+        "",
+        true,
+        $paginaIda
+    );
+
+    $vuelosIda = $resultadoIda["vuelos"];
+
+    $cantidadIda = $resultadoIda["cantidad"];
+
+    $paginaIda = $resultadoIda["pagina"];
+
+    $totalPaginasIda = $resultadoIda["totalPaginas"];
+
+    if ($cantidadIda > 0) {
+        $mensajeFechasCercanasIda = true;
+    }
+}
 
 // =====================================================
 // BUSCAR VUELOS DE VUELTA
@@ -629,10 +712,13 @@ $vuelosVuelta = [];
 
 $cantidadVuelta = 0;
 
+$mensajeFechasCercanasVuelta = false;
+
 $etapa = $_GET["etapa"] ?? "";
 
 $reservaIda = (int) ($_GET["reservaIda"] ?? 0);
 
+$totalPaginasVuelta = 1;
 
 if ($tipoViaje === "idaVuelta") {
 
@@ -733,7 +819,9 @@ if ($tipoViaje === "idaVuelta") {
             $horario,
             $orden,
             $vuelosPorPagina,
-            $fechaMinimaVuelta
+            $fechaMinimaVuelta, 
+            false,
+            $paginaVuelta
         );
 
         $vuelosVuelta =
@@ -742,6 +830,42 @@ if ($tipoViaje === "idaVuelta") {
         $cantidadVuelta =
             $resultadoVuelta["cantidad"];
 
+        $paginaVuelta = $resultadoVuelta["pagina"];
+
+        $totalPaginasVuelta = $resultadoVuelta["totalPaginas"];
+
+        //si no hay vuelos para la fecha exacta, buscar alternativas dentro de los 5 días antes y después de la fecha seleccionada
+
+        if ($fechaVuelta !== "" && $cantidadVuelta === 0) {
+
+            $resultadoVuelta = obtenerVuelos(
+                $conexion,
+                $origenVuelta,
+                $destinoVuelta,
+                $fechaVuelta,
+                $aerolinea,
+                $precioMin,
+                $precioMax,
+                $horario,
+                $orden,
+                $vuelosPorPagina,
+                $fechaMinimaVuelta,
+                true,
+                $paginaVuelta
+            );
+
+            $vuelosVuelta = $resultadoVuelta["vuelos"];
+
+            $cantidadVuelta = $resultadoVuelta["cantidad"];
+
+            $paginaVuelta = $resultadoVuelta["pagina"];
+
+            $totalPaginasVuelta = $resultadoVuelta["totalPaginas"];
+
+            if ($cantidadVuelta > 0) {
+                $mensajeFechasCercanasVuelta = true;
+            }
+        }
     }
 
 }

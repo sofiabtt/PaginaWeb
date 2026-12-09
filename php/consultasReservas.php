@@ -7,7 +7,25 @@ require_once __DIR__ . "/consultasPromociones.php";
 
 // OBTENER HISTORIAL DE COMPRAS DE UN USUARIO
 
-function obtenerHistorialCompras($conexion, $codUsuario)
+function contarHistorialCompras($conexion, $codUsuario)
+{
+    $consulta = $conexion->prepare(
+        "SELECT COUNT(*) AS total
+         FROM reservas
+         WHERE codUsuario = ?
+           AND estadoReserva = 'confirmada'"
+    );
+
+    $consulta->bind_param("i", $codUsuario);
+    $consulta->execute();
+
+    $resultado = $consulta->get_result();
+    $fila = $resultado->fetch_assoc();
+
+    return (int) $fila["total"];
+}
+
+function obtenerHistorialCompras($conexion, $codUsuario, $limite = 10, $offset = 0)
 {
     $consulta = $conexion->prepare(
         "SELECT r.codReserva,
@@ -22,12 +40,15 @@ function obtenerHistorialCompras($conexion, $codUsuario)
          INNER JOIN aerolineas a ON a.codAerolinea = v.codAerolinea
          WHERE r.codUsuario = ?
            AND r.estadoReserva = 'confirmada'
-         ORDER BY r.fechaReserva DESC, r.codReserva DESC"
+         ORDER BY r.fechaReserva DESC, r.codReserva DESC
+         LIMIT ? OFFSET ?"
     );
 
     $consulta->bind_param(
-        "i",
-        $codUsuario
+        "iii",
+        $codUsuario,
+        $limite,
+        $offset
     );
 
     $consulta->execute();
