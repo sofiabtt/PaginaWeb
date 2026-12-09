@@ -361,7 +361,7 @@ $stmtImpresion->close();
 
                             <tr>
                                 <td data-label="Reserva">
-                                    #<?= (int) $venta['codReserva'] ?>
+                                    <?= (int) $venta['codReserva'] ?>
                                 </td>
 
                                 <td data-label="Fecha">
@@ -377,7 +377,7 @@ $stmtImpresion->close();
                                 </td>
 
                                 <td data-label="Vuelo">
-                                    #<?= (int) $venta['codVuelo'] ?>
+                                    <?= (int) $venta['codVuelo'] ?>
                                     <br>
                                     <?= escapar($venta['origenVuelo']) ?>
                                     →
@@ -486,7 +486,7 @@ $stmtImpresion->close();
                             <tr>
 
                                 <td>
-                                    #<?= (int) $venta['codReserva'] ?>
+                                    <?= (int) $venta['codReserva'] ?>
                                 </td>
 
                                 <td>
@@ -502,7 +502,7 @@ $stmtImpresion->close();
                                 </td>
 
                                 <td>
-                                    #<?= (int) $venta['codVuelo'] ?>
+                                    <?= (int) $venta['codVuelo'] ?>
                                     <br>
                                     <?= escapar($venta['origenVuelo']) ?>
                                     →

@@ -124,7 +124,7 @@ function enlaceOcupacion($cambios) {
                         <tbody>
                         <?php foreach ($visibles as $vuelo): ?>
                             <tr>
-                                <td data-label="Vuelo">#<?= (int) $vuelo['codVuelo'] ?></td>
+                                <td data-label="Vuelo"><?= (int) $vuelo['codVuelo'] ?></td>
                                 <td data-label="Ruta"><?= hReporte($vuelo['origenVuelo']) ?> → <?= hReporte($vuelo['destinoVuelo']) ?></td>
                                 <td data-label="Salida"><?= hReporte(date('d/m/Y', strtotime($vuelo['fechaSalidaVuelo']))) ?> <?= hReporte($vuelo['horaSalidaVuelo']) ?></td>
                                 <td data-label="Capacidad"><?= $vuelo['capacidad'] ?></td>

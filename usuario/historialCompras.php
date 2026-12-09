@@ -71,7 +71,7 @@ $resultado = obtenerHistorialCompras($conexion, $codUsuario);
                         <tr class="fila-historial">
 
                             <td data-label="Reserva">
-                                #<?php echo (int) $compra["codReserva"]; ?>
+                                <?php echo (int) $compra["codReserva"]; ?>
                             </td>
 
                             <td data-label="Aerolínea">

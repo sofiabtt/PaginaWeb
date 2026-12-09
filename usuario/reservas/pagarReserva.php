@@ -208,7 +208,7 @@ $queryVolver = $contexto ? "?" . http_build_query($contexto) : "";
                 <i class="bi bi-arrow-left" aria-hidden="true"></i> Volver a mis reservas
             </a>
 
-            <h1 id="tituloPago">Pagar reserva #<?= (int) $reserva["codReserva"] ?></h1>
+            <h1 id="tituloPago">Pagar reserva <?= (int) $reserva["codReserva"] ?></h1>
             <p class="pago-subtitulo">Elegí cómo querés pagar. Todos los campos son obligatorios.</p>
 
             <dl class="pago-resumen">

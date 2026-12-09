@@ -57,22 +57,13 @@ if (!$reserva) {
 
     <title>Nuvia - Detalle de reserva</title>
 
-    <link
-        rel="icon"
-        type="image/png"
-        href="../../imagenes/logo.png"
-    >
-    <link rel="stylesheet" href="../../css/estilos.css">
+    <link rel="icon" type="image/png" href="../../imagenes/logo.png">
 
-    <link
-        rel="stylesheet"
-        href="../../css/bootstrap.min.css"
-    >
+    <link rel="stylesheet" href="../../css/bootstrap.min.css">
 
-    <link
-        rel="stylesheet"
-        href="../../css/bootstrap-icons.css"
-    >
+    <link rel="stylesheet" href="../../css/bootstrap-icons.css">
+
+    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261209">
 
 </head>
 
@@ -128,7 +119,7 @@ if (!$reserva) {
                 </span>
 
                 <h2>
-                    #<?php
+                    <?php
                     echo (int) $reserva["codReserva"];
                     ?>
                 </h2>
@@ -138,9 +129,15 @@ if (!$reserva) {
 
             <span
                 class="badge <?php
-                echo $reserva["estadoReserva"] === "confirmada"
-                    ? "bg-success"
-                    : "bg-warning text-dark";
+                $estado = strtolower(trim($reserva["estadoReserva"]));
+
+                if ($estado === "confirmada") {
+                    echo "bg-success";
+                } elseif ($estado === "cancelada") {
+                    echo "bg-danger";
+                } else {
+                    echo "bg-warning text-dark";
+                }
                 ?>"
             >
 
