@@ -6,6 +6,47 @@ session_start();
 
 include "php/conexionBD.php";
 
+//Si el buscador no envía las fechas, se dejan vacías para que el usuario las seleccione desde los filtros
+function fechaValidaResultados($fecha) {
+    if($fecha === "") {
+        return true;
+    }
+
+    $fechaConvertida = DateTime::createFromFormat("!Y-m-d", $fecha);
+
+    return $fechaConvertida !== false && $fechaConvertida->format("Y-m-d") === $fecha;
+}
+
+$hoy = date("Y-m-d");
+$mensajeErrorFechas = "";
+
+$fechaIdaRecibida = $_GET["fechaIda"] ?? "";
+$fechaVueltaRecibida = $_GET["fechaVuelta"] ?? "";
+
+if(!fechaValidaResultados($fechaIdaRecibida) || ($fechaIdaRecibida !== "" && $fechaIdaRecibida < $hoy)) {
+    $_GET["fechaIda"] = "";
+    $mensajeErrorFechas = "La fecha de ida no es válida. Selecciona una fecha actual o futura.";
+}
+
+if (
+    !fechaValidaResultados($fechaVueltaRecibida)
+    || ($fechaVueltaRecibida !== "" && $fechaVueltaRecibida < $hoy)
+) {
+    $_GET["fechaVuelta"] = "";
+    $mensajeErrorFechas = "La fecha de vuelta no es válida. Seleccioná una fecha actual o futura.";
+}
+
+// La vuelta debe ser posterior a la ida.
+if (
+    ($_GET["fechaIda"] ?? "") !== ""
+    && ($_GET["fechaVuelta"] ?? "") !== ""
+    && $_GET["fechaVuelta"] <= $_GET["fechaIda"]
+) {
+    $_GET["fechaVuelta"] = "";
+    $mensajeErrorFechas = "La fecha de vuelta debe ser posterior a la fecha de ida. Volvé a seleccionarla.";
+}
+
+
 include "php/filtrosVuelos.php";
 
 $etapa = $_GET["etapa"] ?? "";
@@ -402,29 +443,88 @@ $seleccionandoVuelta =
                                 ?>"
                             >
 
+                            <!-- FECHAS -->
+                            <?php if ($mensajeErrorFechas !== "") { ?>
+                                <div class="alert alert-warning" role="alert">
+                                    <?php echo htmlspecialchars($mensajeErrorFechas, ENT_QUOTES, 'UTF-8'); ?>
+                                </div>
+                            <?php } ?>
 
-                            <!-- FECHA DE IDA -->
+                            <?php 
+                                //En la etapa de vuelta, la fecha de ida corresponde al vuelo ya reservado (no se puede moficar)
+                            if($etapa === "vuelta" && isset($fechaMinimaVuelta) && $fechaMinimaVuelta !== "") {
+                                $fechaIda = $fechaMinimaVuelta;
+                            } 
 
-                            <input
-                                type="hidden"
-                                name="fechaIda"
-                                value="<?php
+                            $fechaMinimaIdaInput = date("Y-m-d");
 
-                                echo htmlspecialchars(
-                                    $fechaIda
-                                );
+                            $fechaBaseVuelta = ($etapa === "vuelta" && isset($fechaMinimaVuelta) && $fechaMinimaVuelta !== "") ? $fechaMinimaVuelta : $fechaIda;
 
-                                ?>"
-                            >
+                            $fechaMinimaVueltaInput = $fechaBaseVuelta !== "" ? date("Y-m-d", strtotime($fechaBaseVuelta . ' +1 day')) : date("Y-m-d", strtotime("+1 day"));
+                            ?>
 
+                            <?php if($etapa === "vuelta") { ?>
+                                
+                                <input 
+                                    type="hidden" 
+                                    name="fechaIda" 
+                                    value="<?php echo htmlspecialchars($fechaIda, ENT_QUOTES, 'UTF-8'); ?>"
+                                >
 
-                            <!-- FECHA DE VUELTA -->
+                                <div class="mb-4">
+                                    <label for="fechaVuelta" class="form-label fw-bold">
+                                        Fecha de vuelta
+                                    </label>
 
-                            <input
-                                type="hidden"
-                                name="fechaVuelta"
-                                value="<?php echo htmlspecialchars($fechaVuelta); ?>"
-                            >
+                                    <input 
+                                        type="date" 
+                                        class="form-control" 
+                                        id="fechaVuelta" 
+                                        name="fechaVuelta" 
+                                        value="<?php echo htmlspecialchars($fechaVuelta, ENT_QUOTES, 'UTF-8'); ?>" 
+                                        min="<?php echo $fechaMinimaVueltaInput; ?>"
+                                    >
+                                </div>
+
+                            <?php } else { ?>
+                                
+                                <div class="mb-4">
+                                    <label for="fechaIda" class="form-label fw-bold">
+                                        Fecha de ida
+                                    </label>
+
+                                    <input 
+                                        type="date" 
+                                        class="form-control" 
+                                        id="fechaIda" 
+                                        name="fechaIda" 
+                                        value="<?php echo htmlspecialchars($fechaIda, ENT_QUOTES, 'UTF-8'); ?>" 
+                                        min="<?php echo $fechaMinimaIdaInput; ?>"
+                                    >
+                                </div>
+
+                                <?php if ($tipoViaje === "idaVuelta") { ?>
+                                    <div class="mb-4">
+                                        <label for="fechaVuelta" class="form-label fw-bold">
+                                            Fecha de vuelta
+                                        </label>
+
+                                        <input 
+                                            type="date" 
+                                            class="form-control" 
+                                            id="fechaVuelta" 
+                                            name="fechaVuelta" 
+                                            value="<?php echo htmlspecialchars($fechaVuelta, ENT_QUOTES, 'UTF-8'); ?>" 
+                                            min="<?php echo $fechaMinimaVueltaInput; ?>"
+                                        >
+                                    </div>
+                                    
+                                <?php } else { ?>
+                                    <input type="hidden" name="fechaVuelta" value="">
+                                <?php } ?>
+
+                            <?php } ?>
+
 
                             <?php if ($etapa !== ""): ?>
 
@@ -546,10 +646,10 @@ $seleccionandoVuelta =
                                 </label>
 
 
-                                <div class="row g-2">
+                                <div class="row g-2 mx-0">
 
 
-                                    <div class="col-6">
+                                    <div class="col-6 px-1">
 
 
                                         <input

@@ -146,6 +146,35 @@ body {
 }
 
 
+/* AJUSTES DEL PANEL DE FILTROS */
+
+.filtros-vuelos {
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.filtros-vuelos .card-body {
+    min-width: 0;
+}
+
+.filtros-vuelos .form-control,
+.filtros-vuelos .form-select {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.filtros-vuelos .row {
+    --bs-gutter-x: 0.5rem;
+}
+
+.filtros-vuelos input[type="date"] {
+    font-size: 14px;
+}
+
+
 
 /* FORMULARIOS*/
 
