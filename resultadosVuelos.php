@@ -646,10 +646,10 @@ $seleccionandoVuelta =
                                 </label>
 
 
-                                <div class="row g-2 mx-0">
+                                <div class="filtro-precios">
 
 
-                                    <div class="col-6 px-1">
+                                    <div>
 
 
                                         <input
@@ -671,7 +671,7 @@ $seleccionandoVuelta =
                                     </div>
 
 
-                                    <div class="col-6">
+                                    <div>
 
 
                                         <input
@@ -1179,9 +1179,9 @@ $seleccionandoVuelta =
                                                         <?php
 
                                                         echo htmlspecialchars(
-                                                            $vuelo[
+                                                            substr($vuelo[
                                                                 "horaSalidaVuelo"
-                                                            ]
+                                                            ], 0, 5)
                                                         );
 
                                                         ?>
@@ -1627,9 +1627,9 @@ $seleccionandoVuelta =
                                                             <?php
 
                                                             echo htmlspecialchars(
-                                                                $vuelo[
+                                                                substr($vuelo[
                                                                     "horaSalidaVuelo"
-                                                                ]
+                                                                ], 0, 5)
                                                             );
 
                                                             ?>

@@ -99,6 +99,7 @@ function validarFecha($fecha) {
     $fechaConvertida = DateTime::createFromFormat("!Y-m-d", $fecha);
     if (
         !$fechaConvertida ||
+        (int) substr($fecha, 0, 4) < 1000 ||
         $fechaConvertida->format("Y-m-d") !== $fecha
     ) {
         return "Ingrese una fecha válida *";

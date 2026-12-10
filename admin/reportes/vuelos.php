@@ -384,7 +384,7 @@ $stmtImpresion->close();
                                 </td>
 
                                 <td data-label="Hora">
-                                    <?= escapar($vuelo['horaSalidaVuelo']) ?>
+                                    <?= escapar(substr($vuelo['horaSalidaVuelo'], 0, 5)) ?>
                                 </td>
 
                                 <td data-label="Precio">
@@ -521,7 +521,7 @@ $stmtImpresion->close();
                                 </td>
 
                                 <td>
-                                    <?= escapar($vuelo['horaSalidaVuelo']) ?>
+                                    <?= escapar(substr($vuelo['horaSalidaVuelo'], 0, 5)) ?>
                                 </td>
 
                                 <td>

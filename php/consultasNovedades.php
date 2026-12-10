@@ -1,6 +1,7 @@
 <?php
+require_once __DIR__ . "/controlEnvios.php";
 
-include "conexionBD.php";
+require_once __DIR__ . "/conexionBD.php";
 
 
 // CREAR NOVEDAD
@@ -12,6 +13,7 @@ function crearNovedad(
     $fechaExpiracion
 )
 {
+    exigirPostCsrf();
     $consulta = "INSERT INTO novedades
                  (
                      textoNovedad,
@@ -92,6 +94,7 @@ function modificarNovedad(
     $fechaExpiracion
 )
 {
+    exigirPostCsrf();
     $consulta = "UPDATE novedades
                  SET textoNovedad = ?,
                      fechaPublicacionNovedad = ?,
@@ -116,6 +119,7 @@ function modificarNovedad(
 
 function eliminarNovedad($conexion, $codNovedad)
 {
+    exigirPostCsrf();
     $consulta = "UPDATE novedades
                  SET activoNovedad = 0,
                      fechaEliminacion = NOW()

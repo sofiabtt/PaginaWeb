@@ -1,11 +1,16 @@
 <?php
 
+require_once __DIR__ . "/controlEnvios.php";
+controlarEnvioFormulario();
+
 require_once __DIR__ . "/../php/validaciones.php";
 validarEstructuraSolicitud();
 
 require_once __DIR__ . "/../php/mensajes.php";
 
-$token = $_GET["token"] ?? "";
+$token = $_SERVER["REQUEST_METHOD"] === "POST"
+    ? ($_POST["token"] ?? "")
+    : ($_GET["token"] ?? "");
 
 if (
     !is_string($token) ||
@@ -18,6 +23,7 @@ if (
         'inicioSesion.php',
         400
     );
+    exit();
 }
 
 require_once __DIR__ . "/conexionBD.php";
@@ -44,6 +50,7 @@ if (!$usuario) {
         'inicioSesion.php',
         404
     );
+    exit();
 }
 
 if (empty($usuario["fechaVerificacion"])) {
@@ -56,6 +63,7 @@ if (empty($usuario["fechaVerificacion"])) {
         'inicioSesion.php',
         400
     );
+    exit();
 }
 
 $fechaVencimiento = strtotime($usuario["fechaVerificacion"]);
@@ -70,7 +78,45 @@ if ($fechaVencimiento === false || $fechaVencimiento < time()) {
         'inicioSesion.php',
         400
     );
+    exit();
 }
+
+if ($_SERVER["REQUEST_METHOD"] === "GET") {
+    $conexion->close();
+    ?>
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Nuvia - Verificar cuenta</title>
+        <link rel="stylesheet" href="../css/bootstrap.min.css">
+        <link rel="stylesheet" href="../css/estilos.css">
+    </head>
+    <body class="nuvia-registro">
+        <main>
+            <section class="rectangulo-formulario text-center">
+                <h1>Verificá tu cuenta</h1>
+                <p>Confirmá tu correo electrónico para comenzar a usar Nuvia.</p>
+
+                <form method="POST" action="verificarCuenta.php">
+                    <?= campoTokenFormulario() ?>
+
+                    <input type="hidden" name="token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
+
+                    <button type="submit" class="btn btn-primary">
+                        Verificar cuenta
+                    </button>
+                </form>
+            </section>
+        </main>
+    </body>
+    </html>
+    <?php
+    exit();
+}
+
+exigirPostCsrf();
 
 $actualizar = $conexion->prepare(
     "UPDATE usuarios
@@ -93,6 +139,7 @@ if (!$actualizar->execute()) {
         'inicioSesion.php',
         500
     );
+    exit();
 }
 
 $actualizar->close();

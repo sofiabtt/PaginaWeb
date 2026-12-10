@@ -177,9 +177,9 @@ CREATE TABLE `novedades` (
 
     `textoNovedad` varchar(200) NOT NULL,
 
-    `fechaPublicacionNovedad` varchar(10) NOT NULL,
+    `fechaPublicacionNovedad` DATE NOT NULL,
 
-    `fechaExpiracionNovedad` varchar(10) NOT NULL,
+    `fechaExpiracionNovedad` DATE NOT NULL,
 
     `activoNovedad` tinyint(1) NOT NULL DEFAULT 1,
 
@@ -237,9 +237,9 @@ CREATE TABLE `vuelos` (
 
     `destinoVuelo` varchar(200) NOT NULL,
 
-    `fechaSalidaVuelo` varchar(10) NOT NULL,
+    `fechaSalidaVuelo` DATE NOT NULL,
 
-    `horaSalidaVuelo` varchar(5) NOT NULL,
+    `horaSalidaVuelo` TIME NOT NULL,
 
     `precioVuelo` decimal(10,0) NOT NULL,
 

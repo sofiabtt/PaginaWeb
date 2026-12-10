@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -78,10 +79,13 @@ if (isset($_SESSION["tipoUsuario"])) {
                             <li><hr class="dropdown-divider"></li>
 
                             <li>
-                                <a class="dropdown-item" href="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>">
+                                <form method="POST" action="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>" class="m-0">
+                                    <?= campoCsrf() ?>
+                                    <button type="submit" class="boton-cerrar-sesion dropdown-item">
                                     <i class="bi bi-box-arrow-right"></i>
                                     Cerrar sesión
-                                </a>
+                                </button>
+                                </form>
                             </li>
 
                         </ul>
@@ -93,10 +97,13 @@ if (isset($_SESSION["tipoUsuario"])) {
                             Mi perfil
                         </a>
 
-                        <a class="nav-link" href="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>">
+                        <form method="POST" action="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>" class="m-0">
+                            <?= campoCsrf() ?>
+                            <button type="submit" class="boton-cerrar-sesion nav-link">
                             <i class="bi bi-box-arrow-right"></i>
                             Cerrar sesión
-                        </a>
+                        </button>
+                        </form>
                     </div>
 
                 </div>

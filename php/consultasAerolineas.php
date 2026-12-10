@@ -1,12 +1,14 @@
 <?php
+require_once __DIR__ . "/controlEnvios.php";
 
-include "conexionBD.php";
+require_once __DIR__ . "/conexionBD.php";
 
 
 // CREAR AEROLÍNEA
 
 function crearAerolinea($conexion, $nombre, $iata, $descripcion, $pais)
 {
+    exigirPostCsrf();
     $consulta = "INSERT INTO aerolineas
                  (
                      nombreAerolinea,
@@ -100,6 +102,7 @@ function modificarAerolinea(
     $codPais
 )
 {
+    exigirPostCsrf();
     $consulta = "UPDATE aerolineas
                  SET nombreAerolinea = ?,
                      codigoIATA = ?,
@@ -126,6 +129,7 @@ function modificarAerolinea(
 
 function eliminarAerolinea($conexion, $codAerolinea)
 {
+    exigirPostCsrf();
     $consulta = "UPDATE aerolineas
                  SET activoAerolinea = 0,
                      fechaEliminacion = NOW()
@@ -158,6 +162,7 @@ function obtenerPaises($conexion)
 
 function asignarCeoAerolinea($conexion, $codUsuario, $codAerolinea)
 {
+    exigirPostCsrf();
     $consulta = "UPDATE aerolineas
                  SET codUsuario = ?
                  WHERE codAerolinea = ?

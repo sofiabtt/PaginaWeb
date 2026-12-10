@@ -155,7 +155,7 @@ $resultado = obtenerTodosLosVuelosPaginados(
                             <td data-label="Hora">
                                 <?php
                                 echo htmlspecialchars(
-                                    $vuelo["horaSalidaVuelo"]
+                                    substr($vuelo["horaSalidaVuelo"], 0, 5)
                                 );
                                 ?>
                             </td>

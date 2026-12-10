@@ -1,6 +1,7 @@
 <?php
+require_once __DIR__ . "/controlEnvios.php";
 
-include "conexionBD.php";
+require_once __DIR__ . "/conexionBD.php";
 
 
 // OBTENER CEOs
@@ -116,6 +117,7 @@ function crearCeo(
     $fechaVerificacion
 )
 {
+    exigirPostCsrf();
     $consulta = "INSERT INTO usuarios
                  (
                      nombreUsuario,
@@ -155,6 +157,7 @@ function crearCeo(
 
 function crearClaveCeo($conexion, $codUsuario, $claveHash)
 {
+    exigirPostCsrf();
     $consulta = "UPDATE usuarios
                  SET claveUsuario = ?,
                      verificado = 1,
@@ -178,6 +181,7 @@ function crearClaveCeo($conexion, $codUsuario, $claveHash)
 
 function eliminarCeo($conexion, $codUsuario)
 {
+    exigirPostCsrf();
     // Desvincular CEO de la aerolínea
 
     $consulta = "UPDATE aerolineas
@@ -344,6 +348,7 @@ function reactivarCeo(
     $fechaVerificacion
 )
 {
+    exigirPostCsrf();
     $consulta = "UPDATE usuarios
                  SET nombreUsuario = ?,
                      telefonoUsuario = ?,

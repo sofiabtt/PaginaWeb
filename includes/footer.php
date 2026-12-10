@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/../php/controlEnvios.php";
 require_once __DIR__ . '/../php/conexionBD.php';
 
 $estaLogueado = isset($_SESSION["tipoUsuario"]);
@@ -67,9 +68,12 @@ $tipoUsuario = $_SESSION["tipoUsuario"] ?? null;
                         <?php } ?>
 
                         <li>
-                            <a href="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>">
+                            <form method="POST" action="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>" class="m-0">
+                                <?= campoCsrf() ?>
+                                <button type="submit" class="boton-cerrar-sesion">
                                 Cerrar sesión
-                            </a>
+                            </button>
+                            </form>
                         </li>
 
                     <?php } else { ?>

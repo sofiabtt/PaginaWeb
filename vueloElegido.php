@@ -11,7 +11,8 @@ if (session_status() === PHP_SESSION_NONE) {
 
 include "php/conexionBD.php";
 include "php/consultasVuelos.php";
-include "php/procesarVueloElegido.php";
+require_once __DIR__ . "/php/consultasPromociones.php";
+require_once __DIR__ . "/php/procesarVueloElegido.php";
 
 
 // =========================
@@ -343,10 +344,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             "fechaMenor" => $fechasMenores
         ];
 
-        $_SESSION["datosPasajerosVuelo"][$claveDatosVuelo] =
-            $datosGuardados;
-
-
         // VALIDAR ADULTOS
 
         $error = validarAdultos(
@@ -373,6 +370,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 
         if ($error === "") {
+            $error = validarDatosReserva(array_merge($_POST, $datosGuardados, ['codVuelo' => $codVuelo]));
+        }
+        if ($error === "") {
+            $error = validarDisponibilidadReserva($conexion, array_merge($_POST, ['codVuelo' => $codVuelo]));
+        }
+        if ($error === "") {
+            $_SESSION["datosPasajerosVuelo"][$claveDatosVuelo] = $datosGuardados;
             $pasoFormulario = 3;
         } else {
             $pasoFormulario = 2;
@@ -380,7 +384,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
 
-    // PASO 3 - RESERVAR
+        // PASO 3 - RESERVAR
 
     if ($accion === "reservar") {
 
@@ -391,58 +395,57 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $_POST[$campo] = $valores;
         }
 
-        $error = "";
+        $error = guardarReservaTemporal(
+            $conexion,
+            array_merge($_POST, [
+                'codVuelo' => $codVuelo,
+                'adultos' => $_POST['adultos'] ?? null,
+                'menores' => $_POST['menores'] ?? null,
+                'tipoViaje' => $tipoViaje,
+                'origen' => $origen,
+                'destino' => $destino,
+                'fechaIda' => $fechaIda,
+                'fechaVuelta' => $fechaVuelta,
+                'tramo' => $tramo,
+                'reservaIda' => $reservaIda
+            ])
+        );
 
-        if ($adultos < 1 || $menores < 0 || $adultos + $menores > 10 ||
-            validarAdultos($datosGuardados["nombreAdulto"] ?? [], $datosGuardados["apellidoAdulto"] ?? [], $datosGuardados["emailAdulto"] ?? [], $datosGuardados["fechaAdulto"] ?? [], $adultos) !== "" ||
-            validarMenores($datosGuardados["nombreMenor"] ?? [], $datosGuardados["apellidoMenor"] ?? [], $datosGuardados["emailMenor"] ?? [], $datosGuardados["fechaMenor"] ?? [], $menores) !== "") {
-            $error = "Revisá los datos de los pasajeros antes de reservar.";
+        if ($error !== "") {
+
             $pasoFormulario = 2;
+
         } else {
-            guardarReservaTemporal(
-                $codVuelo,
-                $adultos,
-                $menores,
-                $tipoViaje,
-                $origen,
-                $destino,
-                $fechaIda,
-                $fechaVuelta,
-                $tramo,
-                $reservaIda
-            );
-    
-    
+
             // SI NECESITA INICIAR SESIÓN
-    
+
             if (
                 !isset($_SESSION["codUsuario"])
                 || !isset($_SESSION["tipoUsuario"])
                 || !in_array(
-                $_SESSION["tipoUsuario"] ?? null,
-                ["usuario", "ceo", "administrador"],
-                true
-            )
+                    $_SESSION["tipoUsuario"] ?? null,
+                    ["usuario", "ceo", "administrador"],
+                    true
+                )
             ) {
-    
+
                 $_SESSION["restaurarReservaTemporal"] = true;
-    
+
                 $pasoFormulario = 4;
-    
+
             } else {
-    
+
                 $_SESSION["crearReservaDesdeVuelo"] = true;
-    
-                header("Location: usuario/reservas/crearReserva.php");
-    
+
+                require __DIR__ . "/usuario/reservas/crearReserva.php";
+
                 exit();
             }
-
         }
-
     }
-
 }
+
+
 
 
 // =========================
@@ -453,8 +456,10 @@ $totalPasajeros = $adultos + $menores;
 
 $precioOriginal = (float) $vuelo["precioVuelo"];
 $descuento = (float) ($vuelo["descuentoPromocion"] ?? 0);
-$precioConDescuento = round($precioOriginal * (1 - $descuento / 100), 2);
-$precioTotal = round($totalPasajeros * $precioConDescuento, 2);
+$precioConDescuento = calcularImporteReserva($precioOriginal, $descuento);
+$precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
+    ? calcularImporteReserva($precioOriginal, $descuento, $totalPasajeros)
+    : 0;
 
 ?>
 
@@ -1028,7 +1033,7 @@ $precioTotal = round($totalPasajeros * $precioConDescuento, 2);
 
                                 <?php
                                 echo escaparVuelo(
-                                    $vuelo["horaSalidaVuelo"]
+                                    substr($vuelo["horaSalidaVuelo"], 0, 5)
                                 );
                                 ?>
                             </span>

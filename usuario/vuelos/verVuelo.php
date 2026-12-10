@@ -3,6 +3,7 @@ require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('usuario');
 
 require_once __DIR__ . "/../../php/consultasVuelos.php";
+require_once __DIR__ . "/../../php/consultasPromociones.php";
 
 
 $codVuelo = filter_input(
@@ -39,9 +40,7 @@ $descuento =
     (float) ($vuelo["descuentoPromocion"] ?? 0);
 
 
-$precioFinal =
-    (float) $vuelo["precioVuelo"]
-    * (1 - $descuento / 100);
+$precioFinal = calcularImporteReserva($vuelo["precioVuelo"], $descuento);
 
 ?>
 <!DOCTYPE html>
@@ -137,7 +136,7 @@ $precioFinal =
                         <p>
                             <?php
                             echo htmlspecialchars(
-                                $vuelo["horaSalidaVuelo"]
+                                substr($vuelo["horaSalidaVuelo"], 0, 5)
                             );
                             ?>
                         </p>
@@ -205,7 +204,7 @@ $precioFinal =
                                 <?php
                                 echo number_format(
                                     $precioFinal,
-                                    0,
+                                    2,
                                     ",",
                                     "."
                                 );

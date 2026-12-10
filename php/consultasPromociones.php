@@ -1,6 +1,7 @@
 <?php
+require_once __DIR__ . "/controlEnvios.php";
 
-include "conexionBD.php";
+require_once __DIR__ . "/conexionBD.php";
 
 
 // OBTENER PROMOCIONES ACTIVAS
@@ -102,6 +103,7 @@ function obtenerPromocion($conexion, $codPromocion, $codAerolinea)
 
 function crearPromocion($conexion, $descripcion, $descuento, $codAerolinea)
 {
+    exigirPostCsrf();
     $estadoPromocion = "Pendiente";
     $activoPromocion = 1;
 
@@ -141,6 +143,7 @@ function modificarPromocion(
     $descuento
 )
 {
+    exigirPostCsrf();
     $consulta = $conexion->prepare("
         UPDATE promociones
 
@@ -170,6 +173,7 @@ function modificarPromocion(
 
 function eliminarPromocion($conexion, $codPromocion, $codAerolinea)
 {
+    exigirPostCsrf();
     $consulta = $conexion->prepare("
         UPDATE promociones
 
@@ -196,6 +200,7 @@ function eliminarPromocion($conexion, $codPromocion, $codAerolinea)
 
 function cambiarEstadoPromocion($conexion, $codPromocion, $nuevoEstado)
 {
+    exigirPostCsrf();
     $consulta = "UPDATE promociones
 
                  SET estadoPromocion = ?
@@ -317,4 +322,18 @@ function obtenerDescuentoAprobado($conexion, $codAerolinea)
     $fila = $resultado->fetch_assoc();
 
     return (float) $fila["descuento"];
+}
+
+// Mismo redondeo por pasajero para el detalle, el resumen y el importe persistido.
+function calcularImporteReserva($precioVuelo, $descuento, int $cantidadPasajeros = 1): float
+{
+    $precio = (float) $precioVuelo;
+    $porcentaje = (float) $descuento;
+    if (!is_finite($precio) || $precio <= 0 || !is_finite($porcentaje)
+        || $porcentaje < 0 || $porcentaje > 100
+        || $cantidadPasajeros < 1 || $cantidadPasajeros > 10) {
+        throw new RuntimeException('El precio o el descuento del vuelo no es válido.');
+    }
+    $precioPorPasajero = round($precio * (1 - $porcentaje / 100), 2);
+    return round($precioPorPasajero * $cantidadPasajeros, 2);
 }

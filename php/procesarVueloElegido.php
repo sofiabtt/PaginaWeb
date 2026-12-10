@@ -138,68 +138,123 @@ function validarMenores(
     return "";
 }
 
-// (La función guardarReservaTemporal la dejás tal cual como estaba abajo)
+// Validar antes de convertir: no aceptar decimales, exponentes, signos, arrays o booleanos.
+function esEnteroReserva($valor, int $minimo, int $maximo): bool
+{
+    return (is_int($valor) || is_string($valor))
+        && preg_match('/^(?:0|[1-9][0-9]*)$/D', (string) $valor)
+        && filter_var($valor, FILTER_VALIDATE_INT, [
+            'options' => ['min_range' => $minimo, 'max_range' => $maximo]
+        ]) !== false;
+}
 
-// GUARDAR RESERVA TEMPORAL
+function validarCantidadesReserva($adultos, $menores): string
+{
+    if (!esEnteroReserva($adultos, 1, 10) || !esEnteroReserva($menores, 0, 10)
+        || (int) $adultos + (int) $menores > 10) {
+        return 'La reserva debe tener al menos un adulto y como máximo 10 pasajeros, con cantidades enteras no negativas.';
+    }
+    return '';
+}
 
-function guardarReservaTemporal(
-    $codVuelo,
-    $adultos,
-    $menores,
-    $tipoViaje,
-    $origen,
-    $destino,
-    $fechaIda,
-    $fechaVuelta,
-    $tramo,
-    $reservaIda
-) {
+function validarDatosReserva($datos): string
+{
+    if (!is_array($datos) || !esEnteroReserva($datos['codVuelo'] ?? null, 1, 2147483647)) {
+        return 'El vuelo seleccionado no es válido.';
+    }
+    $error = validarCantidadesReserva($datos['adultos'] ?? null, $datos['menores'] ?? null);
+    if ($error !== '') return $error;
 
-    $_SESSION["reservaTemporal"] = [
+    foreach (['Adulto' => (int) $datos['adultos'], 'Menor' => (int) $datos['menores']] as $tipo => $cantidad) {
+        foreach (['nombre', 'apellido', 'email', 'fecha'] as $campo) {
+            $lista = $datos[$campo . $tipo] ?? [];
+            if (!is_array($lista) || !array_is_list($lista) || count($lista) !== $cantidad) {
+                return 'Los datos deben coincidir con la cantidad de pasajeros.';
+            }
+            foreach ($lista as $valor) {
+                if (!is_string($valor) || strlen($valor) > 1000
+                    || strpos($valor, "\0") !== false || !preg_match('//u', $valor)) {
+                    return 'Los datos de los pasajeros no son válidos.';
+                }
+            }
+        }
+    }
+    $error = validarAdultos($datos['nombreAdulto'], $datos['apellidoAdulto'],
+        $datos['emailAdulto'], $datos['fechaAdulto'], (int) $datos['adultos']);
+    if ($error !== '') return $error;
+    $error = validarMenores($datos['nombreMenor'] ?? [], $datos['apellidoMenor'] ?? [],
+        $datos['emailMenor'] ?? [], $datos['fechaMenor'] ?? [], (int) $datos['menores']);
+    if ($error !== '') return $error;
 
-        "codVuelo" => $codVuelo,
+    $tipoViaje = $datos['tipoViaje'] ?? 'soloIda';
+    $tramo = $datos['tramo'] ?? 'ida';
+    if (!in_array($tipoViaje, ['soloIda', 'idaVuelta'], true)
+        || !in_array($tramo, ['ida', 'vuelta'], true)
+        || ($tipoViaje === 'soloIda' && $tramo !== 'ida')
+        || !esEnteroReserva($datos['reservaIda'] ?? 0, $tramo === 'vuelta' ? 1 : 0, 2147483647)) {
+        return 'El tipo de viaje o el tramo no es válido.';
+    }
+    foreach (['origen', 'destino', 'fechaIda', 'fechaVuelta'] as $campo) {
+        $valor = $datos[$campo] ?? '';
+        if (!is_string($valor) || mb_strlen($valor) > 200 || strpos($valor, "\0") !== false) {
+            return 'Los datos del viaje no son válidos.';
+        }
+        if (str_starts_with($campo, 'fecha') && $valor !== '' && validarFecha($valor) !== '') {
+            return 'Las fechas del viaje no son válidas.';
+        }
+    }
+    if (($datos['fechaIda'] ?? '') !== '' && ($datos['fechaVuelta'] ?? '') !== ''
+        && $datos['fechaVuelta'] <= $datos['fechaIda']) {
+        return 'La vuelta debe ser posterior a la ida.';
+    }
+    return '';
+}
 
-        "adultos" => $adultos,
+// Consulta de solo lectura al guardar el borrador. La compra vuelve a comprobar
+// disponibilidad bajo bloqueo, porque los asientos pueden cambiar entre pasos.
+function validarDisponibilidadReserva($conexion, array $datos): string
+{
+    $consulta = $conexion->prepare(
+        'SELECT v.asientosDisponibles FROM vuelos v
+         INNER JOIN aerolineas a ON a.codAerolinea = v.codAerolinea
+         WHERE v.codVuelo = ? AND v.activoVuelo = 1 AND a.activoAerolinea = 1
+           AND TIMESTAMP(v.fechaSalidaVuelo, v.horaSalidaVuelo) > NOW()'
+    );
+    $id = (int) $datos['codVuelo'];
+    $consulta->bind_param('i', $id);
+    $consulta->execute();
+    $vuelo = $consulta->get_result()->fetch_assoc();
+    $consulta->close();
+    if (!$vuelo) return 'El vuelo no existe o ya no está disponible.';
+    if ((int) $datos['adultos'] + (int) $datos['menores'] > (int) $vuelo['asientosDisponibles']) {
+        return 'No hay suficientes asientos disponibles.';
+    }
+    return '';
+}
 
-        "menores" => $menores,
+// Guardar únicamente datos validados y normalizados, sin copiar precio/descuento del POST.
+function guardarReservaTemporal($conexion, array $datos): string
+{
+    $error = validarDatosReserva($datos);
+    if ($error !== '') return $error;
+    $error = validarDisponibilidadReserva($conexion, $datos);
+    if ($error !== '') return $error;
 
-        "nombreAdulto" =>
-            $_POST["nombreAdulto"] ?? [],
-
-        "apellidoAdulto" =>
-            $_POST["apellidoAdulto"] ?? [],
-
-        "emailAdulto" =>
-            $_POST["emailAdulto"] ?? [],
-
-        "fechaAdulto" =>
-            $_POST["fechaAdulto"] ?? [],
-
-        "nombreMenor" =>
-            $_POST["nombreMenor"] ?? [],
-
-        "apellidoMenor" =>
-            $_POST["apellidoMenor"] ?? [],
-
-        "emailMenor" =>
-            $_POST["emailMenor"] ?? [],
-
-        "fechaMenor" =>
-            $_POST["fechaMenor"] ?? [],
-
-        "tipoViaje" => $tipoViaje,
-
-        "origen" => $origen,
-
-        "destino" => $destino,
-
-        "fechaIda" => $fechaIda,
-
-        "fechaVuelta" => $fechaVuelta,
-
-        "tramo" => $tramo,
-
-        "reservaIda" => $reservaIda
-
+    $reserva = [
+        'codVuelo' => (int) $datos['codVuelo'],
+        'adultos' => (int) $datos['adultos'],
+        'menores' => (int) $datos['menores'],
+        'tipoViaje' => $datos['tipoViaje'] ?? 'soloIda',
+        'tramo' => $datos['tramo'] ?? 'ida',
+        'reservaIda' => (int) ($datos['reservaIda'] ?? 0),
     ];
+    foreach (['origen', 'destino', 'fechaIda', 'fechaVuelta'] as $campo) {
+        $reserva[$campo] = $datos[$campo] ?? '';
+    }
+    foreach (['nombreAdulto', 'apellidoAdulto', 'emailAdulto', 'fechaAdulto',
+              'nombreMenor', 'apellidoMenor', 'emailMenor', 'fechaMenor'] as $campo) {
+        $reserva[$campo] = $datos[$campo] ?? [];
+    }
+    $_SESSION['reservaTemporal'] = $reserva;
+    return '';
 }

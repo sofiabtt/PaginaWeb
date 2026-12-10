@@ -38,10 +38,6 @@ $entidades = [
     ],
 ];
 
-//Token de seguridad (CSRF) 
-if (empty($_SESSION["csrfPago"])) {
-    $_SESSION["csrfPago"] = bin2hex(random_bytes(32));
-}
 
 //Datos que llegan por GET (al abrir la página) o POST (al pagar) 
 $datos = $_SERVER["REQUEST_METHOD"] === "POST" ? $_POST : $_GET;
@@ -53,7 +49,9 @@ if ($id <= 0) {
     exit();
 }
 
-cancelarReservasVencidas($conexion);
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    cancelarReservasVencidas($conexion);
+}
 
 $reserva = obtenerDetalleReserva($conexion, $id, $codUsuario);
 
@@ -108,15 +106,13 @@ if ($preferencia && isset($metodosPago[$preferencia["medioPago"]])) {
 $metodoSeleccionado = $metodoGuardado;
 $error = "";
 
-//Procesar el pago (solo si el formulario trae el token) 
-if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["csrf"])) {
+// El control central ya validó CSRF y el envío de un solo uso.
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $metodoSeleccionado = $_POST["medioPago"] ?? "";
     $entidad = $_POST["entidad_" . $metodoSeleccionado] ?? "";
     $dato = trim($_POST["dato_" . $metodoSeleccionado] ?? "");
 
-    if (!hash_equals($_SESSION["csrfPago"], $_POST["csrf"])) {
-        $error = "La sesión venció. Recargá la página e intentá nuevamente.";
-    } elseif (!isset($metodosPago[$metodoSeleccionado])) {
+    if (!isset($metodosPago[$metodoSeleccionado])) {
         $error = "Seleccioná un medio de pago.";
     } elseif (!isset($entidades[$metodoSeleccionado][$entidad])) {
         $error = "Elegí una opción de la lista para continuar con el pago.";
@@ -166,7 +162,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["csrf"])) {
             $guardar->execute();
             $guardar->close();
 
-            unset($_SESSION["csrfPago"]);
 
             header("Location: gestionReservas.php?" . http_build_query(["confirmada" => 1] + $contexto));
             exit();
@@ -264,7 +259,6 @@ $queryVolver = $contexto ? "?" . http_build_query($contexto) : "";
                 <form method="POST" action="pagarReserva.php">
                     <?= campoTokenFormulario() ?>
                     <input type="hidden" name="id" value="<?= (int) $id ?>">
-                    <input type="hidden" name="csrf" value="<?= htmlspecialchars($_SESSION["csrfPago"]) ?>">
                     <?php foreach ($contexto as $clave => $valor): ?>
                         <input type="hidden" name="<?= htmlspecialchars($clave) ?>" value="<?= htmlspecialchars((string) $valor) ?>">
                     <?php endforeach; ?>

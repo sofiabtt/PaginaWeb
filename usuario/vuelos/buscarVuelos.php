@@ -237,7 +237,7 @@ $resultado = buscarVuelosUsuario(
                                 <?php echo date(
                                     "d/m/Y",
                                     strtotime($vuelo["fechaSalidaVuelo"])
-                                ) . " " . htmlspecialchars($vuelo["horaSalidaVuelo"]); ?>
+                                ) . " " . htmlspecialchars(substr($vuelo["horaSalidaVuelo"], 0, 5)); ?>
                             </td>
 
                             <td>

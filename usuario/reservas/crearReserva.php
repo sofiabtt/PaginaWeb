@@ -1,9 +1,12 @@
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
+exigirPostCsrf();
+controlarEnvioFormulario();
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol(["usuario", "ceo", "administrador"]);
 
-include "../../php/consultasReservas.php";
+require_once __DIR__ . "/../../php/consultasReservas.php";
 
 mysqli_report(
     MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT
@@ -23,7 +26,7 @@ if (
     )
 ) {
 
-    header("Location: ../../inicioSesion.php");
+    header("Location: " . urlApp("inicioSesion.php"));
 
     exit();
 }
@@ -39,6 +42,13 @@ if (!isset($_SESSION["reservaTemporal"])) {
     );
 }
 
+
+require_once __DIR__ . '/../../php/procesarVueloElegido.php';
+$errorReserva = validarDatosReserva($_SESSION['reservaTemporal']);
+if ($errorReserva !== '') {
+    http_response_code(400);
+    exit(htmlspecialchars($errorReserva, ENT_QUOTES, 'UTF-8'));
+}
 
 // =====================================
 // OBTENER DATOS
@@ -104,7 +114,8 @@ $resultado = crearReserva(
     $conexion,
     $codUsuario,
     $codVuelo,
-    $cantidadPasajeros
+    $adultos,
+    $menores
 );
 
 
@@ -148,7 +159,7 @@ if (
 ) {
 
     $url =
-        "../../resultadosVuelos.php"
+        urlApp("resultadosVuelos.php")
         . "?tipoViaje=idaVuelta"
         . "&origen=" . urlencode($origen)
         . "&destino=" . urlencode($destino)
@@ -172,7 +183,7 @@ if (
 ) {
 
     $url =
-        "gestionReservas.php"
+        urlApp("usuario/reservas/gestionReservas.php")
         . "?desdeReserva=1"
         . "&tipoViaje=idaVuelta"
         . "&tramo=vuelta"
@@ -192,7 +203,7 @@ if (
 // =====================================
 
 $url =
-    "gestionReservas.php"
+    urlApp("usuario/reservas/gestionReservas.php")
     . "?desdeReserva=1"
     . "&tipoViaje=soloIda"
     . "&reserva=" . $codReserva;

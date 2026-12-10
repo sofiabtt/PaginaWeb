@@ -1,12 +1,14 @@
 <?php
+require_once __DIR__ . "/controlEnvios.php";
 
-include "conexionBD.php";
+require_once __DIR__ . "/conexionBD.php";
 
 
 // REGISTRAR ACTIVIDAD
 
 function registrarActividad($conexion, $usuarioActividad, $accionActividad)
 {
+    exigirPostCsrf();
     $consulta = "INSERT INTO actividad
                  (usuarioActividad, accionActividad)
                  VALUES (?, ?)";

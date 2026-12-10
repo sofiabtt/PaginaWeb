@@ -608,3 +608,37 @@ body {
     .fecha-aeropuerto { font-size: 12px; }
     .flecha-ruta { font-size: 20px; flex-shrink: 0; }
 }
+
+/* FILTRO DE PRECIO */
+
+.filtro-precios {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+}
+
+.filtro-precios > div {
+    min-width: 0;
+}
+
+.filtros-vuelos .filtro-precios .form-control {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: 38px;
+    padding: 6px 8px;
+    font-size: 13px;
+    border: 1px solid #d8d8d8;
+    border-radius: 9px;
+    background-color: white;
+    box-sizing: border-box;
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+
+.filtro-precios input::-webkit-inner-spin-button,
+.filtro-precios input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}

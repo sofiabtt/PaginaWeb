@@ -376,7 +376,7 @@ if (!$consultaAeropuertos || !$consultaAeropuertosDestino) {
                                 id="hora"
                                 name="hora"
                                 value="<?= htmlspecialchars(
-                                    $_POST["hora"] ?? $vuelo["horaSalidaVuelo"]
+                                    $_POST["hora"] ?? substr($vuelo["horaSalidaVuelo"], 0, 5)
                                 ) ?>"
                                 required
                             >

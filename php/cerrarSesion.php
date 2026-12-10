@@ -1,5 +1,6 @@
 <?php 
-session_start();
+require_once __DIR__ . "/controlEnvios.php";
+exigirPostCsrf();
 $_SESSION = array();
 
 //elimina las cookies en caso que el navegador las utilice 

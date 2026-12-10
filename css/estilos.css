@@ -1868,7 +1868,7 @@ html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
     margin: 0;
 }
 
-.footer-columna a {
+.footer-columna :is(a, .boton-cerrar-sesion) {
     text-decoration: none;
     color: #555;
     font-size: 14px;
@@ -1876,7 +1876,7 @@ html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
     transition: color 0.2s;
 }
 
-.footer-columna a:hover {
+.footer-columna :is(a, .boton-cerrar-sesion):hover {
     color: #835a40;
     text-decoration: underline;
 }
@@ -2543,7 +2543,7 @@ html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
         margin-bottom: 5px;
     }
 
-    .footer-columna a {
+    .footer-columna :is(a, .boton-cerrar-sesion) {
         font-size: 13px;
         line-height: 1.6;
         overflow-wrap: anywhere;
@@ -2647,7 +2647,7 @@ html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
         font-size: 14px;
     }
 
-    .footer-columna a {
+    .footer-columna :is(a, .boton-cerrar-sesion) {
         font-size: 12px;
     }
 
@@ -3993,7 +3993,7 @@ html:has(body.nuvia-navbar) {
         border-bottom: 1px solid #eee;
     }
 
-    :where(body.nuvia-navbar) .usuario-mobile a {
+    :where(body.nuvia-navbar) .usuario-mobile :is(a, .boton-cerrar-sesion) {
         display: block;
         padding: 8px 5px;
         font-size: 14px;
@@ -7592,4 +7592,26 @@ body.nuvia-pago .pago-opcion > i { font-size: 22px !important; }
 
 :where(body.nuvia-home) .limpiar-fecha[hidden] {
     display: none;
+}
+/* Formularios POST de salida: conservar el aspecto de los enlaces existentes. */
+.boton-cerrar-sesion {
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    cursor: pointer;
+    text-align: left;
+}
+.footer .boton-cerrar-sesion { padding: 0; }
+.nuvia-ingreso .acciones-ingreso {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+}
+.nuvia-ingreso .enlace-recuperacion { color: #684028; }
+@media (max-width: 420px) {
+    .nuvia-ingreso .acciones-ingreso,
+    .nuvia-ingreso .acciones-ingreso > div { width: 100%; }
+    .nuvia-ingreso .acciones-ingreso .btn { width: 100%; }
 }

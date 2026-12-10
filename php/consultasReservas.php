@@ -1,8 +1,10 @@
 <?php
+require_once __DIR__ . "/controlEnvios.php";
 
-include "conexionBD.php";
+require_once __DIR__ . "/conexionBD.php";
 
 require_once __DIR__ . "/consultasPromociones.php";
+require_once __DIR__ . "/procesarVueloElegido.php";
 
 
 // OBTENER HISTORIAL DE COMPRAS DE UN USUARIO
@@ -61,6 +63,7 @@ function obtenerHistorialCompras($conexion, $codUsuario, $limite = 10, $offset =
 
 function cancelarReservasVencidas($conexion)
 {
+    exigirPostCsrf();
     $conexion->begin_transaction();
 
     try {
@@ -139,7 +142,9 @@ function cancelarReservasVencidas($conexion)
 
 function obtenerReservasUsuario($conexion, $codUsuario)
 {
-    cancelarReservasVencidas($conexion);
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        cancelarReservasVencidas($conexion);
+    }
 
     $consulta = $conexion->prepare(
         "SELECT r.codReserva,
@@ -212,6 +217,7 @@ function obtenerDetalleReserva($conexion, $codReserva, $codUsuario)
 
 function confirmarReserva($conexion, $codReserva, $codUsuario)
 {
+    exigirPostCsrf();
     // Primero cancelamos las reservas que ya vencieron
 
     cancelarReservasVencidas($conexion);
@@ -241,6 +247,7 @@ function confirmarReserva($conexion, $codReserva, $codUsuario)
 
 function cancelarReserva($conexion, $codReserva, $codUsuario)
 {
+    exigirPostCsrf();
     $conexion->begin_transaction();
 
     try {
@@ -343,23 +350,20 @@ function crearReserva(
     $conexion,
     $codUsuario,
     $codVuelo,
-    $cantidadPasajeros
+    $adultos,
+    $menores = 0
 )
 {
+    exigirPostCsrf();
+    // Revalidar valores originales: convertir antes permitiría truncar decimales.
+    $error = validarCantidadesReserva($adultos, $menores);
+    if ($error !== '' || !esEnteroReserva($codUsuario, 1, 2147483647)
+        || !esEnteroReserva($codVuelo, 1, 2147483647)) {
+        return ['ok' => false, 'mensaje' => $error ?: 'Los datos de la reserva no son válidos.'];
+    }
+    $cantidadPasajeros = (int) $adultos + (int) $menores;
     $conexion->begin_transaction();
-
     try {
-
-
-        // VALIDAR CANTIDAD DE PASAJEROS
-
-        if ($cantidadPasajeros < 1 || $cantidadPasajeros > 10) {
-
-            throw new RuntimeException(
-                "La cantidad de pasajeros no es válida."
-            );
-        }
-
 
         // OBTENER Y BLOQUEAR EL VUELO
 
@@ -441,20 +445,11 @@ function crearReserva(
         // CALCULAR PRECIO CON DESCUENTO
         // =========================================
 
-        $precioOriginal = (float) $vuelo["precioVuelo"];
-
-
-        $precioConDescuento = round(
-            $precioOriginal * (1 - $descuento / 100),
-            2
+        // El precio base y la aerolínea provienen del vuelo bloqueado, nunca del POST.
+        // Cada tramo consulta su propia promoción y guarda el importe final una sola vez.
+        $precioFinal = calcularImporteReserva(
+            $vuelo["precioVuelo"], $descuento, $cantidadPasajeros
         );
-
-
-        $precioFinal = round(
-            $precioConDescuento * $cantidadPasajeros,
-            2
-        );
-
 
         $estado = "pendiente de pago";
 

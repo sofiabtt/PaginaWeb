@@ -185,7 +185,7 @@ require_once __DIR__ . '/../../php/conexionBD.php';
 
                                 <td data-label="Hora">
 
-                                    <?php echo htmlspecialchars($vuelo["horaSalidaVuelo"]); ?>
+                                    <?php echo htmlspecialchars(substr($vuelo["horaSalidaVuelo"], 0, 5)); ?>
 
                                 </td>
 

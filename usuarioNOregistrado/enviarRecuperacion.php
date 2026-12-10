@@ -13,102 +13,39 @@ if (session_status() === PHP_SESSION_NONE) {
 
 require_once __DIR__ . "/../php/conexionBD.php";
 
-require "../vendor/autoload.php";
-
-$rutaEnv = file_exists(__DIR__ . '/../.env')
-    ? __DIR__ . '/..'
-    : __DIR__ . '/../..';
-
-$dotenv = Dotenv\Dotenv::createImmutable($rutaEnv);
-$dotenv->load();
-
 use PHPMailer\PHPMailer\PHPMailer;
-use PHPMailer\PHPMailer\Exception;
-
-
-
 
 $mensaje = "";
 $error = "";
-
-
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-
     $email = trim($_POST["email"] ?? "");
-
-    if (validarEmail($email) !== "") {
-
-        $error = validarEmail($email);
-
-    } else {
-
-        // Buscar usuario por email
-        $consulta = $conexion->prepare("
-            SELECT
-                codUsuario,
-                nombreUsuario,
-                emailUsuario
-            FROM usuarios
-            WHERE emailUsuario = ?
-        ");
-
-        $consulta->bind_param("s", $email);
-
-        $consulta->execute();
-
-        $resultado = $consulta->get_result();
-
-        $usuario = $resultado->fetch_assoc();
-
-
-        if ($usuario) {
-
-            // Crear token seguro
+    $error = validarEmail($email);
+    if ($error === "") {
+        $inicioRecuperacion = hrtime(true);
+        try {
+            // Trabajo común, exista o no el correo. No hay envíos ni reintentos diferidos.
             $token = bin2hex(random_bytes(32));
-
-            // El enlace vence en 1 hora
-            $expiracion = date(
-                "Y-m-d H:i:s",
-                strtotime("+1 hour")
+            $consulta = $conexion->prepare(
+                "SELECT codUsuario, nombreUsuario, emailUsuario FROM usuarios
+                 WHERE emailUsuario = ? LIMIT 1"
             );
-
-
-            // Guardar token en la base de datos
-            $actualizar = $conexion->prepare("
-                UPDATE usuarios
-                SET
-                    tokenRecuperacion = ?,
-                    expiracionTokenRecuperacion = ?
-                WHERE codUsuario = ?
-            ");
-
-            $actualizar->bind_param(
-                "ssi",
-                $token,
-                $expiracion,
-                $usuario["codUsuario"]
-            );
-
-            $actualizar->execute();
-
-
-            // Link que recibirá el usuario por correo
-            $linkRecuperacion = urlApp(
-                "usuarioNOregistrado/nuevaContrasena.php?token=" . urlencode($token)
-            );
-
-
-            // ===========================
-            // ENVIAR EMAIL CON PHPMAILER
-            // ===========================
-
-            try {
-
+            $consulta->bind_param("s", $email);
+            $consulta->execute();
+            $usuario = $consulta->get_result()->fetch_assoc();
+            $consulta->close();
+            if ($usuario) {
+                $actualizar = $conexion->prepare(
+                    "UPDATE usuarios SET tokenRecuperacion = ?,
+                     expiracionTokenRecuperacion = DATE_ADD(NOW(), INTERVAL 1 HOUR)
+                     WHERE codUsuario = ?"
+                );
+                $actualizar->bind_param("si", $token, $usuario["codUsuario"]);
+                $actualizar->execute();
+                $actualizar->close();
+                $linkRecuperacion = urlApp(
+                    "usuarioNOregistrado/nuevaContrasena.php?token=" . urlencode($token)
+                );
                 $mail = new PHPMailer(true);
-
-                // IMPORTANTE:
-                // Acá tenés que poner LA MISMA configuración
-                // que ya usás para mandar emails de verificación.
 
                 $mail->isSMTP();
 
@@ -116,17 +53,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 $mail->SMTPAuth = true;
 
-                /*
-                    Reemplazá estas dos líneas por
-                    la configuración que ya usás en tu proyecto.
-                */
-
+                // Conservar la configuración SMTP existente.
                 $mail->Username = $_ENV["GMAIL_USUARIO"];
                 $mail->Password = $_ENV["GMAIL_PASSWORD"];
 
                 $mail->SMTPSecure = PHPMailer::ENCRYPTION_STARTTLS;
 
                 $mail->Port = 587;
+                $mail->Timeout = 5;
+                $mail->Timelimit = 5;
 
 
                 $mail->CharSet = "UTF-8";
@@ -311,26 +246,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $mail->send();
 
 
-                $mensaje =
-                    "Te enviamos un correo a "
-                    . htmlspecialchars($email)
-                    . ". Revisá tu bandeja de entrada.";
 
-            } catch (Exception $e) {
-
-                $error =
-                    "No se pudo enviar el correo: "
-                    ;
-                error_log($mail->ErrorInfo);
             }
-
-
-        } else {
-
-            $error =
-                "No existe una cuenta asociada a ese correo.";
-
+        } catch (Throwable $e) {
+            error_log('No se pudo completar el envío de recuperación de contraseña.');
+        } finally {
+            // Mitiga la diferencia habitual de SMTP sin infraestructura adicional.
+            // Si SMTP excede este piso, su latencia aún puede afectar el tiempo total.
+            $restante = 5000000 - (int) ((hrtime(true) - $inicioRecuperacion) / 1000);
+            if ($restante > 0) usleep($restante);
         }
+        $mensaje = "Si existe una cuenta asociada a ese correo, recibirás un enlace para restablecer tu contraseña.";
     }
 }
 

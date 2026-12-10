@@ -761,7 +761,7 @@ $reservasPaginadas = array_slice(
 
 
                                 echo htmlspecialchars(
-                                    $reserva["horaSalidaVuelo"]
+                                    substr($reserva["horaSalidaVuelo"], 0, 5)
                                 );
 
                                 ?>

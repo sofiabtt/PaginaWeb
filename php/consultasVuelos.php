@@ -1,6 +1,7 @@
 <?php
+require_once __DIR__ . "/controlEnvios.php";
 
-include "conexionBD.php";
+require_once __DIR__ . "/conexionBD.php";
 
 
 // CREAR VUELO
@@ -8,6 +9,7 @@ include "conexionBD.php";
 function crearVuelo($conexion,$codAerolinea,$origen,$destino,
 $fecha,$hora,$precio,$asientos)
 {
+    exigirPostCsrf();
     $consulta = "INSERT INTO vuelos
                  (
                      codAerolinea,
@@ -127,6 +129,7 @@ function obtenerVuelo($conexion,$codVuelo,$codAerolinea)
 function modificarVuelo($conexion,$codVuelo,$codAerolinea,$origen,$destino,
 $fecha,$hora,$precio,$asientos)
 {
+    exigirPostCsrf();
     $consulta = $conexion->prepare("
         UPDATE vuelos
 
@@ -163,6 +166,7 @@ $fecha,$hora,$precio,$asientos)
 
 function eliminarVuelo($conexion,$codVuelo,$codAerolinea)
 {
+    exigirPostCsrf();
     $consulta = $conexion->prepare("
         UPDATE vuelos
 

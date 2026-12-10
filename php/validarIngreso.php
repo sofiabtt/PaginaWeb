@@ -1,121 +1,85 @@
 <?php
 require_once __DIR__ . "/controlEnvios.php";
+exigirPostCsrf();
 controlarEnvioFormulario();
-
-require_once __DIR__ . "/../php/validaciones.php";
+require_once __DIR__ . "/validaciones.php";
 validarEstructuraSolicitud();
+require_once __DIR__ . "/consultasUsuarios.php";
+require_once __DIR__ . "/autenticacion.php";
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+$gmail = trim($_POST["gmail"] ?? "");
+$contrasena = $_POST["contrasena"] ?? "";
+$inicio = hrtime(true);
+$usuario = obtenerUsuarioPorEmail($conexion, $gmail);
 
-require_once __DIR__ . "/conexionBD.php";
-
-
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
-
-    $gmail = isset($_POST["gmail"]) && is_string($_POST["gmail"])
-        ? trim($_POST["gmail"])
-        : "";
-
-
-    // =========================
-    // VALIDAR MAIL VACÍO
-    // =========================
-
-    if (empty($gmail)) {
-
-        header(
-            "Location: " .
-            urlApp("inicioSesion.php?error=correo_vacio")
-        );
-
-        exit();
-
-    }
-
-
-    // =========================
-    // VALIDAR FORMATO DEL MAIL
-    // =========================
-
-    if (validarEmail($gmail) !== "") {
-
-        header(
-            "Location: " .
-            urlApp(
-                "inicioSesion.php?error=correo_invalido"
-                . "&gmail=" . urlencode(mb_substr($gmail, 0, 100))
-            )
-        );
-
-        exit();
-
-    }
-
-
-    // =========================
-    // BUSCAR USUARIO
-    // =========================
-
-    $consulta = $conexion->prepare(
-        "SELECT * FROM usuarios WHERE emailUsuario = ?"
-    );
-
-    $consulta->bind_param("s", $gmail);
-
-    $consulta->execute();
-
-    $resultado = $consulta->get_result();
-
-
-    // =========================
-    // SI EL USUARIO EXISTE
-    // =========================
-
-    if ($resultado->num_rows > 0) {
-
-        $usuario = $resultado->fetch_assoc();
-
-        // Todavía no se encuentra autenticado.
-        // Guardamos el correo para el siguiente paso.
-
-        $_SESSION["gmailIngreso"] = $gmail;
-
-        $consulta->close();
-        $conexion->close();
-
-        header("Location: " . urlApp("ingresoContra.php"));
-
-        exit();
-
-    }
-
-
-    // =========================
-    // SI EL USUARIO NO EXISTE
-    // =========================
-
-    $consulta->close();
-    $conexion->close();
-
-    header(
-        "Location: " .
-        urlApp(
-            "inicioSesion.php?error=usuario"
-            . "&gmail=" . urlencode(mb_substr($gmail, 0, 100))
-        )
-    );
-
-    exit();
-
-
+if (!comprobarCredenciales($usuario, $gmail, $contrasena, $inicio)) {
+    $destino = urlApp("inicioSesion.php?error=credenciales&gmail=" . urlencode(mb_substr($gmail, 0, 100)));
 } else {
+    // INICIO DE SESIÓN EXITOSO
 
-    header("Location: " . urlApp("inicioSesion.php"));
+    session_regenerate_id(true);
+    unset($_SESSION["csrfToken"], $_SESSION["tokensFormulario"]);
 
-    exit();
+    $_SESSION["codUsuario"] = $usuario["codUsuario"];
+
+    $_SESSION["nombreUsuario"] = $usuario["nombreUsuario"];
+
+    $_SESSION["emailUsuario"] = $usuario["emailUsuario"];
+
+    $_SESSION["tipoUsuario"] = $usuario["tipoUsuario"];
+
+
+    // ELIMINAR CORREO TEMPORAL DEL INICIO DE SESIÓN
+
+    unset($_SESSION["gmailIngreso"]);
+
+
+    // POR DEFECTO TODOS INGRESAN AL HOME
+
+    $destino = urlApp("index.php");
+
+
+    // RETOMAR RESERVA TEMPORAL PARA CUALQUIER ROL
+
+    if (
+        in_array(
+            $usuario["tipoUsuario"],
+            ["usuario", "ceo", "administrador"],
+            true
+        )
+        && isset($_SESSION["reservaTemporal"]["codVuelo"])
+    ) {
+
+        $_SESSION["restaurarReservaTemporal"] = true;
+
+        $reserva = $_SESSION["reservaTemporal"];
+
+        $parametros = [
+
+            "codVuelo" => $reserva["codVuelo"],
+
+            "tipoViaje" => $reserva["tipoViaje"] ?? "soloIda",
+
+            "origen" => $reserva["origen"] ?? "",
+
+            "destino" => $reserva["destino"] ?? "",
+
+            "fechaIda" => $reserva["fechaIda"] ?? "",
+
+            "fechaVuelta" => $reserva["fechaVuelta"] ?? "",
+
+            "tramo" => $reserva["tramo"] ?? "ida",
+
+            "reservaIda" => $reserva["reservaIda"] ?? 0
+
+        ];
+
+        $destino = urlApp(
+            "vueloElegido.php?" . http_build_query($parametros)
+        );
+    }
 
 }
-
-?>
+$conexion->close();
+header("Location: " . $destino, true, 303);
+exit();

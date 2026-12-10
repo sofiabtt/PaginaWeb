@@ -45,7 +45,7 @@ $error = $_GET["error"] ?? "";
 
 </head>
 
-<body class="nuvia-registro nuvia-navbar">
+<body class="nuvia-registro nuvia-navbar nuvia-ingreso">
 
     <?php if (isset($_GET["registro"]) && $_GET["registro"] === "pendiente") { ?>
 
@@ -93,79 +93,37 @@ $error = $_GET["error"] ?? "";
                 Inicio de sesión
             </h1>
 
-            <form
-                action="php/validarIngreso.php"
-                method="POST"
-                novalidate
-            >
+            <form action="php/validarIngreso.php" method="POST" novalidate>
                 <?= campoTokenFormulario() ?>
 
-                <div class="mb-4">
+                <?php if ($error !== ""): ?>
+                    <p class="text-danger mb-3" role="alert">Correo electrónico o contraseña incorrectos</p>
+                <?php endif; ?>
 
-                    <div class="d-flex align-items-center gap-3">
-
-                        <label
-                            for="gmail"
-                            class="form-label texto-negro mb-0"
-                        >
-                            Ingrese mail:
-                        </label>
-
-                        <span class="alerta-en-rojo">
-
-                            <?php if ($error === "correo_vacio"): ?>
-
-                                Ingrese su correo *
-
-                            <?php elseif ($error === "correo_invalido"): ?>
-
-                                Ingrese un correo válido *
-
-                            <?php elseif ($error === "usuario"): ?>
-
-                                Usuario no encontrado *
-
-                            <?php endif; ?>
-
-                        </span>
-
-                    </div>
-
-                    <input maxlength="100"
-                        type="email"
-                        class="form-control"
-                        id="gmail"
-                        name="gmail"
-                        placeholder="nombreapellido@gmail.com"
-                        value="<?= htmlspecialchars($gmail, ENT_QUOTES, 'UTF-8') ?>"
-                        required
-                    >
-
+                <div class="mb-3">
+                    <label for="gmail" class="form-label texto-negro">Correo electrónico</label>
+                    <input type="email" class="form-control" id="gmail" name="gmail"
+                        maxlength="100" autocomplete="username" placeholder="nombreapellido@gmail.com"
+                        value="<?= htmlspecialchars($gmail, ENT_QUOTES, 'UTF-8') ?>" required>
                 </div>
 
-                <div class="d-flex justify-content-between align-items-end gap-3">
+                <div class="mb-3">
+                    <label for="contrasena" class="form-label texto-negro">Contraseña</label>
+                    <input type="password" class="form-control" id="contrasena" name="contrasena"
+                        autocomplete="current-password" required>
+                </div>
 
+                <a href="usuarioNOregistrado/enviarRecuperacion.php" class="enlace-recuperacion">
+                    Olvidé mi contraseña
+                </a>
+
+                <div class="acciones-ingreso mt-4">
                     <div>
-
-                        <p class="texto-registro mb-1 texto-negro">
-                            ¿No estás registrado?
-                        </p>
-
-                        <a
-                            href="registro.php"
-                            class="btn btn-outline-primary"
-                        >
-                            Registrarse
-                        </a>
-
+                        <p class="texto-registro mb-1 texto-negro">¿No estás registrado?</p>
+                        <a href="registro.php" class="btn btn-outline-primary">Registrarse</a>
                     </div>
-
-                    <button type="submit" class="btn btn-primary">
-                        Continuar
-                    </button>
-
+                    <button type="submit" class="btn btn-primary">Ingresar</button>
                 </div>
-
             </form>
 
         </section>

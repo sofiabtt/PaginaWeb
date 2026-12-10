@@ -274,7 +274,7 @@ if (!$reserva) {
                     <?php
 
                     echo htmlspecialchars(
-                        $reserva["horaSalidaVuelo"]
+                        substr($reserva["horaSalidaVuelo"], 0, 5)
                     );
 
                     ?>

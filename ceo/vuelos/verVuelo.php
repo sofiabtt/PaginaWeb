@@ -242,7 +242,7 @@ require_once __DIR__ . '/../../php/conexionBD.php';
 
                         <?php
                         echo htmlspecialchars(
-                            $vuelo["horaSalidaVuelo"]
+                            substr($vuelo["horaSalidaVuelo"], 0, 5)
                         );
                         ?>
 

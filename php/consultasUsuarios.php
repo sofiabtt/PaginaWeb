@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/controlEnvios.php";
 // Archivo: PaginaWeb/php/consultasUsuarios.php
 
 include_once __DIR__ . "/conexionBD.php";
@@ -134,41 +135,20 @@ function obtenerUsuariosReporte($conexion, $porPagina, $inicio, $rol = '', $busq
 // ==========================================
 
 /**
- * Obtener usuario por email para inicio de sesión (Usada en validarContra.php)
+ * Obtener usuario por email para inicio de sesión (Usada en validarIngreso.php)
  */
 function obtenerUsuarioPorEmail($conexion, $email)
 {
     $consulta = $conexion->prepare(
-        "SELECT codUsuario,
-                nombreUsuario,
-                claveUsuario,
-                tipoUsuario,
-                verificado
-         FROM usuarios
-         WHERE emailUsuario = ?"
+        "SELECT codUsuario, nombreUsuario, emailUsuario, claveUsuario,
+                tipoUsuario, verificado, activoUsuario
+         FROM usuarios WHERE emailUsuario = ? LIMIT 1"
     );
-
-    if (!$consulta) {
-        $consulta = $conexion->prepare(
-            "SELECT codUsuario,
-                    nombreUsuario,
-                    claveUsuario,
-                    tipoUsuario,
-                    verificado
-             FROM usuarios
-             WHERE emailUsuario = ?"
-        );
-    }
-
-    if (!$consulta) {
-        return null;
-    }
-
     $consulta->bind_param("s", $email);
     $consulta->execute();
-    $resultado = $consulta->get_result();
-
-    return $resultado ? $resultado->fetch_assoc() : null;
+    $usuario = $consulta->get_result()->fetch_assoc();
+    $consulta->close();
+    return $usuario;
 }
 
 // ==========================================
@@ -206,6 +186,7 @@ function obtenerUsuario($conexion, $codUsuario)
 
 function modificarUsuario($conexion, $codUsuario, $nombre, $email, $telefono)
 {
+    exigirPostCsrf();
     $consulta = "UPDATE usuarios
                  SET nombreUsuario = ?,
                      emailUsuario = ?,
@@ -230,6 +211,7 @@ function modificarUsuario($conexion, $codUsuario, $nombre, $email, $telefono)
 
 function modificarContraseñaUsuario($conexion, $codUsuario, $claveNueva)
 {
+    exigirPostCsrf();
     $hash = password_hash($claveNueva, PASSWORD_DEFAULT);
 
     $sql = "UPDATE usuarios SET claveUsuario = ? WHERE codUsuario = ?";
@@ -319,6 +301,7 @@ function obtenerPerfilUsuario($conexion, $codUsuario)
 
 function actualizarPerfilUsuario($conexion, $codUsuario, $nombre, $email, $telefono, $claveNueva)
 {
+    exigirPostCsrf();
     if ($claveNueva !== "") {
         $hash = password_hash($claveNueva, PASSWORD_DEFAULT);
         $actualizar = $conexion->prepare(
