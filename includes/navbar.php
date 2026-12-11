@@ -156,23 +156,23 @@ if ($estaLogueado) {
                     </a>
 
 
-                    <!-- HISTORIAL DE COMPRAS -->
-
-                    <a
-                        class="nav-link"
-                        href="<?= htmlspecialchars(urlApp('usuario/historialCompras.php'), ENT_QUOTES, 'UTF-8') ?>"
-                    >
-                        Historial de compras
-                    </a>
-
-
-                    <!-- MIS RESERVAS -->
+                    <!-- RESERVAS PENDIENTES -->
 
                     <a
                         class="nav-link"
                         href="<?= htmlspecialchars(urlApp('usuario/reservas/gestionReservas.php'), ENT_QUOTES, 'UTF-8') ?>"
                     >
-                        Mis reservas
+                        Reservas pendientes
+                    </a>
+
+
+                    <!-- MIS VIAJES -->
+
+                    <a
+                        class="nav-link"
+                        href="<?= htmlspecialchars(urlApp('usuario/historialCompras.php'), ENT_QUOTES, 'UTF-8') ?>"
+                    >
+                        Mis viajes
                     </a>
 
 
@@ -266,17 +266,25 @@ if ($estaLogueado) {
 
                         <li>
 
-                            <form method="POST" action="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>" class="m-0">
-                                <?= campoCsrf() ?>
-                                <button type="submit"
-                                class="boton-cerrar-sesion dropdown-item"
+                            <form
+                                method="POST"
+                                action="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>"
+                                class="m-0"
                             >
 
-                                <i class="bi bi-box-arrow-right"></i>
+                                <?= campoCsrf() ?>
 
-                                Cerrar sesión
+                                <button
+                                    type="submit"
+                                    class="boton-cerrar-sesion dropdown-item"
+                                >
 
-                            </button>
+                                    <i class="bi bi-box-arrow-right"></i>
+
+                                    Cerrar sesión
+
+                                </button>
+
                             </form>
 
                         </li>
@@ -302,17 +310,25 @@ if ($estaLogueado) {
                     </a>
 
 
-                    <form method="POST" action="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>" class="m-0">
-                        <?= campoCsrf() ?>
-                        <button type="submit"
-                        class="boton-cerrar-sesion nav-link"
+                    <form
+                        method="POST"
+                        action="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>"
+                        class="m-0"
                     >
 
-                        <i class="bi bi-box-arrow-right"></i>
+                        <?= campoCsrf() ?>
 
-                        Cerrar sesión
+                        <button
+                            type="submit"
+                            class="boton-cerrar-sesion nav-link"
+                        >
 
-                    </button>
+                            <i class="bi bi-box-arrow-right"></i>
+
+                            Cerrar sesión
+
+                        </button>
+
                     </form>
 
                 </div>

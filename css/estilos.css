@@ -657,15 +657,6 @@ body:where(.nuvia-usuario) {
     margin-left: 5px;
 }
 
-/* =========================
-   CONTENIDO PRINCIPAL
-========================= */
-
-:where(body.nuvia-usuario) .contenido-admin {
-    padding: 120px 60px 50px;
-    max-width: 1400px;
-    margin: auto;
-}
 
 /* =========================
    TABLA
@@ -2701,7 +2692,7 @@ html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
    2. CONTENIDO PRINCIPAL
 ========================================== */
 
- :where(body.nuvia-panel) .contenido-admin {
+:where(body.nuvia-usuario, body.nuvia-panel) .contenido-admin {
     padding: 60px 60px 120px;
     max-width: 1400px;
     width: 100%;
@@ -2709,13 +2700,11 @@ html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
 }
 
 
-
- :where(body.nuvia-panel) .encabezado-contenido h1 {
+:where(body.nuvia-usuario, body.nuvia-panel) .encabezado-contenido h1 {
     color: #684028;
     font-size: 32px;
     font-weight: 700;
 }
-
 
 
 /* ==========================================
@@ -3613,9 +3602,9 @@ html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
 
 @media (max-width: 576px) {
 
-     :where(body.nuvia-panel) .encabezado-contenido h1 {
-        font-size: 26px;
-    }
+     :where(body.nuvia-usuario, body.nuvia-panel) .encabezado-contenido h1 {
+    font-size: 26px;
+}
 
      :where(body.nuvia-panel) .tarjeta-detalle-vuelo {
         padding: 18px;

@@ -43,7 +43,7 @@ $tipoUsuario = $_SESSION["tipoUsuario"] ?? null;
 
                     <?php if ($estaLogueado) { ?>
 
-                        <?php if($tipoUsuario === "usuario") { ?>
+                        <?php if ($tipoUsuario === "usuario") { ?>
 
                             <li>
                                 <a href="<?= htmlspecialchars(urlApp('usuario/perfil.php'), ENT_QUOTES, 'UTF-8') ?>">
@@ -51,7 +51,8 @@ $tipoUsuario = $_SESSION["tipoUsuario"] ?? null;
                                 </a>
                             </li>
 
-                        <?php } elseif($tipoUsuario === "ceo") { ?>
+                        <?php } elseif ($tipoUsuario === "ceo") { ?>
+
                             <li>
                                 <a href="<?= htmlspecialchars(urlApp('ceo/perfilCeo.php'), ENT_QUOTES, 'UTF-8') ?>">
                                     Mi perfil
@@ -59,21 +60,33 @@ $tipoUsuario = $_SESSION["tipoUsuario"] ?? null;
                             </li>
 
                         <?php } else { ?>
+
                             <li>
                                 <a href="<?= htmlspecialchars(urlApp('admin/perfilAdmin.php'), ENT_QUOTES, 'UTF-8') ?>">
                                     Mi perfil
                                 </a>
                             </li>
-                        
+
                         <?php } ?>
 
                         <li>
-                            <form method="POST" action="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>" class="m-0">
+
+                            <form
+                                method="POST"
+                                action="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>"
+                                class="m-0"
+                            >
+
                                 <?= campoCsrf() ?>
+
                                 <button type="submit" class="boton-cerrar-sesion">
-                                Cerrar sesión
-                            </button>
+
+                                    Cerrar sesión
+
+                                </button>
+
                             </form>
+
                         </li>
 
                     <?php } else { ?>
@@ -215,13 +228,13 @@ $tipoUsuario = $_SESSION["tipoUsuario"] ?? null;
 
                                 <li>
                                     <a href="<?= htmlspecialchars(urlApp('usuario/reservas/gestionReservas.php'), ENT_QUOTES, 'UTF-8') ?>">
-                                        Mis reservas
+                                        Reservas pendientes
                                     </a>
                                 </li>
 
                                 <li>
                                     <a href="<?= htmlspecialchars(urlApp('usuario/historialCompras.php'), ENT_QUOTES, 'UTF-8') ?>">
-                                        Historial de compras
+                                        Mis viajes
                                     </a>
                                 </li>
 

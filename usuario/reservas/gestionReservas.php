@@ -1,15 +1,21 @@
 <?php
+
 require_once __DIR__ . "/../../php/controlEnvios.php";
+
 controlarEnvioFormulario();
 
 require_once __DIR__ . "/../../php/validaciones.php";
+
 validarEstructuraSolicitud();
+
 ini_set('display_errors', 0);
 ini_set('display_startup_errors', 0);
 error_reporting(E_ALL);
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
+
 verificarRol(["usuario", "ceo", "administrador"]);
+
 require_once __DIR__ . "/../../php/consultasReservas.php";
 
 
@@ -20,22 +26,18 @@ $desdeReserva =
     isset($_GET["desdeReserva"])
     && $_GET["desdeReserva"] === "1";
 
-
 $reservaDestacada =
     isset($_GET["reserva"])
     ? (int) $_GET["reserva"]
     : 0;
 
-
 $tipoViajeProceso =
     $_GET["tipoViaje"]
     ?? "soloIda";
 
-
 $tramoProceso =
     $_GET["tramo"]
     ?? "";
-
 
 $reservaIda =
     isset($_GET["reservaIda"])
@@ -43,70 +45,59 @@ $reservaIda =
     : 0;
 
 
-$resultado = obtenerReservasUsuario($conexion, $codUsuario);
+// OBTENER RESERVAS PENDIENTES DE PAGO
 
-
-$cantidadReservas = $resultado->num_rows;
-
+$resultado = obtenerReservasPendientes(
+    $conexion,
+    $codUsuario
+);
 
 $reservas = [];
-$hayReservasCanceladas = false;
-
 
 while ($filaReserva = $resultado->fetch_assoc()) {
 
     $reservas[] = $filaReserva;
-
-    if ($filaReserva["estadoReserva"] === "cancelada") {
-        $hayReservasCanceladas = true;
-    }
 }
 
-// PAGINACIÓN
+$cantidadReservas = count($reservas);
 
-$porPagina = 10;
 
-$totalRegistros = count($reservas);
-
-$totalPaginas = max(1, (int) ceil($totalRegistros / $porPagina));
-
-$pagina = filter_input(INPUT_GET, 'pagina', FILTER_VALIDATE_INT);
-
-$pagina = ($pagina !== false && $pagina !== null && $pagina > 0)
-    ? $pagina
-    : 1;
-
-$pagina = min($pagina, $totalPaginas);
-
+// VERIFICAR EL ESTADO DEL PROCESO DE IDA Y VUELTA
 
 $idaConfirmada = false;
+
 $vueltaConfirmada = false;
 
+$reservaIdaProceso = null;
 
-if ($tipoViajeProceso === "idaVuelta") {
+$reservaVueltaProceso = null;
 
-    foreach ($reservas as $reservaProceso) {
+if ($desdeReserva && $tipoViajeProceso === "idaVuelta") {
 
-        $codigoProceso =
-            (int) $reservaProceso["codReserva"];
+    if ($reservaIda > 0) {
 
+        $reservaIdaProceso = obtenerDetalleReserva(
+            $conexion,
+            $reservaIda,
+            $codUsuario
+        );
 
-        if (
-            $reservaIda > 0
-            && $codigoProceso === $reservaIda
-            && $reservaProceso["estadoReserva"] === "confirmada"
-        ) {
-            $idaConfirmada = true;
-        }
+        $idaConfirmada =
+            $reservaIdaProceso
+            && $reservaIdaProceso["estadoReserva"] === "confirmada";
+    }
 
+    if ($reservaDestacada > 0) {
 
-        if (
-            $reservaDestacada > 0
-            && $codigoProceso === $reservaDestacada
-            && $reservaProceso["estadoReserva"] === "confirmada"
-        ) {
-            $vueltaConfirmada = true;
-        }
+        $reservaVueltaProceso = obtenerDetalleReserva(
+            $conexion,
+            $reservaDestacada,
+            $codUsuario
+        );
+
+        $vueltaConfirmada =
+            $reservaVueltaProceso
+            && $reservaVueltaProceso["estadoReserva"] === "confirmada";
     }
 }
 
@@ -117,13 +108,14 @@ $viajeIdaVueltaFinalizado =
     && $vueltaConfirmada;
 
 
-// Si venimos directamente de reservar, ponemos primero
-// las reservas que forman parte del recorrido actual.
+// DESTACAR LAS RESERVAS DEL PROCESO ACTUAL
 
 if ($desdeReserva && $reservaDestacada > 0) {
 
     usort(
+
         $reservas,
+
         function ($a, $b) use (
             $reservaDestacada,
             $reservaIda,
@@ -132,21 +124,19 @@ if ($desdeReserva && $reservaDestacada > 0) {
 
             $ordenDestacadas = [];
 
-
             if (
                 $tipoViajeProceso === "idaVuelta"
                 && $reservaIda > 0
             ) {
+
                 $ordenDestacadas[] = $reservaIda;
             }
 
-
             $ordenDestacadas[] = $reservaDestacada;
 
-
             $codA = (int) $a["codReserva"];
-            $codB = (int) $b["codReserva"];
 
+            $codB = (int) $b["codReserva"];
 
             $posA = array_search(
                 $codA,
@@ -154,39 +144,63 @@ if ($desdeReserva && $reservaDestacada > 0) {
                 true
             );
 
-
             $posB = array_search(
                 $codB,
                 $ordenDestacadas,
                 true
             );
 
-
             $aDestacada = $posA !== false;
+
             $bDestacada = $posB !== false;
 
-
             if ($aDestacada && !$bDestacada) {
+
                 return -1;
             }
 
-
             if (!$aDestacada && $bDestacada) {
+
                 return 1;
             }
 
-
             if ($aDestacada && $bDestacada) {
+
                 return $posA <=> $posB;
             }
-
 
             return 0;
         }
     );
 }
 
-// OBTENER LAS RESERVAS DE LA PÁGINA ACTUAL
+
+// PAGINACIÓN
+
+$porPagina = 10;
+
+$totalRegistros = count($reservas);
+
+$totalPaginas = max(
+    1,
+    (int) ceil($totalRegistros / $porPagina)
+);
+
+$pagina = filter_input(
+    INPUT_GET,
+    'pagina',
+    FILTER_VALIDATE_INT
+);
+
+$pagina = (
+    $pagina !== false
+    && $pagina !== null
+    && $pagina > 0
+)
+    ? $pagina
+    : 1;
+
+$pagina = min($pagina, $totalPaginas);
 
 $offset = ($pagina - 1) * $porPagina;
 
@@ -205,17 +219,20 @@ $reservasPaginadas = array_slice(
 <head>
 
     <meta charset="UTF-8">
+
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Nuvia - Mis reservas</title>
+    <title>Nuvia - Reservas pendientes</title>
 
     <link rel="icon" type="image/png" href="../../imagenes/logo.png">
 
     <link rel="stylesheet" href="../../css/bootstrap.min.css">
-    <link rel="stylesheet" href="../../css/bootstrap-icons.css">
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261207">
-    <link rel="stylesheet" href="../../css/progresoReserva.css?v=4">
 
+    <link rel="stylesheet" href="../../css/bootstrap-icons.css">
+
+    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261207">
+
+    <link rel="stylesheet" href="../../css/progresoReserva.css?v=5">
 
 </head>
 
@@ -223,22 +240,21 @@ $reservasPaginadas = array_slice(
 
     <?php include __DIR__ . "/../../includes/navbar.php"; ?>
 
-
     <main class="contenido-admin gestion-reservas">
 
 
         <?php if ($desdeReserva && $reservaDestacada > 0) { ?>
 
-
             <?php if ($tipoViajeProceso === "idaVuelta") { ?>
-
 
                 <section class="progreso-reserva progreso-ida-vuelta">
 
                     <div class="progreso-titulo">
 
                         <h2 class="meta-valor">
+
                             Obtener vuelo
+
                         </h2>
 
                     </div>
@@ -254,15 +270,21 @@ $reservasPaginadas = array_slice(
                             <div class="timeline-contenido">
 
                                 <span class="timeline-etiqueta">
+
                                     Paso 1
+
                                 </span>
 
                                 <div class="timeline-nombre">
+
                                     Elegir vuelo de ida
+
                                 </div>
 
                                 <p class="timeline-detalle">
+
                                     Vuelo de ida seleccionado.
+
                                 </p>
 
                             </div>
@@ -277,15 +299,21 @@ $reservasPaginadas = array_slice(
                             <div class="timeline-contenido">
 
                                 <span class="timeline-etiqueta">
+
                                     Paso 2
+
                                 </span>
 
                                 <div class="timeline-nombre">
+
                                     Completar reserva de ida
+
                                 </div>
 
                                 <p class="timeline-detalle">
+
                                     Reserva de ida creada.
+
                                 </p>
 
                             </div>
@@ -300,15 +328,21 @@ $reservasPaginadas = array_slice(
                             <div class="timeline-contenido">
 
                                 <span class="timeline-etiqueta">
+
                                     Paso 3
+
                                 </span>
 
                                 <div class="timeline-nombre">
+
                                     Elegir vuelo de vuelta
+
                                 </div>
 
                                 <p class="timeline-detalle">
+
                                     Seleccioná el vuelo de regreso.
+
                                 </p>
 
                             </div>
@@ -323,15 +357,21 @@ $reservasPaginadas = array_slice(
                             <div class="timeline-contenido">
 
                                 <span class="timeline-etiqueta">
+
                                     Paso 4
+
                                 </span>
 
                                 <div class="timeline-nombre">
+
                                     Completar reserva de vuelta
+
                                 </div>
 
                                 <p class="timeline-detalle">
+
                                     Reserva de vuelta creada.
+
                                 </p>
 
                             </div>
@@ -341,9 +381,11 @@ $reservasPaginadas = array_slice(
 
                         <div
                             class="timeline-paso <?php
+
                                 echo $viajeIdaVueltaFinalizado
                                     ? 'completado'
                                     : 'activo';
+
                             ?>"
                         >
 
@@ -352,18 +394,30 @@ $reservasPaginadas = array_slice(
                             <div class="timeline-contenido">
 
                                 <span class="timeline-etiqueta">
+
                                     Paso 5
+
                                 </span>
 
                                 <div class="timeline-nombre">
-                                    Finalizar en Mis Reservas
+
+                                    Pagar y confirmar
+
                                 </div>
 
                                 <p class="timeline-detalle">
 
                                     <?php if ($viajeIdaVueltaFinalizado) { ?>
 
-                                        Ida y vuelta confirmadas. Viaje completado.
+                                        Ida y vuelta confirmadas.
+
+                                    <?php } elseif ($idaConfirmada) { ?>
+
+                                        Ida confirmada. Completá el pago de la vuelta.
+
+                                    <?php } elseif ($vueltaConfirmada) { ?>
+
+                                        Vuelta confirmada. Completá el pago de la ida.
 
                                     <?php } else { ?>
 
@@ -376,7 +430,6 @@ $reservasPaginadas = array_slice(
                             </div>
 
                         </div>
-
 
                     </div>
 
@@ -391,7 +444,9 @@ $reservasPaginadas = array_slice(
                     <div class="progreso-titulo">
 
                         <h2 class="meta-valor">
+
                             Obtener vuelo
+
                         </h2>
 
                     </div>
@@ -407,15 +462,21 @@ $reservasPaginadas = array_slice(
                             <div class="timeline-contenido">
 
                                 <span class="timeline-etiqueta">
+
                                     Paso 1
+
                                 </span>
 
                                 <div class="timeline-nombre">
+
                                     Elegir vuelo de ida
+
                                 </div>
 
                                 <p class="timeline-detalle">
+
                                     Vuelo seleccionado.
+
                                 </p>
 
                             </div>
@@ -430,15 +491,21 @@ $reservasPaginadas = array_slice(
                             <div class="timeline-contenido">
 
                                 <span class="timeline-etiqueta">
+
                                     Paso 2
+
                                 </span>
 
                                 <div class="timeline-nombre">
+
                                     Completar la reserva
+
                                 </div>
 
                                 <p class="timeline-detalle">
+
                                     Datos cargados y reserva creada.
+
                                 </p>
 
                             </div>
@@ -453,41 +520,48 @@ $reservasPaginadas = array_slice(
                             <div class="timeline-contenido">
 
                                 <span class="timeline-etiqueta">
+
                                     Paso 3
+
                                 </span>
 
                                 <div class="timeline-nombre">
-                                    Finalizar en Mis Reservas
+
+                                    Pagar y confirmar
+
                                 </div>
 
                                 <p class="timeline-detalle">
-                                    Confirmá la reserva destacada para completar el proceso.
+
+                                    Completá el pago para confirmar tu viaje.
+
                                 </p>
 
                             </div>
 
                         </div>
 
-
                     </div>
 
                 </section>
 
-
             <?php } ?>
-
 
         <?php } ?>
 
+
+        <!-- ENCABEZADO -->
 
         <section class="encabezado-contenido">
 
             <div>
 
-                <h1>Mis reservas</h1>
+                <h1>Reservas pendientes</h1>
 
                 <p>
-                    Consultá, confirmá o cancelá tus reservas.
+
+                    Consultá, pagá o cancelá tus reservas pendientes de confirmación.
+
                 </p>
 
             </div>
@@ -495,11 +569,14 @@ $reservasPaginadas = array_slice(
         </section>
 
 
+        <!-- MENSAJES -->
+
         <?php if (isset($_GET["creada"])) { ?>
 
             <div class="alert alert-success">
 
                 La reserva se creó correctamente.
+
                 Tenés 30 minutos para completar el pago.
 
             </div>
@@ -510,7 +587,18 @@ $reservasPaginadas = array_slice(
         <?php if (isset($_GET["confirmada"])) { ?>
 
             <div class="alert alert-success">
+
                 La reserva se confirmó correctamente.
+
+                Podés consultarla en
+
+                <a
+                    href="../historialCompras.php"
+                    class="alert-link"
+                >
+                    Mis viajes
+                </a>.
+
             </div>
 
         <?php } ?>
@@ -519,7 +607,9 @@ $reservasPaginadas = array_slice(
         <?php if (isset($_GET["cancelada"])) { ?>
 
             <div class="alert alert-success">
+
                 La reserva se canceló correctamente.
+
             </div>
 
         <?php } ?>
@@ -530,25 +620,17 @@ $reservasPaginadas = array_slice(
             <div class="alert alert-danger">
 
                 No se pudo realizar la operación.
+
                 Recordá que solo podés cancelar hasta
+
                 72 horas antes.
 
             </div>
 
         <?php } ?>
 
-        <?php if ($hayReservasCanceladas) { ?>
 
-            <div class="alert alert-warning" role="alert" style="font-size: 12px;">
-                <i class="bi bi-exclamation-triangle-fill"></i>
-                Una o más reservas fueron canceladas porque venció
-                el plazo de 30 minutos para realizar el pago.
-                Si todavía hay asientos disponibles, podés realizar
-                una nueva reserva.
-            </div>
-
-        <?php } ?>
-
+        <!-- TABLA DE RESERVAS PENDIENTES -->
 
         <section class="tabla-contenedor">
 
@@ -580,7 +662,6 @@ $reservasPaginadas = array_slice(
 
                     <?php if ($cantidadReservas === 0) { ?>
 
-
                         <tr>
 
                             <td
@@ -588,12 +669,21 @@ $reservasPaginadas = array_slice(
                                 class="text-center text-muted py-4"
                             >
 
-                                No tenés reservas activas.
+                                No tenés reservas pendientes de pago.
+
+                                <br>
+
+                                Podés consultar tus vuelos confirmados en
+
+                                <a href="../historialCompras.php">
+
+                                    Mis viajes
+
+                                </a>.
 
                             </td>
 
                         </tr>
-
 
                     <?php } ?>
 
@@ -627,57 +717,88 @@ $reservasPaginadas = array_slice(
 
                             // TIEMPO RESTANTE PARA PAGAR
 
-                            $minutosRestantes = null;
+                            $consultaTiempo = $conexion->prepare(
+
+                                "SELECT GREATEST(
+                                    0,
+                                    TIMESTAMPDIFF(
+                                        SECOND,
+                                        NOW(),
+                                        DATE_ADD(?, INTERVAL 30 MINUTE)
+                                    )
+                                ) AS segundosRestantes"
+
+                            );
+
+                            $consultaTiempo->bind_param(
+                                "s",
+                                $reserva["fechaReserva"]
+                            );
+
+                            $consultaTiempo->execute();
+
+                            $resultadoTiempo =
+                                $consultaTiempo
+                                ->get_result()
+                                ->fetch_assoc();
+
+                            $segundosRestantes =
+                                (int) $resultadoTiempo["segundosRestantes"];
+
+                            $minutosRestantes =
+                                (int) ceil($segundosRestantes / 60);
+
+                            $reservaVencida =
+                                $segundosRestantes <= 0;
+
+                            $consultaTiempo->close();
+
+
+                            // PARÁMETROS DEL PROCESO DE PAGO
+
+                            $paramsPago = [
+
+                                "id" => $codReservaActual
+
+                            ];
 
                             if (
-                                $reserva["estadoReserva"]
-                                === "pendiente de pago"
+                                $esReservaDestacada
+                                && $tipoViajeProceso === "idaVuelta"
+                                && $tramoProceso === "vuelta"
+                                && $reservaIdaProceso
+                                && $reservaVueltaProceso
+                                && $reservaIda !== $reservaDestacada
                             ) {
 
-                                $consultaTiempo = $conexion->prepare(
-                                    "SELECT GREATEST(
-                                        0,
-                                        TIMESTAMPDIFF(
-                                            MINUTE,
-                                            NOW(),
-                                            DATE_ADD(?, INTERVAL 30 MINUTE)
-                                        )
-                                    ) AS minutosRestantes"
-                                );
+                                $paramsPago["desdeReserva"] = "1";
 
-                                $consultaTiempo->bind_param(
-                                    "s",
-                                    $reserva["fechaReserva"]
-                                );
+                                $paramsPago["tipoViaje"] = "idaVuelta";
 
-                                $consultaTiempo->execute();
+                                $paramsPago["tramo"] = $tramoProceso;
 
-                                $resultadoTiempo =
-                                    $consultaTiempo
-                                    ->get_result()
-                                    ->fetch_assoc();
+                                $paramsPago["reservaIda"] = $reservaIda;
 
-                                $minutosRestantes =
-                                    (int) $resultadoTiempo["minutosRestantes"];
-
-                                $consultaTiempo->close();
+                                $paramsPago["reserva"] = $reservaDestacada;
                             }
 
                         ?>
 
 
                         <tr
-                            id="<?php echo $esReservaDestacada ? 'reserva-destacada' : ''; ?>"
+
+                            id="<?php echo $esReservaDestacada ? 'reserva-destacada-' . $codReservaActual : 'reserva-' . $codReservaActual; ?>"
+
                             class="fila-reserva<?php echo $esReservaDestacada ? ' reserva-destacada' : ''; ?>"
-                            onclick="window.location.href='detalleReserva.php?id=<?php echo (int) $reserva["codReserva"]; ?>'"
+
+                            onclick="window.location.href='detalleReserva.php?<?= htmlspecialchars(http_build_query($paramsPago), ENT_QUOTES, 'UTF-8') ?>'"
+
                         >
 
 
                             <td class="align-middle">
 
-                                <?php
-                                echo (int) $reserva["codReserva"];
-                                ?>
+                                <?php echo $codReservaActual; ?>
 
 
                                 <?php if ($esReservaDestacada) { ?>
@@ -720,11 +841,11 @@ $reservasPaginadas = array_slice(
 
                                 <?php
 
-                                echo htmlspecialchars(
-                                    $reserva["origenVuelo"]
-                                    . " - "
-                                    . $reserva["destinoVuelo"]
-                                );
+                                    echo htmlspecialchars(
+                                        $reserva["origenVuelo"]
+                                        . " - "
+                                        . $reserva["destinoVuelo"]
+                                    );
 
                                 ?>
 
@@ -734,9 +855,9 @@ $reservasPaginadas = array_slice(
 
                                     <?php
 
-                                    echo htmlspecialchars(
-                                        $reserva["nombreAerolinea"]
-                                    );
+                                        echo htmlspecialchars(
+                                            $reserva["nombreAerolinea"]
+                                        );
 
                                     ?>
 
@@ -749,20 +870,22 @@ $reservasPaginadas = array_slice(
 
                                 <?php
 
-                                echo date(
-                                    "d/m/Y",
-                                    strtotime(
-                                        $reserva["fechaSalidaVuelo"]
-                                    )
-                                );
+                                    echo date(
+                                        "d/m/Y",
+                                        strtotime(
+                                            $reserva["fechaSalidaVuelo"]
+                                        )
+                                    );
 
+                                    echo " ";
 
-                                echo " ";
-
-
-                                echo htmlspecialchars(
-                                    substr($reserva["horaSalidaVuelo"], 0, 5)
-                                );
+                                    echo htmlspecialchars(
+                                        substr(
+                                            $reserva["horaSalidaVuelo"],
+                                            0,
+                                            5
+                                        )
+                                    );
 
                                 ?>
 
@@ -773,13 +896,13 @@ $reservasPaginadas = array_slice(
 
                                 <?php
 
-                                echo "$ "
-                                    . number_format(
-                                        (float) $reserva["precioFinalReserva"],
-                                        2,
-                                        ",",
-                                        "."
-                                    );
+                                    echo "$ "
+                                        . number_format(
+                                            (float) $reserva["precioFinalReserva"],
+                                            2,
+                                            ",",
+                                            "."
+                                        );
 
                                 ?>
 
@@ -788,43 +911,35 @@ $reservasPaginadas = array_slice(
 
                             <td class="align-middle">
 
-                                <span
-                                    class="badge <?php
 
-                                    echo match ($reserva["estadoReserva"]) {
-                                        "confirmada" => "bg-success",
-                                        "cancelada" => "bg-danger",
-                                        default => "bg-warning text-dark"
-                                    };
+                                <?php if ($reservaVencida) { ?>
 
-                                    ?>"
-                                >
+                                    <span class="badge bg-danger">
 
-                                    <?php
+                                        Plazo vencido
 
-                                    echo htmlspecialchars(
-                                        ucfirst(
-                                            $reserva["estadoReserva"]
-                                        )
-                                    );
+                                    </span>
 
-                                    ?>
+                                    <div class="tiempo-pago">
 
-                                </span>
+                                        El plazo de pago finalizó.
 
+                                    </div>
 
-                                <?php if (
-                                    $reserva["estadoReserva"]
-                                    === "pendiente de pago"
-                                ) { ?>
+                                <?php } else { ?>
+
+                                    <span class="badge bg-warning text-dark">
+
+                                        Pendiente de pago
+
+                                    </span>
 
                                     <div class="tiempo-pago">
 
                                         <i class="bi bi-clock"></i>
 
-                                        <?php
-                                        echo $minutosRestantes;
-                                        ?>
+                                        <?php echo $minutosRestantes; ?>
+
                                         min para pagar
 
                                     </div>
@@ -836,39 +951,23 @@ $reservasPaginadas = array_slice(
 
                             <td class="align-middle">
 
-
                                 <div
                                     class="acciones-reserva"
                                     onclick="event.stopPropagation();"
                                 >
 
 
-                                    <?php
-
-                                    if (
-                                        $reserva["estadoReserva"]
-                                        === "pendiente de pago"
-                                    ) {
-
-                                    ?>
+                                    <?php if (!$reservaVencida) { ?>
 
 
-                                        <!-- CONFIRMAR -->
-
-
-                                        <?php
-
-
-                                        $paramsPago = [
-                                            "id" => $codReservaActual
-                                        ];
-
-                                        ?>
-
+                                        <!-- PAGAR Y CONFIRMAR -->
 
                                         <a
+
                                             class="btn btn-sm btn-success"
+
                                             href="pagarReserva.php?<?php echo htmlspecialchars(http_build_query($paramsPago)); ?>"
+
                                         >
 
                                             Pagar y confirmar
@@ -878,15 +977,14 @@ $reservasPaginadas = array_slice(
 
                                         <!-- CANCELAR -->
 
-
                                         <button
+
                                             type="button"
+
                                             class="btn btn-sm btn-outline-danger"
-                                            onclick="abrirModalCancelar(
-                                                <?php
-                                                echo (int) $reserva["codReserva"];
-                                                ?>
-                                            )"
+
+                                            onclick="abrirModalCancelar(<?php echo $codReservaActual; ?>)"
+
                                         >
 
                                             Cancelar
@@ -894,24 +992,25 @@ $reservasPaginadas = array_slice(
                                         </button>
 
 
-                                    <?php
+                                    <?php } else { ?>
 
-                                    }
 
-                                    ?>
+                                        <span class="text-muted">
 
+                                            No disponible
+
+                                        </span>
+
+
+                                    <?php } ?>
 
                                 </div>
 
-
                             </td>
-
 
                         </tr>
 
-
                     <?php } ?>
-
 
                 </tbody>
 
@@ -919,9 +1018,11 @@ $reservasPaginadas = array_slice(
 
         </section>
 
+
         <!-- PAGINACIÓN -->
 
         <?php if ($totalPaginas > 1) { ?>
+
 
             <nav
                 class="paginacion-tablas"
@@ -929,46 +1030,70 @@ $reservasPaginadas = array_slice(
             >
 
                 <p>
+
                     Página <?php echo $pagina; ?>
+
                     de <?php echo $totalPaginas; ?>
+
                 </p>
 
+
                 <div class="d-flex justify-content-center gap-2 flex-wrap">
+
 
                     <!-- ANTERIOR -->
 
                     <?php if ($pagina > 1) { ?>
 
                         <?php
-                        $paramsAnterior = $_GET;
-                        $paramsAnterior["pagina"] = $pagina - 1;
+
+                            $paramsAnterior = $_GET;
+
+                            $paramsAnterior["pagina"] = $pagina - 1;
+
                         ?>
 
                         <a
+
                             href="?<?php echo htmlspecialchars(http_build_query($paramsAnterior)); ?>"
+
                             class="btn btn-outline-secondary"
+
                         >
+
                             <i class="bi bi-chevron-left"></i>
+
                             Anterior
+
                         </a>
 
                     <?php } ?>
+
 
                     <!-- SIGUIENTE -->
 
                     <?php if ($pagina < $totalPaginas) { ?>
 
                         <?php
-                        $paramsSiguiente = $_GET;
-                        $paramsSiguiente["pagina"] = $pagina + 1;
+
+                            $paramsSiguiente = $_GET;
+
+                            $paramsSiguiente["pagina"] = $pagina + 1;
+
                         ?>
 
                         <a
+
                             href="?<?php echo htmlspecialchars(http_build_query($paramsSiguiente)); ?>"
+
                             class="btn btn-outline-secondary"
+
                         >
+
                             Siguiente
+
                             <i class="bi bi-chevron-right"></i>
+
                         </a>
 
                     <?php } ?>
@@ -982,14 +1107,14 @@ $reservasPaginadas = array_slice(
     </main>
 
 
+    <!-- MODAL DE CANCELACIÓN -->
+
     <div
         id="modalCancelar"
         class="modal-cancelar"
     >
 
-
         <div class="modal-cancelar-contenido">
-
 
             <div class="modal-cancelar-icono">
 
@@ -999,17 +1124,23 @@ $reservasPaginadas = array_slice(
 
 
             <h3>
+
                 Cancelar reserva
+
             </h3>
 
 
             <p>
+
                 ¿Estás segura de que querés cancelar esta reserva?
+
             </p>
 
 
             <p class="texto-modal-secundario">
+
                 Esta acción no se puede deshacer.
+
             </p>
 
 
@@ -1017,9 +1148,13 @@ $reservasPaginadas = array_slice(
 
 
                 <button
+
                     type="button"
+
                     class="btn-volver"
+
                     onclick="cerrarModalCancelar()"
+
                 >
 
                     Volver
@@ -1028,38 +1163,46 @@ $reservasPaginadas = array_slice(
 
 
                 <form
+
                     id="formCancelarReserva"
+
                     method="POST"
+
                     action="cancelarReserva.php"
+
                 >
+
                     <?= campoTokenFormulario() ?>
 
 
                     <input
+
                         type="hidden"
+
                         name="id"
+
                         id="idReservaCancelar"
+
                     >
 
 
                     <button
+
                         type="submit"
+
                         class="btn-confirmar-cancelacion"
+
                     >
 
                         Sí, cancelar
 
                     </button>
 
-
                 </form>
-
 
             </div>
 
-
         </div>
-
 
     </div>
 
@@ -1072,12 +1215,16 @@ $reservasPaginadas = array_slice(
         function abrirModalCancelar(idReserva) {
 
             document.getElementById(
+
                 "idReservaCancelar"
+
             ).value = idReserva;
 
 
             document.getElementById(
+
                 "modalCancelar"
+
             ).style.display = "flex";
 
         }
@@ -1086,12 +1233,15 @@ $reservasPaginadas = array_slice(
         function cerrarModalCancelar() {
 
             document.getElementById(
+
                 "modalCancelar"
+
             ).style.display = "none";
 
         }
 
     </script>
+
 
     <?php include __DIR__ . "/../../includes/footer.php"; ?>
 

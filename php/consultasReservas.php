@@ -173,6 +173,38 @@ function obtenerReservasUsuario($conexion, $codUsuario)
     return $consulta->get_result();
 }
 
+// OBTENER RESERVAS PENDIENTES DE PAGO DE UN USUARIO
+
+function obtenerReservasPendientes($conexion, $codUsuario)
+{
+    $consulta = $conexion->prepare(
+        "SELECT r.codReserva,
+                r.fechaReserva,
+                r.estadoReserva,
+                v.origenVuelo,
+                v.destinoVuelo,
+                v.fechaSalidaVuelo,
+                v.horaSalidaVuelo,
+                r.precioFinalReserva,
+                a.nombreAerolinea
+         FROM reservas r
+         INNER JOIN vuelos v ON v.codVuelo = r.codVuelo
+         INNER JOIN aerolineas a ON a.codAerolinea = v.codAerolinea
+         WHERE r.codUsuario = ?
+           AND r.estadoReserva = 'pendiente de pago'
+         ORDER BY v.fechaSalidaVuelo, v.horaSalidaVuelo"
+    );
+
+    $consulta->bind_param(
+        "i",
+        $codUsuario
+    );
+
+    $consulta->execute();
+
+    return $consulta->get_result();
+}
+
 
 // OBTENER DETALLE DE UNA RESERVA
 
