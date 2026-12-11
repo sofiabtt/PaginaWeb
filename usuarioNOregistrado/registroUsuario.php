@@ -1,17 +1,23 @@
 <?php
+
 require_once __DIR__ . "/../php/controlEnvios.php";
+
 controlarEnvioFormulario();
 
 require_once __DIR__ . "/../php/validaciones.php";
+
 validarEstructuraSolicitud();
 
 require_once __DIR__ . "/../php/mensajes.php";
 
 if (session_status() === PHP_SESSION_NONE) {
+
     session_start();
+
 }
 
 use PHPMailer\PHPMailer\PHPMailer;
+
 use PHPMailer\PHPMailer\Exception;
 
 require_once __DIR__ . '/../vendor/autoload.php';
@@ -21,12 +27,14 @@ $rutaEnv = file_exists(__DIR__ . '/../.env')
     : __DIR__ . '/../..';
 
 $dotenv = Dotenv\Dotenv::createImmutable($rutaEnv);
+
 $dotenv->load();
 
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     if (!isset($_SESSION["gmailRegistro"])) {
+
         redirigirConMensaje(
             'error',
             'No se pudo continuar con el registro',
@@ -34,6 +42,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             'registro.php',
             400
         );
+
     }
 
 
@@ -98,66 +107,41 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         || $errorContrasena
     ) {
 
-        $parametros = [];
+        // CONSERVAR DATOS Y ERRORES EN LA SESIÓN
+
+        $_SESSION["datosRegistro"] = [
+
+            "prefijo" => $prefijo,
+
+            "nombre" => !$errorNombre
+                ? $nombreApellido
+                : "",
+
+            "telefono" => !$errorTelefono
+                ? $telefono
+                : "",
+
+            "errorNombre" => $errorNombre,
+
+            "errorTelefono" => $errorTelefono,
+
+            "errorContrasena" => $errorContrasena
+
+        ];
 
 
-        // CONSERVAR PREFIJO
+        // REDIRECCIONAR SIN DATOS EN LA URL
 
-        $parametros[] =
-            "prefijo=" . urlencode($prefijo);
-
-
-        // CONSERVAR NOMBRE SI ESTÁ BIEN
-
-        if (!$errorNombre) {
-
-            $parametros[] =
-                "nombre=" . urlencode($nombreApellido);
-
-        }
-
-
-        // CONSERVAR TELÉFONO SI ESTÁ BIEN
-
-        if (!$errorTelefono) {
-
-            $parametros[] =
-                "telefono=" . urlencode($telefono);
-
-        }
-
-
-        // INDICAR QUÉ CAMPO TIENE ERROR
-
-        if ($errorNombre) {
-
-            $parametros[] = "errorNombre=1";
-
-        }
-
-
-        if ($errorTelefono) {
-
-            $parametros[] = "errorTelefono=1";
-
-        }
-
-
-        if ($errorContrasena) {
-
-            $parametros[] = "errorContrasena=1";
-
-        }
-
-
-        header(
-            "Location: ../registroDatosPersonales.php?"
-            . implode("&", $parametros)
-        );
+        header("Location: ../registroDatosPersonales.php");
 
         exit();
 
     }
+
+
+    // ELIMINAR POSIBLES DATOS TEMPORALES ANTERIORES
+
+    unset($_SESSION["datosRegistro"]);
 
 
     /* =========================
@@ -165,6 +149,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     ========================= */
 
     if (validarEmail($gmail) !== "") {
+
         redirigirConMensaje(
             'error',
             'Correo electrónico inválido',
@@ -172,6 +157,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             'registro.php',
             400
         );
+
     }
 
 
@@ -191,7 +177,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $telefono = $prefijo . $telefono;
 
 
-    // ENCRIPTAR CONTRASEÑA
+    // GENERAR HASH DE CONTRASEÑA
 
     $claveHash = password_hash(
         $contrasena,
@@ -296,7 +282,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $mail->Subject = 'Verifica tu cuenta de Nuvia';
 
             $mail->Body = "
+
                 <!DOCTYPE html>
+
                 <html lang='es'>
 
                 <body style='
@@ -376,7 +364,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                                     margin-bottom: 28px;
                                 '>
                                     Gracias por registrarte en Nuvia.
+
                                     Para completar tu registro y activar tu cuenta,
+
                                     verificá tu correo electrónico.
                                 </p>
 
@@ -425,8 +415,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                                     margin: 0;
                                     color: #888888;
                                     font-size: 12px;
+                                    line-height: 1.5;
                                 '>
                                     Si no creaste una cuenta en Nuvia,
+
                                     podés ignorar este correo.
                                 </p>
 
@@ -445,7 +437,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $mail->send();
 
 
-            unset($_SESSION["gmailRegistro"]);
+            // LIMPIAR DATOS TEMPORALES DEL REGISTRO
+
+            unset(
+                $_SESSION["gmailRegistro"],
+                $_SESSION["datosRegistro"]
+            );
 
 
             $destino =
@@ -457,6 +454,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             error_log($mail->ErrorInfo);
 
             $consulta->close();
+
             $conexion->close();
 
             redirigirConMensaje(
@@ -473,6 +471,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     } else {
 
         $consulta->close();
+
         $conexion->close();
 
         redirigirConMensaje(
@@ -487,6 +486,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
 
     $consulta->close();
+
     $conexion->close();
 
 

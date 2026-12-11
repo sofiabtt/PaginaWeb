@@ -16,6 +16,13 @@ if (empty($_SESSION["gmailRegistro"])) {
     exit();
 }
 
+
+// RECUPERAR DATOS Y ERRORES DEL FORMULARIO
+
+$datosRegistro = $_SESSION["datosRegistro"] ?? [];
+
+unset($_SESSION["datosRegistro"]);
+
 ?>
 
 <!DOCTYPE html>
@@ -77,7 +84,7 @@ if (empty($_SESSION["gmailRegistro"])) {
                             id="error-nombre"
                             class="alerta-en-rojo"
                         >
-                            <?php if (($_GET["errorNombre"] ?? "") === "1"): ?>
+                            <?php if (!empty($datosRegistro["errorNombre"])): ?>
 
                                 Ingrese nombre y apellido válidos *
 
@@ -86,13 +93,14 @@ if (empty($_SESSION["gmailRegistro"])) {
 
                     </div>
 
-                    <input maxlength="100"
+                    <input
+                        maxlength="100"
                         type="text"
                         class="form-control"
                         id="nombreApellido"
                         name="nombreApellido"
                         placeholder="Ej.: María Pérez"
-                        value="<?= htmlspecialchars($_GET['nombre'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                        value="<?= htmlspecialchars($datosRegistro['nombre'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
                         required
                     >
 
@@ -114,7 +122,7 @@ if (empty($_SESSION["gmailRegistro"])) {
                             id="error-telefono"
                             class="alerta-en-rojo"
                         >
-                            <?php if (($_GET["errorTelefono"] ?? "") === "1"): ?>
+                            <?php if (!empty($datosRegistro["errorTelefono"])): ?>
 
                                 Teléfono inválido *
 
@@ -131,7 +139,7 @@ if (empty($_SESSION["gmailRegistro"])) {
                             id="prefijo"
                             name="prefijo"
                             style="max-width: 75px;"
-                            value="<?= htmlspecialchars($_GET['prefijo'] ?? '+54', ENT_QUOTES, 'UTF-8') ?>"
+                            value="<?= htmlspecialchars($datosRegistro['prefijo'] ?? '+54', ENT_QUOTES, 'UTF-8') ?>"
                             maxlength="4"
                             aria-label="Prefijo internacional"
                             required
@@ -145,7 +153,7 @@ if (empty($_SESSION["gmailRegistro"])) {
                             placeholder="Ej.: 93411234567"
                             maxlength="14"
                             inputmode="numeric"
-                            value="<?= htmlspecialchars($_GET['telefono'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                            value="<?= htmlspecialchars($datosRegistro['telefono'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
                             required
                         >
 
@@ -173,7 +181,7 @@ if (empty($_SESSION["gmailRegistro"])) {
                             id="error-contrasena"
                             class="alerta-en-rojo"
                         >
-                            <?php if (($_GET["errorContrasena"] ?? "") === "1"): ?>
+                            <?php if (!empty($datosRegistro["errorContrasena"])): ?>
 
                                 Contraseña inválida *
 

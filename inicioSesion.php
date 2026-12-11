@@ -94,36 +94,104 @@ $error = $_GET["error"] ?? "";
             </h1>
 
             <form action="php/validarIngreso.php" method="POST" novalidate>
+
                 <?= campoTokenFormulario() ?>
 
                 <?php if ($error !== ""): ?>
-                    <p class="text-danger mb-3" role="alert">Correo electrónico o contraseña incorrectos</p>
+
+                    <p class="text-danger mb-3" role="alert">
+                        Correo electrónico o contraseña incorrectos
+                    </p>
+
                 <?php endif; ?>
 
-                <div class="mb-3">
-                    <label for="gmail" class="form-label texto-negro">Correo electrónico</label>
-                    <input type="email" class="form-control" id="gmail" name="gmail"
-                        maxlength="100" autocomplete="username" placeholder="nombreapellido@gmail.com"
-                        value="<?= htmlspecialchars($gmail, ENT_QUOTES, 'UTF-8') ?>" required>
-                </div>
+
+                <!-- CORREO ELECTRÓNICO -->
 
                 <div class="mb-3">
-                    <label for="contrasena" class="form-label texto-negro">Contraseña</label>
-                    <input type="password" class="form-control" id="contrasena" name="contrasena"
-                        autocomplete="current-password" required>
+
+                    <label for="gmail" class="form-label texto-negro">
+                        Correo electrónico
+                    </label>
+
+                    <input
+                        type="email"
+                        class="form-control"
+                        id="gmail"
+                        name="gmail"
+                        maxlength="100"
+                        autocomplete="username"
+                        placeholder="nombreapellido@gmail.com"
+                        value="<?= htmlspecialchars($gmail, ENT_QUOTES, 'UTF-8') ?>"
+                        required
+                    >
+
                 </div>
+
+
+                <!-- CONTRASEÑA -->
+
+                <div class="mb-3">
+
+                    <label for="contrasena" class="form-label texto-negro">
+                        Contraseña
+                    </label>
+
+                    <div class="grupo-contrasena">
+
+                        <input
+                            type="password"
+                            class="form-control"
+                            id="contrasena"
+                            name="contrasena"
+                            autocomplete="current-password"
+                            required
+                        >
+
+                        <button
+                            type="button"
+                            class="boton-ojo"
+                            onclick="mostrarContrasena()"
+                            id="boton-ojo"
+                            aria-label="Mostrar contraseña"
+                        >
+                            <i class="bi bi-eye" aria-hidden="true"></i>
+                        </button>
+
+                    </div>
+
+                </div>
+
+
+                <!-- RECUPERACIÓN DE CONTRASEÑA -->
 
                 <a href="usuarioNOregistrado/enviarRecuperacion.php" class="enlace-recuperacion">
                     Olvidé mi contraseña
                 </a>
 
+
+                <!-- BOTONES -->
+
                 <div class="acciones-ingreso mt-4">
+
                     <div>
-                        <p class="texto-registro mb-1 texto-negro">¿No estás registrado?</p>
-                        <a href="registro.php" class="btn btn-outline-primary">Registrarse</a>
+
+                        <p class="texto-registro mb-1 texto-negro">
+                            ¿No estás registrado?
+                        </p>
+
+                        <a href="registro.php" class="btn btn-outline-primary">
+                            Registrarse
+                        </a>
+
                     </div>
-                    <button type="submit" class="btn btn-primary">Ingresar</button>
+
+                    <button type="submit" class="btn btn-primary">
+                        Ingresar
+                    </button>
+
                 </div>
+
             </form>
 
         </section>
@@ -135,6 +203,52 @@ $error = $_GET["error"] ?? "";
     </main>
 
     <?php include "includes/footer.php"; ?>
+
+
+    <script>
+
+        // =========================
+        // MOSTRAR / OCULTAR CONTRASEÑA
+        // =========================
+
+        function mostrarContrasena() {
+
+            const input =
+                document.getElementById("contrasena");
+
+            const boton =
+                document.getElementById("boton-ojo");
+
+            const icono =
+                boton.querySelector("i");
+
+            if (input.type === "password") {
+
+                input.type = "text";
+
+                icono.className = "bi bi-eye-slash";
+
+                boton.setAttribute(
+                    "aria-label",
+                    "Ocultar contraseña"
+                );
+
+            } else {
+
+                input.type = "password";
+
+                icono.className = "bi bi-eye";
+
+                boton.setAttribute(
+                    "aria-label",
+                    "Mostrar contraseña"
+                );
+
+            }
+
+        }
+
+    </script>
 
     <script src="js/bootstrap.bundle.min.js"></script>
 
