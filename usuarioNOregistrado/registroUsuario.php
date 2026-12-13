@@ -138,17 +138,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     ========================= */
 
     require_once __DIR__ . '/../php/conexionBD.php';
+    require_once __DIR__ . '/../php/registroPendiente.php';
 
-
-    // Revalidar el correo al finalizar: el primer paso puede haber ocurrido hace tiempo.
-    $duplicado = $conexion->prepare('SELECT codUsuario FROM usuarios WHERE emailUsuario = ?');
-    $duplicado->bind_param('s', $gmail);
-    $duplicado->execute();
-    $existe = $duplicado->get_result()->num_rows > 0;
-    $duplicado->close();
-    if ($existe) {
-        redirigirConMensaje('error', 'Correo no disponible', 'Ese correo ya está registrado.', 'registro.php', 400);
-    }
 
     /* =========================
        PREPARAR DATOS
@@ -223,11 +214,87 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
        REGISTRAR USUARIO
     ========================= */
 
+    $registrado = false;
+
+    $conexion->begin_transaction();
+
     try {
+
+        // ELIMINAR ÚNICAMENTE UN REGISTRO PENDIENTE VENCIDO
+
+        eliminarRegistroPendienteVencido(
+            $conexion,
+            $gmail
+        );
+
+
+        // VOLVER A COMPROBAR DISPONIBILIDAD
+
+        if (!correoDisponibleParaRegistro($conexion, $gmail)) {
+
+            throw new RuntimeException('correo_no_disponible');
+
+        }
+
+
+        // INSERTAR EL NUEVO USUARIO
+
         $registrado = $consulta->execute();
-    } catch (mysqli_sql_exception $e) {
-        if ($e->getCode() !== 1062) throw $e;
-        redirigirConMensaje('error', 'Correo no disponible', 'Ese correo ya está registrado.', 'registro.php', 400);
+
+        if (!$registrado) {
+
+            throw new RuntimeException('registro_fallido');
+
+        }
+
+
+        // CONFIRMAR LA OPERACIÓN
+
+        $conexion->commit();
+
+    } catch (Throwable $e) {
+
+        $conexion->rollback();
+
+        $consulta->close();
+
+        $conexion->close();
+
+        if (
+            $e->getMessage() === 'correo_no_disponible'
+            || (
+                $e instanceof mysqli_sql_exception
+                && (int) $e->getCode() === 1062
+            )
+        ) {
+
+            redirigirConMensaje(
+                'error',
+                'Correo no disponible',
+                'Ese correo ya está registrado.',
+                'registro.php',
+                400
+            );
+
+            exit;
+
+        }
+
+        error_log(
+            "Error al registrar usuario: "
+            . $e->getMessage()
+        );
+
+        redirigirConMensaje(
+            'error',
+            'No se pudo completar el registro',
+            'Ocurrió un problema al guardar tus datos. Intentá nuevamente más tarde.',
+            'registro.php',
+            500
+        );
+
+        exit;
+
     }
     if ($registrado) {
 

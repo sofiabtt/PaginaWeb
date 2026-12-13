@@ -22,7 +22,7 @@ if (!isset($_GET["id"])) {
 
 }
 
-$codNovedad = $_GET["id"];
+$codNovedad = (int) $_GET["id"];
 
 // BUSCAR LA NOVEDAD
 
@@ -41,28 +41,45 @@ if (!$novedad || $novedad["activoNovedad"] != 1) {
 
 // SI SE CONFIRMÓ LA ELIMINACIÓN
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    // GUARDAMOS EL TEXTO ANTES DE ELIMINAR
+    $operacionCorrecta = false;
 
-    $texto = $novedad["textoNovedad"];
+    try {
 
-    // BAJA LÓGICA
+        $operacionCorrecta = eliminarNovedad(
+            $conexion,
+            $codNovedad
+        );
 
-    if (eliminarNovedad($conexion, $codNovedad)) {
+    } catch (Throwable $e) {
 
-        registrarActividad($conexion,"Administrador","Eliminó la novedad " . $texto);
-
-        header("Location: gestionNovedades.php?eliminada=1");
-
-        exit;
-
-
-    } else {
-
-        $mensaje = "Ocurrió un error al eliminar la novedad.";
+        error_log("Error al eliminar novedad: " . $e->getMessage());
 
     }
+
+    if ($operacionCorrecta) {
+
+        try {
+
+            registrarActividad(
+                $conexion,
+                "Administrador",
+                "Eliminó la novedad #" . $codNovedad
+            );
+
+        } catch (Throwable $e) {
+
+            error_log("Error al registrar actividad: " . $e->getMessage());
+
+        }
+
+        header("Location: gestionNovedades.php?eliminada=1", true, 303);
+        exit;
+
+    }
+
+    $mensaje = "No se pudo eliminar la novedad. Intentá nuevamente.";
 
 }
 
@@ -148,7 +165,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                     </p>
 
-                    <h4>
+                    <h4 class="text-break">
 
                         <?php
                         echo htmlspecialchars(
@@ -167,7 +184,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                     <!-- BOTONES -->
 
                     <div
-                        class="d-flex justify-content-center gap-2 mt-4"
+                        class="d-flex flex-wrap justify-content-center gap-2 mt-4"
                     >
 
                         <a href="gestionNovedades.php" class="btn btn-secondary">

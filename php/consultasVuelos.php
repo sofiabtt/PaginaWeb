@@ -519,11 +519,19 @@ function contarTodosLosVuelos($conexion)
             ON a.codAerolinea = v.codAerolinea
     ");
 
-    $consulta->execute();
+    try {
 
-    $resultado = $consulta->get_result();
+        $consulta->execute();
 
-    return (int) $resultado->fetch_assoc()["total"];
+        $resultado = $consulta->get_result();
+
+        return (int) $resultado->fetch_assoc()["total"];
+
+    } finally {
+
+        $consulta->close();
+
+    }
 }
 
 
@@ -531,6 +539,8 @@ function contarTodosLosVuelos($conexion)
 
 function obtenerTodosLosVuelosPaginados($conexion, $limite, $offset)
 {
+    $estadoVuelo = expresionEstadoVuelo();
+
     $consulta = $conexion->prepare("
         SELECT
             v.codVuelo,
@@ -543,7 +553,10 @@ function obtenerTodosLosVuelosPaginados($conexion, $limite, $offset)
             v.activoVuelo,
             v.fechaEliminacion,
             a.nombreAerolinea,
-            a.codigoIATA
+            a.codigoIATA,
+            a.activoAerolinea,
+
+            $estadoVuelo AS estadoVuelo
 
         FROM vuelos v
 
@@ -565,7 +578,87 @@ function obtenerTodosLosVuelosPaginados($conexion, $limite, $offset)
         $offset
     );
 
-    $consulta->execute();
+    try {
 
-    return $consulta->get_result();
+        $consulta->execute();
+
+        return $consulta->get_result();
+
+    } finally {
+
+        $consulta->close();
+
+    }
+}
+
+function contarEstadosVuelos($conexion)
+{
+    $consulta = $conexion->prepare("
+        SELECT
+
+            COUNT(CASE
+                WHEN v.activoVuelo = 1
+                     AND a.activoAerolinea = 1
+                     AND v.asientosDisponibles > 0
+                     AND TIMESTAMP(
+                         v.fechaSalidaVuelo,
+                         v.horaSalidaVuelo
+                     ) > NOW()
+                THEN 1
+            END) AS disponibles,
+
+            COUNT(CASE
+                WHEN v.activoVuelo = 1
+                     AND a.activoAerolinea = 1
+                     AND v.asientosDisponibles <= 0
+                     AND TIMESTAMP(
+                         v.fechaSalidaVuelo,
+                         v.horaSalidaVuelo
+                     ) > NOW()
+                THEN 1
+            END) AS agotados
+
+        FROM vuelos v
+
+        INNER JOIN aerolineas a
+            ON a.codAerolinea = v.codAerolinea
+    ");
+
+    try {
+
+        $consulta->execute();
+
+        return $consulta->get_result()->fetch_assoc();
+
+    } finally {
+
+        $consulta->close();
+
+    }
+}
+
+// EXPRESIÓN SQL DEL ESTADO DE UN VUELO
+
+function expresionEstadoVuelo()
+{
+    return "CASE
+
+        WHEN v.activoVuelo = 0
+            THEN 'baja'
+
+        WHEN TIMESTAMP(
+            v.fechaSalidaVuelo,
+            v.horaSalidaVuelo
+        ) <= NOW()
+            THEN 'finalizado'
+
+        WHEN a.activoAerolinea = 0
+            THEN 'no_disponible'
+
+        WHEN v.asientosDisponibles <= 0
+            THEN 'agotado'
+
+        ELSE 'disponible'
+
+    END";
 }

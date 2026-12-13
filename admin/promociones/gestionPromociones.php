@@ -16,11 +16,7 @@ include "../../php/consultasActividad.php";
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    $codPromocion = filter_input(
-        INPUT_POST,
-        "codPromocion",
-        FILTER_VALIDATE_INT
-    );
+    $codPromocion = (int) ($_POST["codPromocion"] ?? 0);
 
     $accion = $_POST["accion"] ?? "";
 
@@ -36,19 +32,36 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     }
 
-    if ($codPromocion && $nuevoEstado !== "") {
+    $operacionCorrecta = false;
 
-        if (cambiarEstadoPromocion($conexion, $codPromocion, $nuevoEstado)) {
+    if ($codPromocion > 0 && $nuevoEstado !== "") {
 
-            if ($nuevoEstado === "Aprobada") {
+        try {
 
-                $accionActividad = "Aprobó la promoción " . $codPromocion;
+            $operacionCorrecta = cambiarEstadoPromocion(
+                $conexion,
+                $codPromocion,
+                $nuevoEstado
+            );
 
-            } else {
+        } catch (Throwable $e) {
 
-                $accionActividad = "Rechazó la promoción " . $codPromocion;
+            error_log(
+                "Error al actualizar promoción: "
+                . $e->getMessage()
+            );
 
-            }
+        }
+
+    }
+
+    if ($operacionCorrecta) {
+
+        $accionActividad = $nuevoEstado === "Aprobada"
+            ? "Aprobó la promoción #" . $codPromocion
+            : "Rechazó la promoción #" . $codPromocion;
+
+        try {
 
             registrarActividad(
                 $conexion,
@@ -56,21 +69,35 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $accionActividad
             );
 
-            header("Location: gestionPromociones.php?mensaje=actualizada");
-            exit();
+        } catch (Throwable $e) {
+
+            error_log(
+                "Error al registrar actividad: "
+                . $e->getMessage()
+            );
 
         }
 
+        header(
+            "Location: gestionPromociones.php?mensaje=actualizada",
+            true,
+            303
+        );
+
+        exit;
+
     }
 
-}
-
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_once __DIR__ . '/../../php/mensajes.php';
-    redirigirConMensaje('error', 'Promoción no disponible',
-        'La acción no es válida o la promoción no existe, está inactiva o ya fue revisada.',
-        'admin/promociones/gestionPromociones.php', 400);
+
+    redirigirConMensaje(
+        'error',
+        'No se pudo actualizar la promoción',
+        'La acción no es válida, el descuento no es válido, la promoción no está disponible o ya fue revisada.',
+        'admin/promociones/gestionPromociones.php',
+        400
+    );
+
 }
 
 // PAGINACIÓN DE PROMOCIONES
@@ -166,7 +193,7 @@ $promociones = array_slice(
                             <?php foreach ($promociones as $promocion) { ?>
                                 <tr>
                                     <!-- PROMOCIÓN -->
-                                    <td data-label="Promoción">
+                                    <td data-label="Promoción" class="text-break">
                                         <?php
                                         echo htmlspecialchars(
                                             $promocion["descripcionPromocion"],
@@ -362,7 +389,7 @@ $promociones = array_slice(
                                 ?>
                             </p>
 
-                            <p>
+                            <p class="text-break">
                                 <strong>Descripción:</strong>
                                 <?php
                                 echo htmlspecialchars(

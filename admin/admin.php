@@ -1,5 +1,8 @@
 <?php
 
+require_once __DIR__ . '/../php/validaciones.php';
+validarEstructuraSolicitud();
+
 require_once __DIR__ . '/../includes/verificarRol.php';
 verificarRol('administrador');
 
@@ -17,7 +20,9 @@ $aerolineas = cantidadAerolineasActivas($conexion);
 $promocionesPendientes = cantidadPromocionesPendientes($conexion);
 $novedades = cantidadNovedades($conexion);
 $ceos = cantidadCeos($conexion);
-$usuarios = cantidadUsuarios($conexion);
+$estadosRegistro = contarEstadosRegistro($conexion);
+
+$usuarios = (int) $estadosRegistro["verificados"];
 
 // ACTIVIDADES DE LOS ÚLTIMOS 5 DÍAS
 
@@ -86,7 +91,7 @@ $resultadoActividad = obtenerActividadesRecientes($conexion);
 
                 <!-- TARJETA USUARIOS -->
                 <div class="col-12 col-md-6 col-lg">
-                    <a href="reportes/usuarios.php"
+                    <a href="usuarios/gestionUsuarios.php"
                        class="text-decoration-none text-reset">
                         <div class="card border-0 shadow-sm rounded-4 p-3 h-100 d-flex flex-row align-items-center">
                             <div class="me-3 text-dark fs-2">
@@ -94,7 +99,7 @@ $resultadoActividad = obtenerActividadesRecientes($conexion);
                             </div>
                             <div>
                                 <div class="text-muted small">
-                                    Usuarios registrados
+                                    Usuarios verificados
                                 </div>
                                 <div class="fs-3 fw-bold text-dark">
                                     <?= $usuarios ?>
@@ -154,7 +159,7 @@ $resultadoActividad = obtenerActividadesRecientes($conexion);
                             </div>
                             <div>
                                 <div class="text-muted small">
-                                    CEOs registrados
+                                    CEOs activos
                                 </div>
                                 <div class="fs-3 fw-bold text-dark">
                                     <?= $ceos ?>
@@ -207,7 +212,7 @@ $resultadoActividad = obtenerActividadesRecientes($conexion);
                                         ?>
                                     </td>
 
-                                    <td data-label="Usuario">
+                                    <td data-label="Usuario" class="text-break">
                                         <?php
                                         echo htmlspecialchars(
                                             $actividad["usuarioActividad"],
@@ -217,7 +222,7 @@ $resultadoActividad = obtenerActividadesRecientes($conexion);
                                         ?>
                                     </td>
 
-                                    <td data-label="Acción">
+                                    <td data-label="Acción" class="text-break">
                                         <?php
                                         echo htmlspecialchars(
                                             $actividad["accionActividad"],

@@ -1,63 +1,138 @@
 <?php
-require_once __DIR__ . "/../../php/validaciones.php";
+
+require_once __DIR__ . '/../../php/validaciones.php';
 validarEstructuraSolicitud();
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('administrador');
 
 require_once __DIR__ . '/../../php/conexionBD.php';
+require_once __DIR__ . '/../../php/consultasVuelos.php';
+require_once __DIR__ . '/../../php/paginacion.php';
 
-function escapar($valor) {
+
+// FUNCIONES AUXILIARES
+
+function escapar($valor)
+{
     return htmlspecialchars((string) $valor, ENT_QUOTES, 'UTF-8');
 }
 
-function ejecutarConsultaReporte($conexion, $sql, $tipos, $parametros) {
+
+function ejecutarConsultaReporte($conexion, $sql, $tipos, $parametros)
+{
     $stmt = $conexion->prepare($sql);
 
     if (!$stmt) {
         throw new RuntimeException('Error al preparar la consulta.');
     }
 
-    if ($tipos !== '') {
-        $stmt->bind_param($tipos, ...$parametros);
+    try {
+
+        if ($tipos !== '') {
+            $stmt->bind_param($tipos, ...$parametros);
+        }
+
+        $stmt->execute();
+
+        return $stmt;
+
+    } catch (Throwable $e) {
+
+        $stmt->close();
+
+        throw $e;
+
     }
-
-    $stmt->execute();
-    return $stmt;
 }
 
-function enlacePaginaVuelos($pagina) {
-    $parametros = parametrosNavegacion();
-    $parametros['pagina'] = $pagina;
 
-    return '?' . http_build_query($parametros);
+function datosEstadoVuelo($estado)
+{
+    return match ($estado) {
+
+        'disponible' => [
+            'texto' => 'Disponible',
+            'clase' => 'bg-success'
+        ],
+
+        'agotado' => [
+            'texto' => 'Agotado',
+            'clase' => 'bg-warning text-dark'
+        ],
+
+        'finalizado' => [
+            'texto' => 'Finalizado',
+            'clase' => 'bg-primary'
+        ],
+
+        'baja' => [
+            'texto' => 'Dado de baja',
+            'clase' => 'bg-secondary'
+        ],
+
+        'no_disponible' => [
+            'texto' => 'No disponible',
+            'clase' => 'bg-danger'
+        ],
+
+        default => [
+            'texto' => 'Desconocido',
+            'clase' => 'bg-secondary'
+        ]
+
+    };
 }
+
+
+function formatearFechaVuelo($fecha)
+{
+    $fechaConvertida = DateTime::createFromFormat(
+        '!Y-m-d',
+        $fecha
+    );
+
+    return $fechaConvertida
+        ? $fechaConvertida->format('d/m/Y')
+        : $fecha;
+}
+
 
 // FILTROS
+
 $busqueda = trim($_GET['busqueda'] ?? '');
-$aerolinea = filter_input(INPUT_GET, 'aerolinea', FILTER_VALIDATE_INT) ?: 0;
-$estado = $_GET['estado'] ?? 'todos';
 
-if (!in_array($estado, ['todos', 'activos', 'inactivos'], true)) {
-    $estado = 'todos';
-}
+$aerolinea = (int) ($_GET['aerolinea'] ?? 0);
 
-$pagina = max(1, (int) ($_GET['pagina'] ?? 1));
-$porPagina = 10;
+$estado = $_GET['estadoVuelo'] ?? '';
 
-// AEROLÍNEAS
-$listaAerolineas = $conexion->query(
-    "SELECT codAerolinea, nombreAerolinea
-     FROM aerolineas
-     ORDER BY nombreAerolinea"
-);
 
-// FILTROS SQL
+// LISTADO DE AEROLÍNEAS
+
+$listaAerolineas = $conexion->query("
+    SELECT
+        codAerolinea,
+        nombreAerolinea
+
+    FROM aerolineas
+
+    ORDER BY nombreAerolinea
+");
+
+
+// CONDICIONES
+
 $condiciones = [];
+
 $tipos = '';
+
 $parametros = [];
 
+$expresionEstado = expresionEstadoVuelo();
+
+
 if ($busqueda !== '') {
+
     $condiciones[] = "(
         v.origenVuelo LIKE ?
         OR v.destinoVuelo LIKE ?
@@ -71,38 +146,55 @@ if ($busqueda !== '') {
     $parametros[] = $texto;
     $parametros[] = $texto;
     $parametros[] = $texto;
+
 }
+
 
 if ($aerolinea > 0) {
+
     $condiciones[] = "a.codAerolinea = ?";
+
     $tipos .= 'i';
+
     $parametros[] = $aerolinea;
+
 }
 
-if ($estado === 'activos') {
-    $condiciones[] = "v.activoVuelo = 1";
+
+if ($estado !== '') {
+
+    $condiciones[] = "($expresionEstado) = ?";
+
+    $tipos .= 's';
+
+    $parametros[] = $estado;
+
 }
 
-if ($estado === 'inactivos') {
-    $condiciones[] = "v.activoVuelo = 0";
-}
 
 $where = empty($condiciones)
     ? ''
     : 'WHERE ' . implode(' AND ', $condiciones);
 
+
 $from = "
     FROM vuelos v
+
     INNER JOIN aerolineas a
         ON v.codAerolinea = a.codAerolinea
 ";
 
+
 // CANTIDAD DE VUELOS
+
 $sqlCantidad = "
     SELECT COUNT(*) AS cantidad
+
     $from
+
     $where
 ";
+
 
 $stmtCantidad = ejecutarConsultaReporte(
     $conexion,
@@ -111,15 +203,27 @@ $stmtCantidad = ejecutarConsultaReporte(
     $parametros
 );
 
-$cantidad = (int) $stmtCantidad->get_result()->fetch_assoc()['cantidad'];
+
+$cantidad = (int) $stmtCantidad
+    ->get_result()
+    ->fetch_assoc()['cantidad'];
+
 $stmtCantidad->close();
 
-$totalPaginas = max(1, (int) ceil($cantidad / $porPagina));
-$pagina = min($pagina, $totalPaginas);
-$inicio = ($pagina - 1) * $porPagina;
 
-// CONSULTA DE VUELOS
-$sql = "
+// PAGINACIÓN COMPARTIDA
+
+$paginacion = configurarPaginacion($cantidad, 10);
+
+$pagina = $paginacion["pagina"];
+$porPagina = $paginacion["porPagina"];
+$totalPaginas = $paginacion["totalPaginas"];
+$inicio = $paginacion["offset"];
+
+
+// CONSULTA BASE
+
+$sqlBase = "
     SELECT
         v.codVuelo,
         v.origenVuelo,
@@ -129,17 +233,33 @@ $sql = "
         v.precioVuelo,
         v.asientosDisponibles,
         v.activoVuelo,
-        a.nombreAerolinea
+        a.nombreAerolinea,
+        a.activoAerolinea,
+
+        $expresionEstado AS estadoVuelo
+
     $from
+
     $where
-    ORDER BY v.fechaSalidaVuelo DESC,
-             v.horaSalidaVuelo DESC,
-             v.codVuelo DESC
-    LIMIT ? OFFSET ?
+
+    ORDER BY
+        v.fechaSalidaVuelo DESC,
+        v.horaSalidaVuelo DESC,
+        v.codVuelo DESC
 ";
 
+
+// CONSULTA PAGINADA
+
+$sql = $sqlBase . " LIMIT ? OFFSET ?";
+
 $tiposListado = $tipos . 'ii';
-$parametrosListado = array_merge($parametros, [$porPagina, $inicio]);
+
+$parametrosListado = array_merge(
+    $parametros,
+    [$porPagina, $inicio]
+);
+
 
 $stmt = ejecutarConsultaReporte(
     $conexion,
@@ -148,54 +268,55 @@ $stmt = ejecutarConsultaReporte(
     $parametrosListado
 );
 
+
 $vuelos = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+
 $stmt->close();
+
 
 // CONSULTA COMPLETA PARA IMPRESIÓN
 
-$sqlImpresion = "
-    SELECT
-        v.codVuelo,
-        v.origenVuelo,
-        v.destinoVuelo,
-        v.fechaSalidaVuelo,
-        v.horaSalidaVuelo,
-        v.precioVuelo,
-        v.asientosDisponibles,
-        v.activoVuelo,
-        a.nombreAerolinea
-    $from
-    $where
-    ORDER BY v.fechaSalidaVuelo DESC,
-             v.horaSalidaVuelo DESC,
-             v.codVuelo DESC
-";
-
 $stmtImpresion = ejecutarConsultaReporte(
     $conexion,
-    $sqlImpresion,
+    $sqlBase,
     $tipos,
     $parametros
 );
 
-$vuelosImpresion = $stmtImpresion->get_result()->fetch_all(MYSQLI_ASSOC);
+
+$vuelosImpresion = $stmtImpresion
+    ->get_result()
+    ->fetch_all(MYSQLI_ASSOC);
+
 $stmtImpresion->close();
+
 ?>
 
 <!DOCTYPE html>
 <html lang="es">
 
 <head>
+
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
 
     <title>Nuvia - Reporte de Vuelos</title>
-    <link rel="icon" type="image/png" href="../../imagenes/logo.png">
 
-    <link rel="stylesheet" href="../../css/bootstrap.min.css">
-    <link rel="stylesheet" href="../../css/bootstrap-icons.css">
+    <link rel="icon"
+          type="image/png"
+          href="../../imagenes/logo.png">
 
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261108">
+    <link rel="stylesheet"
+          href="../../css/bootstrap.min.css">
+
+    <link rel="stylesheet"
+          href="../../css/bootstrap-icons.css">
+
+    <link rel="stylesheet"
+          href="<?= escapar(urlApp('css/estilos.css')) ?>?v=20261108">
+
 </head>
 
 <body class="nuvia-panel nuvia-navbar">
@@ -203,20 +324,29 @@ $stmtImpresion->close();
     <?php include __DIR__ . '/../includes/navbarAdmin.php'; ?>
 
     <main class="container reporte-contenido">
+
         <!-- ENCABEZADO -->
+
         <section class="reporte-encabezado">
+
             <div>
+
                 <a href="gestionReportes.php"
-                class="reporte-volver">
+                   class="reporte-volver">
+
                     <i class="bi bi-arrow-left"></i>
                     Volver a reportes
+
                 </a>
 
                 <h1>Reporte de Vuelos</h1>
 
                 <p class="reporte-descripcion">
+
                     Consultá los vuelos registrados en Nuvia.
+
                 </p>
+
             </div>
 
             <button type="button"
@@ -225,26 +355,39 @@ $stmtImpresion->close();
 
                 <i class="bi bi-printer"></i>
                 Imprimir
+
             </button>
+
         </section>
 
+
         <!-- FILTROS -->
+
         <section class="reporte-filtros">
-            <form method="GET" class="row g-3 align-items-end">
+
+            <form method="GET"
+                  action="vuelos.php"
+                  class="row g-3 align-items-end">
+
                 <div class="col-12 col-md-6 col-lg-4">
+
                     <label for="busqueda" class="form-label">
                         Buscar vuelo
                     </label>
 
-                    <input maxlength="200" type="search"
-                        id="busqueda"
-                        name="busqueda"
-                        class="form-control"
-                        placeholder="Origen, destino o código"
-                        value="<?= escapar($busqueda) ?>">
+                    <input type="search"
+                           maxlength="200"
+                           id="busqueda"
+                           name="busqueda"
+                           class="form-control"
+                           placeholder="Origen, destino o código"
+                           value="<?= escapar($busqueda) ?>">
+
                 </div>
 
+
                 <div class="col-12 col-md-6 col-lg-3">
+
                     <label for="aerolinea" class="form-label">
                         Aerolínea
                     </label>
@@ -253,80 +396,133 @@ $stmtImpresion->close();
                             name="aerolinea"
                             class="form-select">
 
-                        <option value="0">Todas</option>
+                        <option value="0">
+                            Todas
+                        </option>
 
                         <?php while ($a = $listaAerolineas->fetch_assoc()): ?>
 
-                            <option value="<?= (int) $a['codAerolinea'] ?>"
-                                <?= $aerolinea === (int) $a['codAerolinea'] ? 'selected' : '' ?>>
+                            <option
+                                value="<?= (int) $a['codAerolinea'] ?>"
+                                <?= $aerolinea === (int) $a['codAerolinea']
+                                    ? 'selected' : '' ?>>
 
                                 <?= escapar($a['nombreAerolinea']) ?>
+
                             </option>
 
                         <?php endwhile; ?>
 
                     </select>
+
                 </div>
 
+
                 <div class="col-12 col-md-6 col-lg-3">
-                    <label for="estado" class="form-label">
+
+                    <label for="estadoVuelo" class="form-label">
                         Estado
                     </label>
 
-                    <select id="estado"
-                            name="estado"
+                    <select id="estadoVuelo"
+                            name="estadoVuelo"
                             class="form-select">
 
-                        <option value="todos"
-                            <?= $estado === 'todos' ? 'selected' : '' ?>>
+                        <option value=""
+                            <?= $estado === '' ? 'selected' : '' ?>>
                             Todos
                         </option>
 
-                        <option value="activos"
-                            <?= $estado === 'activos' ? 'selected' : '' ?>>
-                            Activos
+                        <option value="disponible"
+                            <?= $estado === 'disponible' ? 'selected' : '' ?>>
+                            Disponibles
                         </option>
 
-                        <option value="inactivos"
-                            <?= $estado === 'inactivos' ? 'selected' : '' ?>>
-                            Inactivos
+                        <option value="agotado"
+                            <?= $estado === 'agotado' ? 'selected' : '' ?>>
+                            Agotados
                         </option>
+
+                        <option value="finalizado"
+                            <?= $estado === 'finalizado' ? 'selected' : '' ?>>
+                            Finalizados
+                        </option>
+
+                        <option value="baja"
+                            <?= $estado === 'baja' ? 'selected' : '' ?>>
+                            Dados de baja
+                        </option>
+
+                        <option value="no_disponible"
+                            <?= $estado === 'no_disponible' ? 'selected' : '' ?>>
+                            No disponibles
+                        </option>
+
                     </select>
+
                 </div>
 
-                <div class="col-12 col-lg-2 d-flex gap-2">
-                    <button type="submit" class="btn btn-primary">
+
+                <div class="col-12 col-lg-2 d-flex flex-wrap gap-2">
+
+                    <button type="submit"
+                            class="btn btn-primary">
+
                         Filtrar
+
                     </button>
 
-                    <a href="vuelos.php" class="btn btn-outline-secondary">
+                    <a href="vuelos.php"
+                       class="btn btn-outline-secondary">
+
                         Limpiar
+
                     </a>
+
                 </div>
 
             </form>
 
         </section>
 
+
         <!-- TOTAL -->
+
         <section class="my-4">
+
             <div class="card">
+
                 <div class="card-body">
-                    <h2 class="h6">Vuelos encontrados</h2>
+
+                    <h2 class="h6">
+                        Vuelos encontrados
+                    </h2>
 
                     <p class="fs-3 fw-bold mb-0">
+
                         <?= $cantidad ?>
+
                     </p>
+
                 </div>
+
             </div>
+
         </section>
 
-        <!-- TABLA -->
+
+        <!-- TABLA EN PANTALLA -->
+
         <section class="tabla-contenedor tabla-tarjetas reporte-tabla reporte-tabla-pantalla">
+
             <div class="table-responsive">
+
                 <table class="table table-striped align-middle">
+
                     <thead>
+
                         <tr>
+
                             <th scope="col">Código</th>
                             <th scope="col">Aerolínea</th>
                             <th scope="col">Origen</th>
@@ -336,145 +532,181 @@ $stmtImpresion->close();
                             <th scope="col">Precio</th>
                             <th scope="col">Asientos</th>
                             <th scope="col">Estado</th>
+
                         </tr>
+
                     </thead>
 
                     <tbody>
 
-                    <?php if (empty($vuelos)): ?>
-
-                        <tr>
-                            <td colspan="9" class="text-center py-4">
-                                No se encontraron vuelos.
-                            </td>
-                        </tr>
-
-                    <?php else: ?>
-
-                        <?php foreach ($vuelos as $vuelo): ?>
+                        <?php if (empty($vuelos)): ?>
 
                             <tr>
-                                <td data-label="Código">
-                                    <?= (int) $vuelo['codVuelo'] ?>
-                                </td>
 
-                                <td data-label="Aerolínea">
-                                    <?= escapar($vuelo['nombreAerolinea']) ?>
-                                </td>
+                                <td colspan="9"
+                                    class="text-center py-4">
 
-                                <td data-label="Origen">
-                                    <?= escapar($vuelo['origenVuelo']) ?>
-                                </td>
-
-                                <td data-label="Destino">
-                                    <?= escapar($vuelo['destinoVuelo']) ?>
-                                </td>
-
-                                <td data-label="Fecha">
-                                    <?php
-                                        $fecha = DateTime::createFromFormat(
-                                            '!Y-m-d',
-                                            $vuelo['fechaSalidaVuelo']
-                                        );
-                                    ?>
-
-                                    <?= $fecha
-                                        ? escapar($fecha->format('d/m/Y'))
-                                        : escapar($vuelo['fechaSalidaVuelo']) ?>
-                                </td>
-
-                                <td data-label="Hora">
-                                    <?= escapar(substr($vuelo['horaSalidaVuelo'], 0, 5)) ?>
-                                </td>
-
-                                <td data-label="Precio">
-                                    $<?= number_format(
-                                        (float) $vuelo['precioVuelo'],
-                                        2,
-                                        ',',
-                                        '.'
-                                    ) ?>
-                                </td>
-
-                                <td data-label="Asientos">
-                                    <?= (int) $vuelo['asientosDisponibles'] ?>
-                                </td>
-
-                                <td data-label="Estado">
-
-                                    <?php if ((int) $vuelo['activoVuelo'] === 1): ?>
-
-                                        <span class="badge bg-success">
-                                            Activo
-                                        </span>
-
-                                    <?php else: ?>
-
-                                        <span class="badge bg-secondary">
-                                            Inactivo
-                                        </span>
-
-                                    <?php endif; ?>
+                                    No se encontraron vuelos.
 
                                 </td>
+
                             </tr>
 
-                        <?php endforeach; ?>
+                        <?php else: ?>
 
-                    <?php endif; ?>
+                            <?php foreach ($vuelos as $vuelo): ?>
+
+                                <?php
+
+                                $datosEstado = datosEstadoVuelo(
+                                    $vuelo['estadoVuelo']
+                                );
+
+                                ?>
+
+                                <tr>
+
+                                    <td data-label="Código">
+
+                                        <?= (int) $vuelo['codVuelo'] ?>
+
+                                    </td>
+
+                                    <td data-label="Aerolínea"
+                                        class="text-break">
+
+                                        <?= escapar($vuelo['nombreAerolinea']) ?>
+
+                                    </td>
+
+                                    <td data-label="Origen"
+                                        class="text-break">
+
+                                        <?= escapar($vuelo['origenVuelo']) ?>
+
+                                    </td>
+
+                                    <td data-label="Destino"
+                                        class="text-break">
+
+                                        <?= escapar($vuelo['destinoVuelo']) ?>
+
+                                    </td>
+
+                                    <td data-label="Fecha">
+
+                                        <?= escapar(
+                                            formatearFechaVuelo(
+                                                $vuelo['fechaSalidaVuelo']
+                                            )
+                                        ) ?>
+
+                                    </td>
+
+                                    <td data-label="Hora">
+
+                                        <?= escapar(
+                                            substr(
+                                                $vuelo['horaSalidaVuelo'],
+                                                0,
+                                                5
+                                            )
+                                        ) ?>
+
+                                    </td>
+
+                                    <td data-label="Precio">
+
+                                        $<?= number_format(
+                                            (float) $vuelo['precioVuelo'],
+                                            2,
+                                            ',',
+                                            '.'
+                                        ) ?>
+
+                                    </td>
+
+                                    <td data-label="Asientos">
+
+                                        <?= (int) $vuelo['asientosDisponibles'] ?>
+
+                                    </td>
+
+                                    <td data-label="Estado">
+
+                                        <span class="badge <?= escapar($datosEstado['clase']) ?>">
+
+                                            <?= escapar($datosEstado['texto']) ?>
+
+                                        </span>
+
+                                    </td>
+
+                                </tr>
+
+                            <?php endforeach; ?>
+
+                        <?php endif; ?>
 
                     </tbody>
+
                 </table>
+
             </div>
+
         </section>
 
-        <!-- PAGINACIÓN -->
-        <?php if ($totalPaginas > 1): ?>
-            <nav aria-label="Paginación de vuelos" class="mt-4">
-                <ul class="pagination justify-content-center flex-wrap">
 
-                    <?php for ($i = 1; $i <= $totalPaginas; $i++): ?>
+        <!-- PAGINACIÓN COMPARTIDA -->
 
-                        <li class="page-item <?= $i === $pagina ? 'active' : '' ?>">
-                            <a class="page-link"
-                            href="<?= escapar(enlacePaginaVuelos($i)) ?>"
-                            <?= $i === $pagina ? 'aria-current="page"' : '' ?>>
-                                <?= $i ?>
-                            </a>
-                        </li>
+        <?php include __DIR__ . '/../../php/paginacionVista.php'; ?>
 
-                    <?php endfor; ?>
-
-                </ul>
-            </nav>
-
-        <?php endif; ?>
 
         <!-- REPORTE COMPLETO PARA IMPRESIÓN -->
+
         <section class="reporte-tabla reporte-tabla-impresion">
+
             <div class="reporte-membrete">
+
                 <h2>Nuvia - Sistema de Reservas de Vuelos</h2>
 
-                <p> <strong>Reporte:</strong> Vuelos Registrados</p>
+                <p>
+
+                    <strong>Reporte:</strong>
+                    Vuelos registrados
+
+                </p>
 
                 <p>
+
                     <strong>Fecha de emisión:</strong>
                     <?= date('d/m/Y H:i') ?> hs
+
                 </p>
 
                 <p>
-                    <strong>Emitido por:</strong> Administrador
+
+                    <strong>Emitido por:</strong>
+                    Administrador
+
                 </p>
 
                 <p>
+
                     <strong>Total de vuelos:</strong>
                     <?= $cantidad ?>
+
                 </p>
+
             </div>
 
+
             <table class="table table-bordered align-middle">
+
                 <thead>
+
                     <tr>
+
                         <th>Código</th>
                         <th>Aerolínea</th>
                         <th>Origen</th>
@@ -484,72 +716,120 @@ $stmtImpresion->close();
                         <th>Precio</th>
                         <th>Asientos</th>
                         <th>Estado</th>
+
                     </tr>
+
                 </thead>
 
                 <tbody>
+
                     <?php if (empty($vuelosImpresion)): ?>
+
                         <tr>
+
                             <td colspan="9">
+
                                 No se encontraron vuelos.
+
                             </td>
+
                         </tr>
 
                     <?php else: ?>
 
                         <?php foreach ($vuelosImpresion as $vuelo): ?>
 
+                            <?php
+
+                            $datosEstado = datosEstadoVuelo(
+                                $vuelo['estadoVuelo']
+                            );
+
+                            ?>
+
                             <tr>
+
                                 <td>
+
                                     <?= (int) $vuelo['codVuelo'] ?>
+
                                 </td>
 
-                                <td>
+                                <td class="text-break">
+
                                     <?= escapar($vuelo['nombreAerolinea']) ?>
+
                                 </td>
 
-                                <td>
+                                <td class="text-break">
+
                                     <?= escapar($vuelo['origenVuelo']) ?>
+
                                 </td>
 
-                                <td>
+                                <td class="text-break">
+
                                     <?= escapar($vuelo['destinoVuelo']) ?>
+
                                 </td>
 
                                 <td>
-                                    <?= escapar($vuelo['fechaSalidaVuelo']) ?>
+
+                                    <?= escapar(
+                                        formatearFechaVuelo(
+                                            $vuelo['fechaSalidaVuelo']
+                                        )
+                                    ) ?>
+
                                 </td>
 
                                 <td>
-                                    <?= escapar(substr($vuelo['horaSalidaVuelo'], 0, 5)) ?>
+
+                                    <?= escapar(
+                                        substr(
+                                            $vuelo['horaSalidaVuelo'],
+                                            0,
+                                            5
+                                        )
+                                    ) ?>
+
                                 </td>
 
                                 <td>
+
                                     $<?= number_format(
                                         (float) $vuelo['precioVuelo'],
                                         2,
                                         ',',
                                         '.'
                                     ) ?>
+
                                 </td>
 
                                 <td>
+
                                     <?= (int) $vuelo['asientosDisponibles'] ?>
+
                                 </td>
 
                                 <td>
-                                    <?= (int) $vuelo['activoVuelo'] === 1
-                                        ? 'Activo'
-                                        : 'Inactivo' ?>
+
+                                    <?= escapar($datosEstado['texto']) ?>
+
                                 </td>
+
                             </tr>
 
                         <?php endforeach; ?>
+
                     <?php endif; ?>
 
                 </tbody>
+
             </table>
+
         </section>
+
     </main>
 
     <?php include __DIR__ . '/../../includes/footer.php'; ?>
@@ -557,4 +837,5 @@ $stmtImpresion->close();
     <script src="<?= escapar(urlApp('js/bootstrap.bundle.min.js')) ?>"></script>
 
 </body>
+
 </html>

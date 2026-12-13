@@ -1,120 +1,105 @@
 <?php
+
 require_once __DIR__ . "/controlEnvios.php";
 exigirPostCsrf();
 controlarEnvioFormulario();
 
-require_once __DIR__ . "/../php/validaciones.php";
+require_once __DIR__ . "/validaciones.php";
 validarEstructuraSolicitud();
 
+require_once __DIR__ . "/conexionBD.php";
+require_once __DIR__ . "/registroPendiente.php";
+
 if (session_status() === PHP_SESSION_NONE) {
+
     session_start();
+
 }
 
 
-// =========================
-// CONEXIÓN
-// =========================
+// ERROR DE REGISTRO
 
-require_once __DIR__ . '/conexionBD.php';
-
-
-function errorRegistro(string $error, string $gmail): void {
+function errorRegistro(string $error, string $gmail): void
+{
     require_once __DIR__ . '/formularios.php';
-    $_POST['gmail'] = mb_strlen($gmail) <= 100 ? $gmail : '';
-    guardarFormulario('registro.php', ['error' => $error], ['gmail']);
+
+    $_POST['gmail'] = mb_strlen($gmail, "UTF-8") <= 100
+        ? $gmail
+        : '';
+
+    guardarFormulario(
+        'registro.php',
+        ['error' => $error],
+        ['gmail']
+    );
+
     header('Location: ../registro.php', true, 303);
+
     exit;
 }
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+
+    unset(
+        $_SESSION["gmailRegistro"],
+        $_SESSION["datosRegistro"]
+    );
 
     $gmail = isset($_POST["gmail"]) && is_string($_POST["gmail"])
         ? trim($_POST["gmail"])
         : "";
 
 
-    // =========================
-    // VALIDAR MAIL VACÍO
-    // =========================
+    // VALIDAR CORREO VACÍO
 
-    if (empty($gmail)) {
+    if ($gmail === "") {
 
         errorRegistro('correo_vacio', $gmail);
-
-
-
-        exit();
 
     }
 
 
-    // =========================
-    // VALIDAR FORMATO DEL MAIL
-    // =========================
+    // VALIDAR FORMATO DEL CORREO
 
     if (validarEmail($gmail) !== "") {
 
         errorRegistro('correo_invalido', $gmail);
 
-        exit();
-
     }
 
 
-    // =========================
-    // BUSCAR SI YA EXISTE
-    // =========================
+    // COMPROBAR DISPONIBILIDAD DEL CORREO
 
-    $consulta = $conexion->prepare("
-        SELECT codUsuario
-        FROM usuarios
-        WHERE emailUsuario = ?
-    ");
-
-    $consulta->bind_param(
-        "s",
+    $disponible = correoDisponibleParaRegistro(
+        $conexion,
         $gmail
     );
 
-    $consulta->execute();
+    if (!$disponible) {
 
-    $resultado =
-        $consulta->get_result();
-
-
-    // =========================
-    // SI YA EXISTE
-    // =========================
-
-    if ($resultado->num_rows > 0) {
-
-        $consulta->close();
         $conexion->close();
 
         errorRegistro('usuario_existente', $gmail);
 
-        exit();
-
     }
 
 
-    // =========================
-    // GUARDAR MAIL EN SESIÓN
-    // =========================
+    // GUARDAR CORREO EN SESIÓN
 
     $_SESSION["gmailRegistro"] = $gmail;
 
-
-    $consulta->close();
     $conexion->close();
 
 
-    // =========================
-    // IR A DATOS PERSONALES
-    // =========================
+    // CONTINUAR CON DATOS PERSONALES
 
-    header("Location: ../registroDatosPersonales.php", true, 303);
+    header(
+        "Location: ../registroDatosPersonales.php",
+        true,
+        303
+    );
 
-    exit();
+    exit;
 
 }

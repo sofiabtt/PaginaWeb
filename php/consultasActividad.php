@@ -1,20 +1,50 @@
 <?php
-require_once __DIR__ . "/controlEnvios.php";
 
+require_once __DIR__ . "/controlEnvios.php";
 require_once __DIR__ . "/conexionBD.php";
 
 
 // REGISTRAR ACTIVIDAD
 
-function registrarActividad($conexion, $usuarioActividad, $accionActividad)
-{
+function registrarActividad(
+    $conexion,
+    $usuarioActividad,
+    $accionActividad
+) {
     exigirPostCsrf();
-    // El evento puede incluir textos de hasta 200 caracteres más el verbo.
-    $usuarioActividad = mb_substr($usuarioActividad, 0, 100);
-    $accionActividad = mb_strimwidth($accionActividad, 0, 200, '…', 'UTF-8');
-    $consulta = "INSERT INTO actividad
-                 (usuarioActividad, accionActividad)
-                 VALUES (?, ?)";
+
+    $usuarioActividad = mb_substr(
+        trim($usuarioActividad),
+        0,
+        100,
+        'UTF-8'
+    );
+
+    $accionActividad = trim($accionActividad);
+
+    if (mb_strlen($accionActividad, 'UTF-8') > 200) {
+
+        $accionActividad = mb_substr(
+            $accionActividad,
+            0,
+            199,
+            'UTF-8'
+        ) . '…';
+
+    }
+
+    if ($usuarioActividad === '' || $accionActividad === '') {
+        return false;
+    }
+
+    $consulta = "
+        INSERT INTO actividad
+        (
+            usuarioActividad,
+            accionActividad
+        )
+        VALUES (?, ?)
+    ";
 
     $stmt = $conexion->prepare($consulta);
 
@@ -24,7 +54,15 @@ function registrarActividad($conexion, $usuarioActividad, $accionActividad)
         $accionActividad
     );
 
-    return $stmt->execute();
+    try {
+
+        return $stmt->execute();
+
+    } finally {
+
+        $stmt->close();
+
+    }
 }
 
 
@@ -32,23 +70,44 @@ function registrarActividad($conexion, $usuarioActividad, $accionActividad)
 
 function obtenerActividadesRecientes($conexion)
 {
-    $consulta = "SELECT *
-                 FROM actividad
-                 WHERE fechaActividad >= NOW() - INTERVAL 5 DAY
-                 ORDER BY fechaActividad DESC";
+    $consulta = "
+        SELECT *
+
+        FROM actividad
+
+        WHERE fechaActividad >= NOW() - INTERVAL 5 DAY
+
+        ORDER BY
+            fechaActividad DESC,
+            codActividad DESC
+    ";
 
     return $conexion->query($consulta);
 }
 
+
 // CONTAR ACTIVIDADES DEL HISTORIAL
 
-function cantidadActividadesHistorial($conexion, $busqueda = "", $fechaDesde = "", $fechaHasta = "")
-{
-    $consulta = "SELECT COUNT(*) AS total
-                 FROM actividad
-                 WHERE (? = '' OR usuarioActividad LIKE CONCAT('%', ?, '%'))
-                 AND (? = '' OR fechaActividad >= ?)
-                 AND (? = '' OR fechaActividad < DATE_ADD(?, INTERVAL 1 DAY))";
+function cantidadActividadesHistorial(
+    $conexion,
+    $busqueda = "",
+    $fechaDesde = "",
+    $fechaHasta = ""
+) {
+    $consulta = "
+        SELECT COUNT(*) AS total
+
+        FROM actividad
+
+        WHERE
+            (? = '' OR usuarioActividad LIKE CONCAT('%', ?, '%'))
+
+        AND
+            (? = '' OR fechaActividad >= ?)
+
+        AND
+            (? = '' OR fechaActividad < DATE_ADD(?, INTERVAL 1 DAY))
+    ";
 
     $stmt = $conexion->prepare($consulta);
 
@@ -62,11 +121,19 @@ function cantidadActividadesHistorial($conexion, $busqueda = "", $fechaDesde = "
         $fechaHasta
     );
 
-    $stmt->execute();
+    try {
 
-    $resultado = $stmt->get_result()->fetch_assoc();
+        $stmt->execute();
 
-    return (int) $resultado["total"];
+        $resultado = $stmt->get_result()->fetch_assoc();
+
+        return (int) $resultado["total"];
+
+    } finally {
+
+        $stmt->close();
+
+    }
 }
 
 
@@ -80,13 +147,26 @@ function obtenerHistorialActividades(
     $fechaDesde = "",
     $fechaHasta = ""
 ) {
-    $consulta = "SELECT *
-                 FROM actividad
-                 WHERE (? = '' OR usuarioActividad LIKE CONCAT('%', ?, '%'))
-                 AND (? = '' OR fechaActividad >= ?)
-                 AND (? = '' OR fechaActividad < DATE_ADD(?, INTERVAL 1 DAY))
-                 ORDER BY fechaActividad DESC
-                 LIMIT ? OFFSET ?";
+    $consulta = "
+        SELECT *
+
+        FROM actividad
+
+        WHERE
+            (? = '' OR usuarioActividad LIKE CONCAT('%', ?, '%'))
+
+        AND
+            (? = '' OR fechaActividad >= ?)
+
+        AND
+            (? = '' OR fechaActividad < DATE_ADD(?, INTERVAL 1 DAY))
+
+        ORDER BY
+            fechaActividad DESC,
+            codActividad DESC
+
+        LIMIT ? OFFSET ?
+    ";
 
     $stmt = $conexion->prepare($consulta);
 
@@ -102,7 +182,15 @@ function obtenerHistorialActividades(
         $inicio
     );
 
-    $stmt->execute();
+    try {
 
-    return $stmt->get_result();
+        $stmt->execute();
+
+        return $stmt->get_result();
+
+    } finally {
+
+        $stmt->close();
+
+    }
 }

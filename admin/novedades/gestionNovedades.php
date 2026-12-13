@@ -1,9 +1,14 @@
 <?php
+
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
+
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('administrador');
 
-include "../../php/conexionBD.php";
-include "../../php/consultasNovedades.php";
+require_once __DIR__ . '/../../php/conexionBD.php';
+require_once __DIR__ . '/../../php/consultasNovedades.php';
+
 
 // PAGINACIÓN
 
@@ -31,10 +36,12 @@ $resultado = obtenerNovedadesActivasPaginadas(
 <html lang="es">
 
 <head>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Nuvia - Administrador</title>
+
     <link rel="icon" type="image/png" href="../../imagenes/logo.png">
 
     <link rel="stylesheet" href="../../css/bootstrap.min.css">
@@ -42,24 +49,30 @@ $resultado = obtenerNovedadesActivasPaginadas(
 
     <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261108">
 
-
 </head>
 
 <body class="nuvia-panel nuvia-navbar">
+
     <?php include __DIR__ . '/../includes/navbarAdmin.php'; ?>
 
     <main class="contenido-admin">
+
         <section class="encabezado-contenido">
+
             <div>
+
                 <h1>
                     Gestión de Novedades
                 </h1>
+
                 <p>
                     Administra las novedades publicadas.
                 </p>
+
             </div>
 
-            <div>
+            <div class="d-flex flex-wrap gap-2">
+
                 <a
                     href="novedadesInactivas.php"
                     class="btn btn-outline-secondary"
@@ -75,14 +88,51 @@ $resultado = obtenerNovedadesActivasPaginadas(
                     <i class="bi bi-plus-lg"></i>
                     Crear novedad
                 </a>
+
             </div>
+
         </section>
 
+
+        <!-- MENSAJES -->
+
+        <?php if (isset($_GET["creada"])) { ?>
+
+            <div class="alert alert-success">
+                La novedad se creó correctamente.
+            </div>
+
+        <?php } ?>
+
+
+        <?php if (isset($_GET["modificada"])) { ?>
+
+            <div class="alert alert-success">
+                La novedad se modificó correctamente.
+            </div>
+
+        <?php } ?>
+
+
+        <?php if (isset($_GET["eliminada"])) { ?>
+
+            <div class="alert alert-success">
+                La novedad se eliminó correctamente.
+            </div>
+
+        <?php } ?>
+
+
         <!-- TABLA -->
+
         <section class="tabla-contenedor tabla-tarjetas tabla-cinco-columnas">
+
             <table class="table align-middle">
+
                 <thead>
+
                     <tr>
+
                         <th scope="col">
                             Código
                         </th>
@@ -102,51 +152,80 @@ $resultado = obtenerNovedadesActivasPaginadas(
                         <th scope="col">
                             Acciones
                         </th>
+
                     </tr>
+
                 </thead>
 
                 <tbody>
+
                     <?php while ($novedad = $resultado->fetch_assoc()) { ?>
+
                         <tr>
+
                             <!-- CÓDIGO -->
+
                             <td data-label="Código">
+
                                 <?php
                                 echo (int) $novedad["codNovedad"];
                                 ?>
+
                             </td>
+
 
                             <!-- NOVEDAD -->
+
                             <td
-                                class="texto-novedad"
+                                class="texto-novedad text-break"
                                 data-label="Novedad"
                             >
+
                                 <?php
                                 echo htmlspecialchars(
-                                    $novedad["textoNovedad"]
+                                    $novedad["textoNovedad"],
+                                    ENT_QUOTES,
+                                    'UTF-8'
                                 );
                                 ?>
+
                             </td>
+
 
                             <!-- PUBLICACIÓN -->
+
                             <td data-label="Publicación">
+
                                 <?php
                                 echo htmlspecialchars(
-                                    $novedad["fechaPublicacionNovedad"]
+                                    $novedad["fechaPublicacionNovedad"],
+                                    ENT_QUOTES,
+                                    'UTF-8'
                                 );
                                 ?>
+
                             </td>
+
 
                             <!-- EXPIRACIÓN -->
+
                             <td data-label="Expiración">
+
                                 <?php
                                 echo htmlspecialchars(
-                                    $novedad["fechaExpiracionNovedad"]
+                                    $novedad["fechaExpiracionNovedad"],
+                                    ENT_QUOTES,
+                                    'UTF-8'
                                 );
                                 ?>
+
                             </td>
 
+
                             <!-- ACCIONES -->
+
                             <td data-label="Acciones" class="acciones-tabla">
+
                                 <a
                                     href="verNovedad.php?id=<?php echo (int) $novedad["codNovedad"]; ?>"
                                     class="btn btn-sm btn-outline-secondary"
@@ -170,22 +249,32 @@ $resultado = obtenerNovedadesActivasPaginadas(
                                     <i class="bi bi-trash"></i>
                                     Eliminar
                                 </a>
+
                             </td>
+
                         </tr>
 
                     <?php } ?>
 
+
                     <!-- SIN REGISTROS -->
+
                     <?php if ($totalRegistros === 0) { ?>
+
                         <tr>
+
                             <td colspan="5" class="text-center py-4">
                                 No hay novedades activas registradas.
                             </td>
+
                         </tr>
+
                     <?php } ?>
 
                 </tbody>
+
             </table>
+
         </section>
 
         <?php include __DIR__ . '/../../php/paginacionVista.php'; ?>

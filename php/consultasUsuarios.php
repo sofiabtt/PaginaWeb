@@ -31,103 +31,215 @@ function contarUsuariosRegistrados($conexion)
 {
     $consulta = $conexion->prepare("
         SELECT COUNT(*) AS total
+
         FROM usuarios
+
         WHERE tipoUsuario = 'usuario'
     ");
 
-    $consulta->execute();
+    try {
 
-    $resultado = $consulta->get_result();
+        $consulta->execute();
 
-    return (int) $resultado->fetch_assoc()["total"];
+        $resultado = $consulta->get_result();
+
+        return (int) $resultado->fetch_assoc()["total"];
+
+    } finally {
+
+        $consulta->close();
+
+    }
 }
 
-/**
- * Cantidad de usuarios filtrados para la paginación de reportes
- */
-function cantidadUsuariosReporte($conexion, $rol = '', $busqueda = '')
+// ESTADO DE CUENTA PARA REPORTES
+
+function expresionEstadoUsuarioReporte()
 {
-    $where = ["1=1"];
+    return "CASE
+        WHEN activoUsuario = 0
+            THEN 'inactivo'
 
-    if ($rol !== '') {
-        if ($rol === 'usuario' || $rol === 'cliente') {
-            $where[] = "tipoUsuario IN ('usuario', 'cliente')";
-        } else {
-            $rolEsc = mysqli_real_escape_string($conexion, $rol);
-            $where[] = "tipoUsuario = '$rolEsc'";
-        }
-    }
+        WHEN verificado = 1
+            THEN 'verificado'
 
-    if ($busqueda !== '') {
-        $busqEsc = mysqli_real_escape_string($conexion, $busqueda);
-        $where[] = "(nombreUsuario LIKE '%$busqEsc%' OR emailUsuario LIKE '%$busqEsc%')";
-    }
+        WHEN fechaVerificacion IS NOT NULL
+             AND fechaVerificacion <= NOW()
+            THEN 'vencido'
 
-    $whereSql = implode(" AND ", $where);
-    
-    $sql = "SELECT COUNT(*) AS total FROM usuarios WHERE $whereSql";
-    $res = mysqli_query($conexion, $sql);
-    if (!$res) {
-        $sql = "SELECT COUNT(*) AS total FROM usuarios WHERE $whereSql";
-        $res = mysqli_query($conexion, $sql);
-    }
-
-    if ($res && ($fila = mysqli_fetch_assoc($res))) {
-        return (int)$fila['total'];
-    }
-    return 0;
+        ELSE 'pendiente'
+    END";
 }
 
-/**
- * Obtener usuarios paginados y filtrados para la tabla de reportes
- */
-function obtenerUsuariosReporte($conexion, $porPagina, $inicio, $rol = '', $busqueda = '')
+
+// CONSTRUIR FILTROS DEL REPORTE
+
+function filtrosUsuariosReporte($rol, $busqueda, $estado)
 {
-    $where = ["1=1"];
+    $condiciones = ["1 = 1"];
+    $tipos = "";
+    $parametros = [];
 
-    if ($rol !== '') {
-        if ($rol === 'usuario' || $rol === 'cliente') {
-            $where[] = "tipoUsuario IN ('usuario', 'cliente')";
-        } else {
-            $rolEsc = mysqli_real_escape_string($conexion, $rol);
-            $where[] = "tipoUsuario = '$rolEsc'";
+    if ($rol !== "") {
+
+        $condiciones[] = "tipoUsuario = ?";
+        $tipos .= "s";
+        $parametros[] = $rol;
+
+    }
+
+    if ($busqueda !== "") {
+
+        $condiciones[] = "(
+            nombreUsuario LIKE ?
+            OR emailUsuario LIKE ?
+        )";
+
+        $tipos .= "ss";
+
+        $texto = "%" . $busqueda . "%";
+
+        $parametros[] = $texto;
+        $parametros[] = $texto;
+
+    }
+
+    if ($estado !== "") {
+
+        $condiciones[] = "("
+            . expresionEstadoUsuarioReporte()
+            . ") = ?";
+
+        $tipos .= "s";
+        $parametros[] = $estado;
+
+    }
+
+    return [
+        "where" => implode(" AND ", $condiciones),
+        "tipos" => $tipos,
+        "parametros" => $parametros
+    ];
+}
+
+
+// CANTIDAD DE USUARIOS FILTRADOS
+
+function cantidadUsuariosReporte(
+    $conexion,
+    $rol = "",
+    $busqueda = "",
+    $estado = ""
+)
+{
+    $filtros = filtrosUsuariosReporte(
+        $rol,
+        $busqueda,
+        $estado
+    );
+
+    $where = $filtros["where"];
+    $tipos = $filtros["tipos"];
+    $parametros = $filtros["parametros"];
+
+    $consulta = $conexion->prepare("
+        SELECT COUNT(*) AS total
+
+        FROM usuarios
+
+        WHERE $where
+    ");
+
+    try {
+
+        if ($tipos !== "") {
+
+            $consulta->bind_param(
+                $tipos,
+                ...$parametros
+            );
+
         }
+
+        $consulta->execute();
+
+        return (int) $consulta
+            ->get_result()
+            ->fetch_assoc()["total"];
+
+    } finally {
+
+        $consulta->close();
+
     }
+}
 
-    if ($busqueda !== '') {
-        $busqEsc = mysqli_real_escape_string($conexion, $busqueda);
-        $where[] = "(nombreUsuario LIKE '%$busqEsc%' OR emailUsuario LIKE '%$busqEsc%')";
+
+// OBTENER USUARIOS FILTRADOS Y PAGINADOS
+
+function obtenerUsuariosReporte(
+    $conexion,
+    $porPagina,
+    $inicio,
+    $rol = "",
+    $busqueda = "",
+    $estado = ""
+)
+{
+    $filtros = filtrosUsuariosReporte(
+        $rol,
+        $busqueda,
+        $estado
+    );
+
+    $where = $filtros["where"];
+
+    $expresionEstado = expresionEstadoUsuarioReporte();
+
+    $tipos = $filtros["tipos"] . "ii";
+
+    $parametros = array_merge(
+        $filtros["parametros"],
+        [(int) $porPagina, (int) $inicio]
+    );
+
+    $consulta = $conexion->prepare("
+        SELECT
+            codUsuario,
+            nombreUsuario,
+            emailUsuario,
+            telefonoUsuario,
+            tipoUsuario,
+            verificado,
+            activoUsuario,
+
+            $expresionEstado AS estadoCuenta
+
+        FROM usuarios
+
+        WHERE $where
+
+        ORDER BY codUsuario DESC
+
+        LIMIT ? OFFSET ?
+    ");
+
+    try {
+
+        $consulta->bind_param(
+            $tipos,
+            ...$parametros
+        );
+
+        $consulta->execute();
+
+        return $consulta->get_result();
+
+    } finally {
+
+        $consulta->close();
+
     }
-
-    $whereSql = implode(" AND ", $where);
-
-    $sql = "SELECT codUsuario,
-                   nombreUsuario,
-                   emailUsuario,
-                   telefonoUsuario,
-                   tipoUsuario,
-                   verificado
-            FROM usuarios
-            WHERE $whereSql
-            ORDER BY codUsuario DESC
-            LIMIT $inicio, $porPagina";
-
-    $res = mysqli_query($conexion, $sql);
-    if (!$res) {
-        $sql = "SELECT codUsuario,
-                       nombreUsuario,
-                       emailUsuario,
-                       telefonoUsuario,
-                       tipoUsuario,
-                       verificado
-                FROM usuarios
-                WHERE $whereSql
-                ORDER BY codUsuario DESC
-                LIMIT $inicio, $porPagina";
-        $res = mysqli_query($conexion, $sql);
-    }
-
-    return $res;
 }
 
 // ==========================================
@@ -157,56 +269,107 @@ function obtenerUsuarioPorEmail($conexion, $email)
 
 function obtenerUsuario($conexion, $codUsuario)
 {
-    $consulta = $conexion->prepare(
-        "SELECT nombreUsuario,
-                emailUsuario,
-                telefonoUsuario
-         FROM usuarios
-         WHERE codUsuario = ?"
-    );
+    $consulta = $conexion->prepare("
+        SELECT
+            nombreUsuario,
+            emailUsuario,
+            telefonoUsuario
 
-    if (!$consulta) {
-        $consulta = $conexion->prepare(
-            "SELECT nombreUsuario,
-                    emailUsuario,
-                    telefonoUsuario
-             FROM usuarios
-             WHERE codUsuario = ?"
-        );
+        FROM usuarios
+
+        WHERE codUsuario = ?
+
+        LIMIT 1
+    ");
+
+    try {
+
+        $consulta->bind_param("i", $codUsuario);
+
+        $consulta->execute();
+
+        return $consulta->get_result()->fetch_assoc();
+
+    } finally {
+
+        $consulta->close();
+
     }
-
-    if (!$consulta) return null;
-
-    $consulta->bind_param("i", $codUsuario);
-    $consulta->execute();
-    $resultado = $consulta->get_result();
-
-    return $resultado ? $resultado->fetch_assoc() : null;
 }
 
-function modificarUsuario($conexion, $codUsuario, $nombre, $email, $telefono)
-{
+function modificarUsuario(
+    $conexion,
+    $codUsuario,
+    $nombre,
+    $email,
+    $telefono
+) {
     exigirPostCsrf();
-    $consulta = "UPDATE usuarios
-                 SET nombreUsuario = ?,
-                     emailUsuario = ?,
-                     telefonoUsuario = ?
-                 WHERE codUsuario = ?";
 
-    $stmt = $conexion->prepare($consulta);
-    if (!$stmt) {
-        $consulta = "UPDATE usuarios
-                     SET nombreUsuario = ?,
-                         emailUsuario = ?,
-                         telefonoUsuario = ?
-                     WHERE codUsuario = ?";
-        $stmt = $conexion->prepare($consulta);
+    $stmt = $conexion->prepare("
+        UPDATE usuarios
+
+        SET
+            nombreUsuario = ?,
+            emailUsuario = ?,
+            telefonoUsuario = ?
+
+        WHERE codUsuario = ?
+          AND activoUsuario = 1
+          AND verificado = 1
+    ");
+
+    try {
+
+        $stmt->bind_param(
+            "sssi",
+            $nombre,
+            $email,
+            $telefono,
+            $codUsuario
+        );
+
+        if (!$stmt->execute()) {
+            return false;
+        }
+
+        if ($stmt->affected_rows === 1) {
+            return true;
+        }
+
+        // Permitir guardar sin haber modificado los datos.
+
+        $consulta = $conexion->prepare("
+            SELECT codUsuario
+
+            FROM usuarios
+
+            WHERE codUsuario = ?
+              AND activoUsuario = 1
+              AND verificado = 1
+
+            LIMIT 1
+        ");
+
+        try {
+
+            $consulta->bind_param("i", $codUsuario);
+
+            $consulta->execute();
+
+            return $consulta->get_result()->num_rows === 1;
+
+        } finally {
+
+            $consulta->close();
+
+        }
+
+    } finally {
+
+        $stmt->close();
+
     }
-
-    if (!$stmt) return false;
-
-    $stmt->bind_param("sssi", $nombre, $email, $telefono, $codUsuario);
-    return $stmt->execute();
 }
 
 function modificarContraseñaUsuario($conexion, $codUsuario, $claveNueva)
@@ -234,38 +397,49 @@ function modificarContraseñaUsuario($conexion, $codUsuario, $claveNueva)
 
 function obtenerUsuariosPaginados($conexion, $porPagina, $inicio)
 {
-    $consulta = $conexion->prepare(
-        "SELECT codUsuario,
-                nombreUsuario,
-                emailUsuario,
-                telefonoUsuario,
-                verificado
-         FROM usuarios
-         WHERE tipoUsuario = 'usuario'
-         ORDER BY codUsuario DESC
-         LIMIT ? OFFSET ?"
+    $consulta = $conexion->prepare("
+        SELECT
+            codUsuario,
+            nombreUsuario,
+            emailUsuario,
+            telefonoUsuario,
+            verificado,
+            activoUsuario,
+
+            CASE
+                WHEN verificado = 0
+                     AND fechaVerificacion IS NOT NULL
+                     AND fechaVerificacion <= NOW()
+                THEN 1
+                ELSE 0
+            END AS verificacionVencida
+
+        FROM usuarios
+
+        WHERE tipoUsuario = 'usuario'
+
+        ORDER BY codUsuario DESC
+
+        LIMIT ? OFFSET ?
+    ");
+
+    $consulta->bind_param(
+        "ii",
+        $porPagina,
+        $inicio
     );
 
-    if (!$consulta) {
-        $consulta = $conexion->prepare(
-            "SELECT codUsuario,
-                    nombreUsuario,
-                    emailUsuario,
-                    telefonoUsuario,
-                    verificado
-             FROM usuarios
-             WHERE tipoUsuario = 'usuario'
-             ORDER BY codUsuario DESC
-             LIMIT ? OFFSET ?"
-        );
+    try {
+
+        $consulta->execute();
+
+        return $consulta->get_result();
+
+    } finally {
+
+        $consulta->close();
+
     }
-
-    if (!$consulta) return false;
-
-    $consulta->bind_param("ii", $porPagina, $inicio);
-    $consulta->execute();
-
-    return $consulta->get_result();
 }
 
 function obtenerPerfilUsuario($conexion, $codUsuario)
@@ -352,4 +526,40 @@ function actualizarPerfilUsuario($conexion, $codUsuario, $nombre, $email, $telef
     }
 
     return $actualizar->execute();
+}
+
+function contarEstadosRegistro($conexion)
+{
+    $consulta = $conexion->prepare("
+        SELECT
+
+            COUNT(CASE
+                WHEN verificado = 1
+                     AND activoUsuario = 1
+                THEN 1
+            END) AS verificados,
+
+            COUNT(CASE
+                WHEN verificado = 0
+                     AND activoUsuario = 1
+                     AND fechaVerificacion > NOW()
+                THEN 1
+            END) AS pendientes
+
+        FROM usuarios
+
+        WHERE tipoUsuario = 'usuario'
+    ");
+
+    try {
+
+        $consulta->execute();
+
+        return $consulta->get_result()->fetch_assoc();
+
+    } finally {
+
+        $consulta->close();
+
+    }
 }

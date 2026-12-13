@@ -1,5 +1,6 @@
 <?php
-require_once __DIR__ . "/../../php/validaciones.php";
+
+require_once __DIR__ . '/../../php/validaciones.php';
 validarEstructuraSolicitud();
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
@@ -7,54 +8,129 @@ verificarRol('administrador');
 
 require_once __DIR__ . '/../../php/conexionBD.php';
 require_once __DIR__ . '/../../php/consultasUsuarios.php';
+require_once __DIR__ . '/../../php/paginacion.php';
 
-/* FILTROS Y PAGINACIÓN*/
 
-$filtroRol = isset($_GET['rol']) ? trim($_GET['rol']) : '';
-$busqueda = isset($_GET['buscar']) ? trim($_GET['buscar']) : '';
+// FUNCIONES AUXILIARES
 
-$porPagina = 10;
-$paginaActual = isset($_GET['pag']) ? max(1, (int) $_GET['pag']) : 1;
-
-/* CONSULTAS */
-
-$totalUsuarios = cantidadUsuariosReporte($conexion, $filtroRol, $busqueda);
-
-$totalPaginas = (int) ceil($totalUsuarios / $porPagina);
-
-if ($totalPaginas > 0 && $paginaActual > $totalPaginas) {
-    $paginaActual = $totalPaginas;
+function escapar($valor)
+{
+    return htmlspecialchars((string) $valor, ENT_QUOTES, 'UTF-8');
 }
 
-$inicio = ($paginaActual - 1) * $porPagina;
 
-$resultado = obtenerUsuariosReporte(
+function datosEstadoCuenta($estado)
+{
+    return match ($estado) {
+
+        'verificado' => [
+            'texto' => 'Verificado',
+            'clase' => 'bg-success'
+        ],
+
+        'pendiente' => [
+            'texto' => 'Pendiente',
+            'clase' => 'bg-warning text-dark'
+        ],
+
+        'vencido' => [
+            'texto' => 'Vencido',
+            'clase' => 'bg-danger'
+        ],
+
+        'inactivo' => [
+            'texto' => 'Inactivo',
+            'clase' => 'bg-secondary'
+        ],
+
+        default => [
+            'texto' => 'Desconocido',
+            'clase' => 'bg-secondary'
+        ]
+
+    };
+}
+
+
+function datosRolUsuario($rol)
+{
+    return match ($rol) {
+
+        'administrador' => [
+            'texto' => 'Administrador',
+            'clase' => 'bg-danger'
+        ],
+
+        'ceo' => [
+            'texto' => 'CEO',
+            'clase' => 'bg-warning text-dark'
+        ],
+
+        'usuario' => [
+            'texto' => 'Cliente',
+            'clase' => 'bg-primary'
+        ],
+
+        default => [
+            'texto' => 'Desconocido',
+            'clase' => 'bg-secondary'
+        ]
+
+    };
+}
+
+
+// FILTROS
+
+$rol = $_GET['rol'] ?? '';
+
+$busqueda = trim($_GET['buscar'] ?? '');
+
+$estado = $_GET['estadoCuenta'] ?? '';
+
+
+// CANTIDAD DE USUARIOS
+
+$totalUsuarios = cantidadUsuariosReporte(
+    $conexion,
+    $rol,
+    $busqueda,
+    $estado
+);
+
+
+// PAGINACIÓN COMPARTIDA
+
+$paginacion = configurarPaginacion($totalUsuarios, 10);
+
+$pagina = $paginacion["pagina"];
+$porPagina = $paginacion["porPagina"];
+$totalPaginas = $paginacion["totalPaginas"];
+$inicio = $paginacion["offset"];
+
+
+// USUARIOS PAGINADOS
+
+$usuarios = obtenerUsuariosReporte(
     $conexion,
     $porPagina,
     $inicio,
-    $filtroRol,
-    $busqueda
+    $rol,
+    $busqueda,
+    $estado
 );
 
-// Todos los usuarios filtrados, sin paginación, para imprimir.
-$resultadoImpresion = obtenerUsuariosReporte(
+
+// USUARIOS PARA IMPRESIÓN
+
+$usuariosImpresion = obtenerUsuariosReporte(
     $conexion,
     max(1, $totalUsuarios),
     0,
-    $filtroRol,
-    $busqueda
+    $rol,
+    $busqueda,
+    $estado
 );
-
-/* FUNCIÓN PARA ENLACES DE PAGINACIÓN*/
-
-function enlacePaginaUsuarios($pagina, $rol, $buscar)
-{
-    return '?' . http_build_query([
-        'pag' => $pagina,
-        'rol' => $rol,
-        'buscar' => $buscar
-    ]);
-}
 
 ?>
 
@@ -62,340 +138,480 @@ function enlacePaginaUsuarios($pagina, $rol, $buscar)
 <html lang="es">
 
 <head>
+
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Nuvia - Gestión de Reportes</title>
-    <link rel="icon" type="image/png" href="../../imagenes/logo.png">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
 
-    <link rel="stylesheet" href="../../css/bootstrap.min.css">
-    <link rel="stylesheet" href="../../css/bootstrap-icons.css">
+    <title>Nuvia - Reporte de Usuarios</title>
 
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261108">
+    <link rel="icon"
+          type="image/png"
+          href="../../imagenes/logo.png">
+
+    <link rel="stylesheet"
+          href="../../css/bootstrap.min.css">
+
+    <link rel="stylesheet"
+          href="../../css/bootstrap-icons.css">
+
+    <link rel="stylesheet"
+          href="<?= escapar(urlApp('css/estilos.css')) ?>?v=20261108">
 
 </head>
 
 <body class="nuvia-panel nuvia-navbar">
+
     <?php include __DIR__ . '/../includes/navbarAdmin.php'; ?>
 
     <main class="container reporte-contenido">
 
-         <!-- ENCABEZADO DE IMPRESIÓN-->
-        <div class="reporte-membrete">
-            <h2>Nuvia - Sistema de Reservas de Vuelos</h2>
+        <!-- ENCABEZADO -->
 
-            <p>
-                <strong>Reporte:</strong> Padrón General de Usuarios Registrados
-            </p>
+        <section class="reporte-encabezado">
 
-            <p>
-                <strong>Fecha de emisión:</strong>
-                <?= date('d/m/Y H:i') ?> hs
-            </p>
-
-            <p>
-                <strong>Emitido por:</strong> Administrador
-            </p>
-        </div>
-
-        <div class="reporte-encabezado">
             <div>
-                <a href="gestionReportes.php" class="reporte-volver">
+
+                <a href="gestionReportes.php"
+                   class="reporte-volver">
+
                     <i class="bi bi-arrow-left"></i>
-                    Volver a Reportes
+                    Volver a reportes
+
                 </a>
 
                 <h1>Reporte de Usuarios</h1>
 
                 <p class="reporte-descripcion">
-                    Total encontrados:
-                    <strong><?= $totalUsuarios ?></strong>
+
+                    Consultá los usuarios registrados en Nuvia.
+
                 </p>
+
             </div>
 
-            <button
-                type="button"
-                class="btn btn-outline-dark reporte-btn-imprimir"
-                onclick="window.print()"
-            >
+            <button type="button"
+                    class="btn btn-primary reporte-btn-imprimir"
+                    onclick="window.print()">
+
                 <i class="bi bi-printer"></i>
-                Imprimir Reporte
+                Imprimir
+
             </button>
-        </div>
 
-        <!-- FILTROS-->
-        <section class="reporte-filtros">
-            <form method="GET" action="usuarios.php" class="row g-3 align-items-end">
-
-                <!-- FILTRO POR ROL -->
-                <div class="col-md-4">
-                    <label for="rol" class="form-label">
-                        Filtrar por Rol
-                    </label>
-
-                    <select
-                        name="rol"
-                        id="rol"
-                        class="form-select"
-                    >
-                        <option value="">
-                            Todos los usuarios
-                        </option>
-
-                        <option
-                            value="usuario"
-                            <?= ($filtroRol === 'usuario' || $filtroRol === 'cliente') ? 'selected' : '' ?>
-                        >
-                            Clientes / Pasajeros
-                        </option>
-
-                        <option
-                            value="ceo"
-                            <?= $filtroRol === 'ceo' ? 'selected' : '' ?>
-                        >
-                            CEOs de Aerolínea
-                        </option>
-
-                        <option
-                            value="administrador"
-                            <?= $filtroRol === 'administrador' ? 'selected' : '' ?>
-                        >
-                            Administradores
-                        </option>
-                    </select>
-                </div>
-
-                <!-- BÚSQUEDA -->
-                <div class="col-md-5">
-                    <label for="buscar" class="form-label">
-                        Buscar por Nombre o Email
-                    </label>
-
-                    <div class="input-group">
-                        <span class="input-group-text">
-                            <i class="bi bi-search"></i>
-                        </span>
-
-                        <input maxlength="200"
-                            type="text"
-                            class="form-control"
-                            id="buscar"
-                            name="buscar"
-                            value="<?= htmlspecialchars($busqueda, ENT_QUOTES, 'UTF-8') ?>"
-                            placeholder="Nombre o correo electrónico"
-                        >
-                    </div>
-                </div>
-
-                <!-- BOTONES -->
-                <div class="col-md-3">
-                    <div class="reporte-botones-filtro">
-                        <button
-                            type="submit"
-                            class="btn btn-primary"
-                        >
-                            <i class="bi bi-filter"></i>
-                            Filtrar
-                        </button>
-
-                        <?php if ($filtroRol !== '' || $busqueda !== ''): ?>
-
-                            <a
-                                href="usuarios.php"
-                                class="btn btn-outline-secondary"
-                            >
-                                Limpiar
-                            </a>
-
-                        <?php endif; ?>
-                    </div>
-                </div>
-            </form>
         </section>
 
-        <!-- TABLA DE USUARIOS -->
+
+        <!-- FILTROS -->
+
+        <section class="reporte-filtros">
+
+            <form method="GET"
+                  action="usuarios.php"
+                  class="row g-3 align-items-end">
+
+                <div class="col-12 col-md-6 col-lg-3">
+
+                    <label for="rol" class="form-label">
+                        Rol
+                    </label>
+
+                    <select id="rol"
+                            name="rol"
+                            class="form-select">
+
+                        <option value=""
+                            <?= $rol === '' ? 'selected' : '' ?>>
+                            Todos
+                        </option>
+
+                        <option value="usuario"
+                            <?= $rol === 'usuario' ? 'selected' : '' ?>>
+                            Cliente
+                        </option>
+
+                        <option value="ceo"
+                            <?= $rol === 'ceo' ? 'selected' : '' ?>>
+                            CEO
+                        </option>
+
+                        <option value="administrador"
+                            <?= $rol === 'administrador' ? 'selected' : '' ?>>
+                            Administrador
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                <div class="col-12 col-md-6 col-lg-3">
+
+                    <label for="estadoCuenta" class="form-label">
+                        Estado de cuenta
+                    </label>
+
+                    <select id="estadoCuenta"
+                            name="estadoCuenta"
+                            class="form-select">
+
+                        <option value=""
+                            <?= $estado === '' ? 'selected' : '' ?>>
+                            Todos
+                        </option>
+
+                        <option value="verificado"
+                            <?= $estado === 'verificado' ? 'selected' : '' ?>>
+                            Verificados
+                        </option>
+
+                        <option value="pendiente"
+                            <?= $estado === 'pendiente' ? 'selected' : '' ?>>
+                            Pendientes
+                        </option>
+
+                        <option value="vencido"
+                            <?= $estado === 'vencido' ? 'selected' : '' ?>>
+                            Vencidos
+                        </option>
+
+                        <option value="inactivo"
+                            <?= $estado === 'inactivo' ? 'selected' : '' ?>>
+                            Inactivos
+                        </option>
+
+                    </select>
+
+                </div>
+
+
+                <div class="col-12 col-md-6 col-lg-4">
+
+                    <label for="buscar" class="form-label">
+                        Buscar
+                    </label>
+
+                    <input type="search"
+                           id="buscar"
+                           name="buscar"
+                           maxlength="200"
+                           class="form-control"
+                           placeholder="Nombre o correo electrónico"
+                           value="<?= escapar($busqueda) ?>">
+
+                </div>
+
+
+                <div class="col-12 col-lg-2 d-flex flex-wrap gap-2">
+
+                    <button type="submit"
+                            class="btn btn-primary">
+
+                        Filtrar
+
+                    </button>
+
+                    <a href="usuarios.php"
+                       class="btn btn-outline-secondary">
+
+                        Limpiar
+
+                    </a>
+
+                </div>
+
+            </form>
+
+        </section>
+
+
+        <!-- TOTAL -->
+
+        <section class="my-4">
+
+            <div class="card">
+
+                <div class="card-body">
+
+                    <h2 class="h6">
+                        Usuarios encontrados
+                    </h2>
+
+                    <p class="fs-3 fw-bold mb-0">
+
+                        <?= (int) $totalUsuarios ?>
+
+                    </p>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- TABLA EN PANTALLA -->
+
         <section class="tabla-contenedor tabla-tarjetas reporte-tabla reporte-tabla-pantalla">
+
             <div class="table-responsive">
-                <table class="table table-hover align-middle">
+
+                <table class="table table-striped align-middle">
+
                     <thead>
+
                         <tr>
-                            <th scope="col">ID</th>
+
+                            <th scope="col">Código</th>
                             <th scope="col">Nombre</th>
-                            <th scope="col">Email</th>
-                            <th scope="col">Rol</th>
+                            <th scope="col">Correo electrónico</th>
                             <th scope="col">Teléfono</th>
+                            <th scope="col">Rol</th>
                             <th scope="col">Estado</th>
+
                         </tr>
+
                     </thead>
 
                     <tbody>
-                        <?php if ($resultado && mysqli_num_rows($resultado) > 0): ?>
-                            <?php while ($u = mysqli_fetch_assoc($resultado)): ?>
+
+                        <?php if ($totalUsuarios === 0): ?>
+
+                            <tr>
+
+                                <td colspan="6"
+                                    class="text-center py-4">
+
+                                    No se encontraron usuarios.
+
+                                </td>
+
+                            </tr>
+
+                        <?php else: ?>
+
+                            <?php foreach ($usuarios as $usuario): ?>
+
+                                <?php
+
+                                $datosEstado = datosEstadoCuenta(
+                                    $usuario['estadoCuenta']
+                                );
+
+                                $datosRol = datosRolUsuario(
+                                    $usuario['tipoUsuario']
+                                );
+
+                                ?>
 
                                 <tr>
-                                    <!-- ID -->
-                                    <td data-label="ID" class="fw-bold">
-                                        <?= (int) $u['codUsuario'] ?>
+
+                                    <td data-label="Código">
+
+                                        <?= (int) $usuario['codUsuario'] ?>
+
                                     </td>
 
-                                    <!-- NOMBRE -->
-                                    <td data-label="Nombre">
-                                        <?= htmlspecialchars($u['nombreUsuario'], ENT_QUOTES, 'UTF-8') ?>
+                                    <td data-label="Nombre"
+                                        class="text-break">
+
+                                        <?= escapar($usuario['nombreUsuario']) ?>
+
                                     </td>
 
-                                    <!-- EMAIL -->
-                                    <td data-label="Email">
-                                        <?= htmlspecialchars($u['emailUsuario'], ENT_QUOTES, 'UTF-8') ?>
+                                    <td data-label="Correo electrónico"
+                                        class="text-break">
+
+                                        <?= escapar($usuario['emailUsuario']) ?>
+
                                     </td>
 
-                                    <!-- ROL -->
+                                    <td data-label="Teléfono"
+                                        class="text-break">
+
+                                        <?= escapar($usuario['telefonoUsuario'] ?? '') ?>
+
+                                    </td>
+
                                     <td data-label="Rol">
 
-                                        <?php
-                                            $rol = strtolower($u['tipoUsuario'] ?? '');
+                                        <span class="badge <?= escapar($datosRol['clase']) ?>">
 
-                                            if ($rol === 'administrador') {
-                                                $claseRol = 'bg-danger';
-                                                $textoRol = 'Administrador';
-                                            } elseif ($rol === 'ceo') {
-                                                $claseRol = 'bg-warning text-dark';
-                                                $textoRol = 'CEO Aerolínea';
-                                            } else {
-                                                $claseRol = 'bg-primary';
-                                                $textoRol = 'Cliente';
-                                            }
-                                        ?>
+                                            <?= escapar($datosRol['texto']) ?>
 
-                                        <span class="badge <?= $claseRol ?>">
-                                            <?= $textoRol ?>
                                         </span>
 
                                     </td>
 
-                                    <!-- TELÉFONO -->
-                                    <td data-label="Teléfono">
-                                        <?= htmlspecialchars($u['telefonoUsuario'] ?? '-', ENT_QUOTES, 'UTF-8') ?>
-                                    </td>
-
-                                    <!-- ESTADO -->
                                     <td data-label="Estado">
 
-                                        <?php if (!empty($u['verificado']) && $u['verificado'] == 1): ?>
-                                            <span class="badge bg-success">
-                                                Verificado
-                                            </span>
-                                        <?php else: ?>
-                                            <span class="badge bg-secondary">
-                                                Pendiente
-                                            </span>
-                                        <?php endif; ?>
+                                        <span class="badge <?= escapar($datosEstado['clase']) ?>">
+
+                                            <?= escapar($datosEstado['texto']) ?>
+
+                                        </span>
+
                                     </td>
+
                                 </tr>
-                            <?php endwhile; ?>
-                        <?php else: ?>
-                            <tr>
-                                <td
-                                    colspan="6"
-                                    class="reporte-sin-resultados"
-                                >
-                                    No se encontraron usuarios con los criterios seleccionados.
-                                </td>
-                            </tr>
+
+                            <?php endforeach; ?>
+
                         <?php endif; ?>
+
                     </tbody>
+
                 </table>
+
             </div>
 
-            <!-- PAGINACIÓN-->
-            <?php if ($totalPaginas > 1): ?>
-
-                <nav
-                    class="reporte-paginacion"
-                    aria-label="Navegación de páginas"
-                >
-                    <ul class="pagination">
-                        <!-- ANTERIOR -->
-                        <li class="page-item <?= $paginaActual <= 1 ? 'disabled' : '' ?>">
-                            <a
-                                class="page-link"
-                                href="<?= htmlspecialchars(enlacePaginaUsuarios(max(1, $paginaActual - 1), $filtroRol, $busqueda), ENT_QUOTES, 'UTF-8') ?>"
-                            >
-                                Anterior
-                            </a>
-                        </li>
-
-                        <!-- NÚMEROS DE PÁGINA -->
-                        <?php for ($i = 1; $i <= $totalPaginas; $i++): ?>
-                            <li class="page-item <?= $i === $paginaActual ? 'active' : '' ?>">
-                                <a
-                                    class="page-link"
-                                    href="<?= htmlspecialchars(enlacePaginaUsuarios($i, $filtroRol, $busqueda), ENT_QUOTES, 'UTF-8') ?>"
-                                >
-                                    <?= $i ?>
-                                </a>
-                            </li>
-                        <?php endfor; ?>
-
-                        <!-- SIGUIENTE -->
-                        <li class="page-item <?= $paginaActual >= $totalPaginas ? 'disabled' : '' ?>">
-                            <a
-                                class="page-link"
-                                href="<?= htmlspecialchars(enlacePaginaUsuarios(min($totalPaginas, $paginaActual + 1), $filtroRol, $busqueda), ENT_QUOTES, 'UTF-8') ?>"
-                            >
-                                Siguiente
-                            </a>
-                        </li>
-                    </ul>
-                </nav>
-            <?php endif; ?>
         </section>
 
-        <!-- TABLA COMPLETA PARA IMPRESIÓN -->
+
+        <!-- PAGINACIÓN COMPARTIDA -->
+
+        <?php include __DIR__ . '/../../php/paginacionVista.php'; ?>
+
+
+        <!-- REPORTE COMPLETO PARA IMPRESIÓN -->
+
         <section class="reporte-tabla reporte-tabla-impresion">
+
+            <div class="reporte-membrete">
+
+                <h2>Nuvia - Sistema de Reservas de Vuelos</h2>
+
+                <p>
+
+                    <strong>Reporte:</strong>
+                    Usuarios registrados
+
+                </p>
+
+                <p>
+
+                    <strong>Fecha de emisión:</strong>
+                    <?= date('d/m/Y H:i') ?> hs
+
+                </p>
+
+                <p>
+
+                    <strong>Emitido por:</strong>
+                    Administrador
+
+                </p>
+
+                <p>
+
+                    <strong>Total de usuarios:</strong>
+                    <?= (int) $totalUsuarios ?>
+
+                </p>
+
+            </div>
+
             <table class="table table-bordered align-middle">
+
                 <thead>
+
                     <tr>
-                        <th>ID</th>
+
+                        <th>Código</th>
                         <th>Nombre</th>
-                        <th>Email</th>
-                        <th>Rol</th>
+                        <th>Correo electrónico</th>
                         <th>Teléfono</th>
+                        <th>Rol</th>
                         <th>Estado</th>
+
                     </tr>
+
                 </thead>
 
                 <tbody>
-                    <?php if ($resultadoImpresion && mysqli_num_rows($resultadoImpresion) > 0): ?>
-                        <?php while ($u = mysqli_fetch_assoc($resultadoImpresion)): ?>
+
+                    <?php if ($totalUsuarios === 0): ?>
+
+                        <tr>
+
+                            <td colspan="6">
+                                No se encontraron usuarios.
+                            </td>
+
+                        </tr>
+
+                    <?php else: ?>
+
+                        <?php foreach ($usuariosImpresion as $usuario): ?>
+
+                            <?php
+
+                            $datosEstado = datosEstadoCuenta(
+                                $usuario['estadoCuenta']
+                            );
+
+                            $datosRol = datosRolUsuario(
+                                $usuario['tipoUsuario']
+                            );
+
+                            ?>
+
                             <tr>
-                                <td><?= (int) $u['codUsuario'] ?></td>
-
-                                <td><?= htmlspecialchars($u['nombreUsuario'], ENT_QUOTES, 'UTF-8') ?></td>
-
-                                <td><?= htmlspecialchars($u['emailUsuario'], ENT_QUOTES, 'UTF-8') ?></td>
-
-                                <td><?= htmlspecialchars($u['tipoUsuario'], ENT_QUOTES, 'UTF-8') ?></td>
-
-                                <td><?= htmlspecialchars($u['telefonoUsuario'] ?? '-', ENT_QUOTES, 'UTF-8') ?></td>
 
                                 <td>
-                                    <?= !empty($u['verificado']) ? 'Verificado' : 'Pendiente' ?>
+
+                                    <?= (int) $usuario['codUsuario'] ?>
+
                                 </td>
+
+                                <td class="text-break">
+
+                                    <?= escapar($usuario['nombreUsuario']) ?>
+
+                                </td>
+
+                                <td class="text-break">
+
+                                    <?= escapar($usuario['emailUsuario']) ?>
+
+                                </td>
+
+                                <td class="text-break">
+
+                                    <?= escapar($usuario['telefonoUsuario'] ?? '') ?>
+
+                                </td>
+
+                                <td>
+
+                                    <?= escapar($datosRol['texto']) ?>
+
+                                </td>
+
+                                <td>
+
+                                    <?= escapar($datosEstado['texto']) ?>
+
+                                </td>
+
                             </tr>
-                        <?php endwhile; ?>
-                    <?php else: ?>
-                        <tr>
-                            <td colspan="6">No se encontraron usuarios.</td>
-                        </tr>
+
+                        <?php endforeach; ?>
+
                     <?php endif; ?>
+
                 </tbody>
+
             </table>
+
         </section>
+
     </main>
 
     <?php include __DIR__ . '/../../includes/footer.php'; ?>
 
-    <script src="<?= htmlspecialchars(urlApp('js/bootstrap.bundle.min.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
+    <script src="<?= escapar(urlApp('js/bootstrap.bundle.min.js')) ?>"></script>
 
 </body>
 

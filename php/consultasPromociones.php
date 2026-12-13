@@ -25,6 +25,7 @@ function obtenerPromocionesActivas($conexion)
                     ON a.codUsuario = u.codUsuario
 
                  WHERE p.activoPromocion = 1
+                    AND a.activoAerolinea = 1
 
                  ORDER BY
                     CASE
@@ -201,23 +202,48 @@ function eliminarPromocion($conexion, $codPromocion, $codAerolinea)
 function cambiarEstadoPromocion($conexion, $codPromocion, $nuevoEstado)
 {
     exigirPostCsrf();
-    if (!in_array($nuevoEstado, ['Aprobada', 'Rechazada'], true)) return false;
-    $consulta = "UPDATE promociones
 
-                 SET estadoPromocion = ?
+    if (!in_array($nuevoEstado, ['Aprobada', 'Rechazada'], true)) {
 
-                 WHERE codPromocion = ?
-                   AND activoPromocion = 1 AND estadoPromocion = 'Pendiente'";
+        return false;
+
+    }
+
+    $consulta = "UPDATE promociones p
+
+                 INNER JOIN aerolineas a
+                    ON p.codAerolinea = a.codAerolinea
+
+                 SET p.estadoPromocion = ?
+
+                 WHERE p.codPromocion = ?
+                   AND p.activoPromocion = 1
+                   AND a.activoAerolinea = 1
+                   AND p.estadoPromocion = 'Pendiente'
+                   AND (
+                       ? = 'Rechazada'
+                       OR p.descuentoPromocion BETWEEN 1 AND 100
+                   )";
 
     $stmt = $conexion->prepare($consulta);
 
     $stmt->bind_param(
-        "si",
+        "sis",
         $nuevoEstado,
-        $codPromocion
+        $codPromocion,
+        $nuevoEstado
     );
 
-    return $stmt->execute() && $stmt->affected_rows === 1;
+    try {
+
+        return $stmt->execute()
+            && $stmt->affected_rows === 1;
+
+    } finally {
+
+        $stmt->close();
+
+    }
 }
 
 
@@ -227,14 +253,18 @@ function cantidadPromocionesPendientes($conexion)
 {
     $consulta = "SELECT COUNT(*) AS cantidad
 
-                 FROM promociones
+                 FROM promociones p
 
-                 WHERE estadoPromocion = 'Pendiente'
-                   AND activoPromocion = 1";
+                 INNER JOIN aerolineas a
+                    ON p.codAerolinea = a.codAerolinea
+
+                 WHERE p.estadoPromocion = 'Pendiente'
+                   AND p.activoPromocion = 1
+                   AND a.activoAerolinea = 1";
 
     $resultado = $conexion->query($consulta);
 
-    return $resultado->fetch_assoc()["cantidad"];
+    return (int) $resultado->fetch_assoc()["cantidad"];
 }
 
 

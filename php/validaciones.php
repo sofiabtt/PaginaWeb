@@ -348,15 +348,86 @@ function errorFiltros(array $datos): string {
     ] as $campo => $opciones) {
         if (isset($datos[$campo]) && !in_array($datos[$campo], $opciones, true)) $errores[$campo] = 'Seleccione una opción válida.';
     }
+    if (
+        isset($datos['estadoCuenta'])
+        && !in_array(
+            $datos['estadoCuenta'],
+            [
+                '',
+                'verificado',
+                'pendiente',
+                'vencido',
+                'inactivo'
+            ],
+            true
+        )
+    ) {
+        $errores['Estado de cuenta'] =
+            'Seleccione un estado válido.';
+    }
+    if (
+        isset($datos['estadoVuelo'])
+        && !in_array(
+            $datos['estadoVuelo'],
+            [
+                '',
+                'disponible',
+                'agotado',
+                'finalizado',
+                'baja',
+                'no_disponible'
+            ],
+            true
+        )
+    ) {
+        $errores['Estado del vuelo'] =
+            'Seleccione un estado válido.';
+    }
     return erroresCampos($errores);
 }
 
 
-function parametrosNavegacion(): array {
+function parametrosNavegacion(): array
+{
     return array_intersect_key($_GET, array_flip([
-        'pagina', 'pag', 'paginaIda', 'paginaVuelta', 'paginaReservas', 'paginaVuelos',
-        'id', 'codVuelo', 'reserva', 'reservaIda', 'desdeReserva', 'tipoViaje', 'tramo', 'etapa',
-        'origen', 'destino', 'fecha', 'fechaIda', 'fechaVuelta', 'desde', 'hasta',
-        'buscar', 'busqueda', 'aerolinea', 'precioMin', 'precioMax', 'horario', 'orden', 'estado', 'rol', 'imprimir'
+
+        'pagina',
+        'pag',
+        'paginaIda',
+        'paginaVuelta',
+        'paginaReservas',
+        'paginaVuelos',
+
+        'id',
+        'codVuelo',
+        'reserva',
+        'reservaIda',
+        'desdeReserva',
+        'tipoViaje',
+        'tramo',
+        'etapa',
+
+        'origen',
+        'destino',
+        'fecha',
+        'fechaIda',
+        'fechaVuelta',
+        'desde',
+        'hasta',
+
+        'buscar',
+        'busqueda',
+        'aerolinea',
+        'precioMin',
+        'precioMax',
+        'horario',
+        'orden',
+        'estado',
+        'rol',
+        'imprimir',
+        'estadoCuenta',
+        'estadoVuelo'
+
+
     ]));
 }
