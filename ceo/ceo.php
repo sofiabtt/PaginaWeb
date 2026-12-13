@@ -1,5 +1,8 @@
 <?php
 
+require_once __DIR__ . '/../php/validaciones.php';
+validarEstructuraSolicitud();
+
 require_once __DIR__ . '/../includes/verificarRol.php';
 verificarRol('ceo');
 
@@ -32,7 +35,10 @@ $codAerolinea = $aerolinea["codAerolinea"];
 
 // CANTIDAD DE VUELOS
 
-$cantidadVuelos = cantidadVuelosPorAerolinea($conexion,$codAerolinea);
+$cantidadVuelos = cantidadVuelosProgramadosPorAerolinea(
+    $conexion,
+    $codAerolinea
+);
 
 // CANTIDAD DE PROMOCIONES
 
@@ -70,7 +76,7 @@ $resultadoProximosVuelos = obtenerProximosVuelos($conexion,$codAerolinea);
 
 </head>
 
-<body><body class="nuvia-panel nuvia-navbar">
+<body class="nuvia-panel nuvia-navbar">
     <?php include __DIR__ . "/includes/navbarCeo.php"; ?> 
 
     <main class="contenido-admin">
@@ -102,77 +108,81 @@ $resultadoProximosVuelos = obtenerProximosVuelos($conexion,$codAerolinea);
             <div class="resumen-grid">
 
                 <!-- VUELOS -->
-                <article class="resumen-item">
 
-                    <i class="bi bi-airplane"></i>
+                <a href="vuelos/gestionVuelos.php"
+                class="text-decoration-none text-reset">
 
-                    <div>
+                    <article class="resumen-item h-100">
 
-                        <h3>
-                            Vuelos
-                        </h3>
+                        <i class="bi bi-airplane"></i>
 
-                        <p class="numero-resumen">
+                        <div>
 
-                            <?php echo $cantidadVuelos; ?>
+                            <h3>Vuelos programados</h3>
 
-                        </p>
+                            <p class="numero-resumen">
 
-                    </div>
+                                <?= (int) $cantidadVuelos ?>
 
-                </article>
+                            </p>
+
+                        </div>
+
+                    </article>
+
+                </a>
 
 
                 <!-- PROMOCIONES -->
 
-                <article class="resumen-item">
+                <a href="promociones/gestionPromocion.php"
+                class="text-decoration-none text-reset">
 
-                    <i class="bi bi-tag"></i>
+                    <article class="resumen-item h-100">
 
-                    <div>
+                        <i class="bi bi-tag"></i>
 
-                        <h3>
-                            Promociones
-                        </h3>
+                        <div>
 
-                        <p class="numero-resumen">
+                            <h3>Promociones activas</h3>
 
-                            <?php
-                            echo $cantidadPromociones;
-                            ?>
+                            <p class="numero-resumen">
 
-                        </p>
+                                <?= (int) $cantidadPromociones ?>
 
-                    </div>
+                            </p>
 
-                </article>
+                        </div>
 
+                    </article>
+
+                </a>
 
 
                 <!-- PROMOCIONES PENDIENTES -->
 
-                <article class="resumen-item">
+                <a href="promociones/gestionPromocion.php"
+                class="text-decoration-none text-reset">
 
-                    <i class="bi bi-hourglass-split"></i>
+                    <article class="resumen-item h-100">
 
-                    <div>
+                        <i class="bi bi-hourglass-split"></i>
 
-                        <h3>
-                            Promociones pendientes
-                        </h3>
+                        <div>
 
-                        <p class="numero-resumen">
+                            <h3>Promociones pendientes</h3>
 
-                            <?php
-                            echo $promocionesPendientes;
-                            ?>
+                            <p class="numero-resumen">
 
-                        </p>
+                                <?= (int) $promocionesPendientes ?>
 
-                    </div>
+                            </p>
 
-                </article>
+                        </div>
 
+                    </article>
+
+                </a>
 
 
                 <!-- AEROLÍNEA -->
@@ -183,24 +193,21 @@ $resultadoProximosVuelos = obtenerProximosVuelos($conexion,$codAerolinea);
 
                     <div>
 
-                        <h3>
-                            Aerolínea
-                        </h3>
+                        <h3>Aerolínea</h3>
 
-                        <p class="numero-resumen">
+                        <p class="numero-resumen text-break">
 
-                            <?php
-                            echo htmlspecialchars(
-                                $aerolinea["nombreAerolinea"]
-                            );
-                            ?>
+                            <?= htmlspecialchars(
+                                $aerolinea["nombreAerolinea"],
+                                ENT_QUOTES,
+                                "UTF-8"
+                            ) ?>
 
                         </p>
 
                     </div>
 
                 </article>
-
 
             </div>
 
@@ -279,11 +286,11 @@ $resultadoProximosVuelos = obtenerProximosVuelos($conexion,$codAerolinea);
                                         <?php echo $vuelo["codVuelo"]; ?>
                                     </td>
 
-                                    <td data-label="Origen">
+                                    <td data-label="Origen" class="text-break">
                                         <?php echo htmlspecialchars($vuelo["origenVuelo"]); ?>
                                     </td>
 
-                                    <td data-label="Destino">
+                                    <td data-label="Destino" class="text-break">
                                         <?php echo htmlspecialchars($vuelo["destinoVuelo"]); ?>
                                     </td>
 
@@ -321,6 +328,19 @@ $resultadoProximosVuelos = obtenerProximosVuelos($conexion,$codAerolinea);
                     </tbody>
 
                 </table>
+
+            </div>
+
+            <div class="mt-3 text-end">
+
+                <a href="vuelos/gestionVuelos.php"
+                class="btn btn-outline-dark rounded-3">
+
+                    Ver todos los vuelos
+
+                    <i class="bi bi-arrow-right ms-2"></i>
+
+                </a>
 
             </div>
 

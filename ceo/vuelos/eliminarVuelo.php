@@ -1,183 +1,337 @@
 <?php
+
 require_once __DIR__ . "/../../php/controlEnvios.php";
 controlarEnvioFormulario();
 
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
 
-require_once __DIR__ . '/../../includes/verificarRol.php';
+require_once __DIR__ . "/../../includes/verificarRol.php";
 verificarRol('ceo');
 
-include "../../php/consultasCeos.php";
-include "../../php/consultasAerolineas.php";
-include "../../php/consultasVuelos.php";
+require_once __DIR__ . "/../../php/conexionBD.php";
+require_once __DIR__ . "/../../php/consultasCeos.php";
+require_once __DIR__ . "/../../php/consultasAerolineas.php";
+require_once __DIR__ . "/../../php/consultasVuelos.php";
+require_once __DIR__ . "/../../php/consultasReservas.php";
+
+
+// VERIFICAR CEO
 
 verificarCeo();
+
 $codUsuario = obtenerCodCeo();
 
-$aerolinea = obtenerAerolineaPorCeo($conexion,$codUsuario);
+
+// OBTENER AEROLÍNEA
+
+$aerolinea = obtenerAerolineaPorCeo(
+    $conexion,
+    $codUsuario
+);
 
 if (!$aerolinea) {
 
-    echo "El CEO no tiene una aerolínea asignada.";
-    exit();
+    exit("El CEO no tiene una aerolínea asignada.");
 
 }
 
-$codAerolinea = $aerolinea["codAerolinea"];
+$codAerolinea = (int) $aerolinea["codAerolinea"];
+
+
+// OBTENER VUELO
 
 $codVuelo = obtenerCodVuelo();
 
-
-// BUSCAR VUELO
-
-$vuelo = obtenerVuelo($conexion,$codVuelo,$codAerolinea);
+$vuelo = obtenerVuelo(
+    $conexion,
+    $codVuelo,
+    $codAerolinea
+);
 
 if (!$vuelo || $vuelo["activoVuelo"] != 1) {
 
-    echo "El vuelo no existe o no pertenece a tu aerolínea.";
+    header(
+        "Location: gestionVuelos.php?mensaje=vueloInvalido",
+        true,
+        303
+    );
+
     exit();
 
 }
 
-// CONFIRMAR ELIMINACIÓN
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+// COMPROBAR SI EL VUELO FINALIZÓ
 
-    if (eliminarVuelo($conexion,$codVuelo,$codAerolinea)) {
+$salida = strtotime(
+    $vuelo["fechaSalidaVuelo"]
+    . " "
+    . $vuelo["horaSalidaVuelo"]
+);
 
-        header("Location: gestionVuelos.php?mensaje=eliminado");
-        exit();
+if ($salida <= time()) {
 
-    } else {
+    header(
+        "Location: gestionVuelos.php?mensaje=finalizado",
+        true,
+        303
+    );
 
-        $error = "No se pudo eliminar el vuelo.";
-
-    }
+    exit();
 
 }
 
-require_once __DIR__ . "/../../php/conexionBD.php"; 
+
+// PROCESAR RESERVAS VENCIDAS EN POST
+
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+
+    cancelarReservasVencidas($conexion);
+
+}
+
+
+// COMPROBAR RESERVAS
+
+$tieneReservas = vueloTieneReservasVigentes(
+    $conexion,
+    $codVuelo
+);
+
+
+// CONFIRMAR ELIMINACIÓN
+
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+
+    if ($tieneReservas) {
+
+        header(
+            "Location: gestionVuelos.php?mensaje=reservasVigentes",
+            true,
+            303
+        );
+
+        exit();
+
+    }
+
+    if (
+        eliminarVuelo(
+            $conexion,
+            $codVuelo,
+            $codAerolinea
+        )
+    ) {
+
+        header(
+            "Location: gestionVuelos.php?mensaje=eliminado",
+            true,
+            303
+        );
+
+        exit();
+
+    }
+
+    header(
+        "Location: gestionVuelos.php?mensaje=errorEliminar",
+        true,
+        303
+    );
+
+    exit();
+
+}
+
 ?>
 
 <!DOCTYPE html>
+
 <html lang="es">
 
 <head>
 
     <meta charset="UTF-8">
 
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
 
     <title>Nuvia - Eliminar vuelo</title>
 
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/bootstrap.min.css'), ENT_QUOTES, 'UTF-8') ?>">
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/bootstrap-icons.css'), ENT_QUOTES, 'UTF-8') ?>">
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>">
+    <link rel="icon"
+          href="<?= htmlspecialchars(urlApp('imagenes/logo.png'), ENT_QUOTES, 'UTF-8') ?>"
+          type="image/png">
+
+    <link rel="stylesheet"
+          href="<?= htmlspecialchars(urlApp('css/bootstrap.min.css'), ENT_QUOTES, 'UTF-8') ?>">
+
+    <link rel="stylesheet"
+          href="<?= htmlspecialchars(urlApp('css/bootstrap-icons.css'), ENT_QUOTES, 'UTF-8') ?>">
+
+    <link rel="stylesheet"
+          href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>">
 
 </head>
 
+
 <body class="nuvia-panel nuvia-navbar">
 
-<?php include __DIR__ . "/../includes/navbarCeo.php"; ?>
+    <?php include __DIR__ . "/../includes/navbarCeo.php"; ?>
 
-<main class="contenido-admin">
 
-    <section class="bienvenida-admin">
+    <main class="contenido-admin">
 
-        <h1>
-            Eliminar vuelo
-        </h1>
+        <section class="bienvenida-admin">
 
-        <p>
-            Confirma la eliminación del vuelo.
-        </p>
+            <h1>Eliminar vuelo</h1>
 
-    </section>
+            <p>
+                Confirma la eliminación del vuelo.
+            </p>
 
-    <section class="perfil-card">
+        </section>
 
-        <?php if (isset($error)) { ?>
 
-            <div class="alert alert-danger">
-                <?php echo htmlspecialchars($error); ?>
-            </div>
+        <section class="perfil-card">
 
-        <?php } ?>
+            <?php if ($tieneReservas) { ?>
 
-        <div class="alert alert-warning">
-            ¿Seguro que querés eliminar este vuelo?
-        </div>
+                <div class="alert alert-warning" role="alert">
 
-        <p>
-            <strong>Origen:</strong>
-            <?php
-            echo htmlspecialchars(
-                $vuelo["origenVuelo"]
-            );
-            ?>
-        </p>
+                    <i class="bi bi-exclamation-triangle me-2"></i>
 
-        <p>
-            <strong>Destino:</strong>
-            <?php
-            echo htmlspecialchars(
-                $vuelo["destinoVuelo"]
-            );
-            ?>
-        </p>
+                    Este vuelo tiene reservas asociadas.
+                    No puede eliminarse mientras existan
+                    reservas confirmadas o pendientes de pago.
 
-        <p>
-            <strong>Fecha:</strong>
-            <?php
-            echo htmlspecialchars(
-                $vuelo["fechaSalidaVuelo"]
-            );
-            ?>
-        </p>
+                </div>
 
-        <p>
-            <strong>Hora:</strong>
-            <?php
-            echo htmlspecialchars(
-                substr($vuelo["horaSalidaVuelo"], 0, 5)
-            );
-            ?>
-        </p>
+            <?php } else { ?>
 
-        <form method="POST">
-            <?= campoTokenFormulario() ?>
+                <div class="alert alert-warning" role="alert">
 
-            <div class="perfil-acciones">
+                    ¿Seguro que querés eliminar este vuelo?
 
-                <a
-                    href="gestionVuelos.php"
-                    class="btn btn-outline-secondary me-2"
-                >
-                    Cancelar
-                </a>
+                    El vuelo dejará de estar disponible
+                    para nuevas reservas.
 
-                <button
-                    type="submit"
-                    class="btn btn-danger"
-                >
-                    <i class="bi bi-trash"></i>
-                    Eliminar
-                </button>
+                </div>
 
-            </div>
+            <?php } ?>
 
-        </form>
 
-    </section>
+            <!-- DATOS DEL VUELO -->
 
-</main>
+            <p class="text-break">
 
-<?php include __DIR__ . "/../../includes/footer.php"; ?>
+                <strong>Origen:</strong>
 
-<script src="<?= htmlspecialchars(urlApp('js/bootstrap.bundle.min.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
+                <?= htmlspecialchars(
+                    $vuelo["origenVuelo"],
+                    ENT_QUOTES,
+                    "UTF-8"
+                ) ?>
+
+            </p>
+
+
+            <p class="text-break">
+
+                <strong>Destino:</strong>
+
+                <?= htmlspecialchars(
+                    $vuelo["destinoVuelo"],
+                    ENT_QUOTES,
+                    "UTF-8"
+                ) ?>
+
+            </p>
+
+
+            <p>
+
+                <strong>Fecha:</strong>
+
+                <?= date(
+                    "d/m/Y",
+                    strtotime($vuelo["fechaSalidaVuelo"])
+                ) ?>
+
+            </p>
+
+
+            <p>
+
+                <strong>Hora:</strong>
+
+                <?= htmlspecialchars(
+                    substr($vuelo["horaSalidaVuelo"], 0, 5),
+                    ENT_QUOTES,
+                    "UTF-8"
+                ) ?>
+
+            </p>
+
+
+            <!-- ACCIONES -->
+
+            <?php if ($tieneReservas) { ?>
+
+                <div class="perfil-acciones">
+
+                    <a href="gestionVuelos.php"
+                       class="btn btn-outline-secondary">
+
+                        Volver
+
+                    </a>
+
+                </div>
+
+            <?php } else { ?>
+
+                <form method="POST">
+
+                    <?= campoTokenFormulario() ?>
+
+                    <div class="perfil-acciones">
+
+                        <a href="gestionVuelos.php"
+                           class="btn btn-outline-secondary me-2">
+
+                            Cancelar
+
+                        </a>
+
+
+                        <button type="submit"
+                                class="btn btn-danger">
+
+                            <i class="bi bi-trash"></i>
+
+                            Eliminar
+
+                        </button>
+
+                    </div>
+
+                </form>
+
+            <?php } ?>
+
+        </section>
+
+    </main>
+
+
+    <?php include __DIR__ . "/../../includes/footer.php"; ?>
+
+
+    <script src="<?= htmlspecialchars(urlApp('js/bootstrap.bundle.min.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
 
 </body>
+
 </html>
 
 <?php

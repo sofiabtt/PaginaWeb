@@ -1,41 +1,99 @@
 <?php
+
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
 
-require_once __DIR__ . '/../../includes/verificarRol.php';
+require_once __DIR__ . "/../../includes/verificarRol.php";
 verificarRol('ceo');
 
-include "../../php/consultasCeos.php";
-include "../../php/consultasAerolineas.php";
-include "../../php/consultasVuelos.php";
+require_once __DIR__ . "/../../php/conexionBD.php";
+require_once __DIR__ . "/../../php/consultasCeos.php";
+require_once __DIR__ . "/../../php/consultasAerolineas.php";
+require_once __DIR__ . "/../../php/consultasVuelos.php";
 
+
+// VERIFICAR CEO
 
 verificarCeo();
 
 $codUsuario = obtenerCodCeo();
 
-$aerolinea = obtenerAerolineaPorCeo($conexion,$codUsuario);
 
+// OBTENER AEROLÍNEA
+
+$aerolinea = obtenerAerolineaPorCeo(
+    $conexion,
+    $codUsuario
+);
 
 if (!$aerolinea) {
 
-    echo "El CEO no tiene una aerolínea asignada.";
-    exit();
+    exit("El CEO no tiene una aerolínea asignada.");
 
 }
 
+$codAerolinea = (int) $aerolinea["codAerolinea"];
 
-$codAerolinea = $aerolinea["codAerolinea"];
+
+// OBTENER VUELO
 
 $codVuelo = obtenerCodVuelo();
 
-$vuelo = obtenerVuelo($conexion,$codVuelo,$codAerolinea);
+$vuelo = obtenerVuelo(
+    $conexion,
+    $codVuelo,
+    $codAerolinea
+);
+
+
+// DETERMINAR PÁGINA DE REGRESO
 
 $origen = $_GET["origen"] ?? "";
 
-require_once __DIR__ . '/../../php/conexionBD.php';
-?>
+$paginaVolver = $origen === "inactivas"
+    ? "vuelosInactivos.php"
+    : "gestionVuelos.php";
 
+
+// ESTADOS DEL VUELO
+
+$estadosVuelo = [
+
+    "disponible" => [
+        "bg-success",
+        "Disponible"
+    ],
+
+    "agotado" => [
+        "bg-warning text-dark",
+        "Agotado"
+    ],
+
+    "finalizado" => [
+        "bg-primary",
+        "Finalizado"
+    ],
+
+    "baja" => [
+        "bg-danger",
+        "Dado de baja"
+    ],
+
+    "no_disponible" => [
+        "bg-secondary",
+        "No disponible"
+    ]
+
+];
+
+if ($vuelo) {
+
+    $estado = $estadosVuelo[$vuelo["estadoVuelo"]]
+        ?? ["bg-secondary", "No disponible"];
+
+}
+
+?>
 
 <!DOCTYPE html>
 
@@ -45,18 +103,23 @@ require_once __DIR__ . '/../../php/conexionBD.php';
 
     <meta charset="UTF-8">
 
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
 
-    <title>
-        Nuvia - CEO
-    </title>
+    <title>Nuvia - Información del vuelo</title>
 
+    <link rel="stylesheet"
+          href="<?= htmlspecialchars(urlApp('css/bootstrap.min.css'), ENT_QUOTES, 'UTF-8') ?>">
 
-    <link rel="stylesheet" href="<?php echo htmlspecialchars(urlApp('css/bootstrap.min.css'), ENT_QUOTES, 'UTF-8'); ?>">
-    <link rel="stylesheet" href="<?php echo htmlspecialchars(urlApp('css/bootstrap-icons.css'), ENT_QUOTES, 'UTF-8'); ?>">
-    <link rel="stylesheet" href="<?php echo htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8'); ?>">
+    <link rel="stylesheet"
+          href="<?= htmlspecialchars(urlApp('css/bootstrap-icons.css'), ENT_QUOTES, 'UTF-8') ?>">
 
-    <link rel="icon" type="image/png" href="<?php echo htmlspecialchars(urlApp('imagenes/logo.png'), ENT_QUOTES, 'UTF-8'); ?>">
+    <link rel="stylesheet"
+          href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>">
+
+    <link rel="icon"
+          type="image/png"
+          href="<?= htmlspecialchars(urlApp('imagenes/logo.png'), ENT_QUOTES, 'UTF-8') ?>">
 
 </head>
 
@@ -64,6 +127,7 @@ require_once __DIR__ . '/../../php/conexionBD.php';
 <body class="nuvia-panel nuvia-navbar">
 
     <!-- NAVBAR -->
+
     <?php include __DIR__ . "/../includes/navbarCeo.php"; ?>
 
 
@@ -75,14 +139,11 @@ require_once __DIR__ . '/../../php/conexionBD.php';
 
             <div>
 
-                <h1>
-                    Información del vuelo
-                </h1>
+                <h1>Información del vuelo</h1>
 
             </div>
 
         </section>
-
 
 
         <!-- INFORMACIÓN -->
@@ -93,13 +154,9 @@ require_once __DIR__ . '/../../php/conexionBD.php';
 
                 <div class="p-4">
 
-
                     <h2 class="mb-4">
 
-                        Vuelo
-                        <?php
-                        echo $vuelo["codVuelo"];
-                        ?>
+                        Vuelo <?= (int) $vuelo["codVuelo"] ?>
 
                     </h2>
 
@@ -108,195 +165,141 @@ require_once __DIR__ . '/../../php/conexionBD.php';
 
                     <p>
 
-                        <strong>
-                            Estado:
-                        </strong>
+                        <strong>Estado:</strong>
 
+                        <span class="badge <?= htmlspecialchars($estado[0]) ?>">
 
-                        <?php if ($vuelo["activoVuelo"] == 1) { ?>
+                            <?= htmlspecialchars($estado[1]) ?>
 
-                            <span class="badge bg-success">
-                                Activo
-                            </span>
-
-                        <?php } else { ?>
-
-                            <span class="badge bg-danger">
-                                Dado de baja
-                            </span>
-
-                        <?php } ?>
+                        </span>
 
                     </p>
 
 
                     <!-- FECHA DE BAJA -->
 
-                    <?php if ($vuelo["activoVuelo"] == 0) { ?>
+                    <?php if (
+                        (int) $vuelo["activoVuelo"] === 0
+                        && !empty($vuelo["fechaEliminacion"])
+                    ) { ?>
 
                         <p>
 
-                            <strong>
-                                Fecha de baja:
-                            </strong>
+                            <strong>Fecha de baja:</strong>
 
-                            <?php
-
-                            echo date(
+                            <?= date(
                                 "d/m/Y H:i",
-                                strtotime(
-                                    $vuelo["fechaEliminacion"]
-                                )
-                            );
-
-                            ?>
+                                strtotime($vuelo["fechaEliminacion"])
+                            ) ?>
 
                         </p>
 
                     <?php } ?>
 
 
-
                     <!-- CÓDIGO -->
 
                     <p>
 
-                        <strong>
-                            Código del vuelo:
-                        </strong>
+                        <strong>Código del vuelo:</strong>
 
-                        <?php
-                        echo $vuelo["codVuelo"];
-                        ?>
+                        <?= (int) $vuelo["codVuelo"] ?>
 
                     </p>
-
 
 
                     <!-- ORIGEN -->
 
-                    <p>
+                    <p class="text-break">
 
-                        <strong>
-                            Origen:
-                        </strong>
+                        <strong>Origen:</strong>
 
-                        <?php
-                        echo htmlspecialchars(
-                            $vuelo["origenVuelo"]
-                        );
-                        ?>
+                        <?= htmlspecialchars(
+                            $vuelo["origenVuelo"],
+                            ENT_QUOTES,
+                            "UTF-8"
+                        ) ?>
 
                     </p>
-
 
 
                     <!-- DESTINO -->
 
-                    <p>
+                    <p class="text-break">
 
-                        <strong>
-                            Destino:
-                        </strong>
+                        <strong>Destino:</strong>
 
-                        <?php
-                        echo htmlspecialchars(
-                            $vuelo["destinoVuelo"]
-                        );
-                        ?>
+                        <?= htmlspecialchars(
+                            $vuelo["destinoVuelo"],
+                            ENT_QUOTES,
+                            "UTF-8"
+                        ) ?>
 
                     </p>
-
 
 
                     <!-- FECHA DE SALIDA -->
 
                     <p>
 
-                        <strong>
-                            Fecha de salida:
-                        </strong>
+                        <strong>Fecha de salida:</strong>
 
-                        <?php
-
-                        echo date(
+                        <?= date(
                             "d/m/Y",
-                            strtotime(
-                                $vuelo["fechaSalidaVuelo"]
-                            )
-                        );
-
-                        ?>
+                            strtotime($vuelo["fechaSalidaVuelo"])
+                        ) ?>
 
                     </p>
-
 
 
                     <!-- HORA DE SALIDA -->
 
                     <p>
 
-                        <strong>
-                            Hora de salida:
-                        </strong>
+                        <strong>Hora de salida:</strong>
 
-                        <?php
-                        echo htmlspecialchars(
-                            substr($vuelo["horaSalidaVuelo"], 0, 5)
-                        );
-                        ?>
+                        <?= htmlspecialchars(
+                            substr($vuelo["horaSalidaVuelo"], 0, 5),
+                            ENT_QUOTES,
+                            "UTF-8"
+                        ) ?>
 
                     </p>
-
 
 
                     <!-- PRECIO -->
 
                     <p>
 
-                        <strong>
-                            Precio:
-                        </strong>
+                        <strong>Precio:</strong>
 
-                        $
-
-                        <?php
-
-                        echo number_format(
+                        $<?= number_format(
                             $vuelo["precioVuelo"],
                             0,
                             ",",
                             "."
-                        );
-
-                        ?>
+                        ) ?>
 
                     </p>
-
 
 
                     <!-- ASIENTOS -->
 
                     <p>
 
-                        <strong>
-                            Asientos disponibles:
-                        </strong>
+                        <strong>Asientos disponibles:</strong>
 
-                        <?php
-                        echo $vuelo["asientosDisponibles"];
-                        ?>
+                        <?= (int) $vuelo["asientosDisponibles"] ?>
 
                     </p>
 
 
+                    <!-- VOLVER -->
 
                     <div class="mt-4">
 
-                        <a
-                            href="<?php echo ($origen == "inactivas") ? "vuelosInactivos.php" : "gestionVuelos.php"; ?>"
-                            class="btn btn-secondary"
-                        >
+                        <a href="<?= htmlspecialchars($paginaVolver) ?>"
+                           class="btn btn-secondary">
 
                             <i class="bi bi-arrow-left"></i>
 
@@ -306,26 +309,21 @@ require_once __DIR__ . '/../../php/conexionBD.php';
 
                     </div>
 
-
                 </div>
-
 
             <?php } else { ?>
 
-
                 <div class="alert alert-danger m-4">
 
-                    No se encontró el vuelo.
+                    No se encontró el vuelo o no pertenece
+                    a tu aerolínea.
 
                 </div>
 
-
                 <div class="m-4">
 
-                    <a
-                        href="<?php echo ($origen == "inactivas") ? "vuelosInactivos.php" : "gestionVuelos.php"; ?>"
-                        class="btn btn-secondary"
-                    >
+                    <a href="<?= htmlspecialchars($paginaVolver) ?>"
+                       class="btn btn-secondary">
 
                         <i class="bi bi-arrow-left"></i>
 
@@ -335,18 +333,24 @@ require_once __DIR__ . '/../../php/conexionBD.php';
 
                 </div>
 
-
             <?php } ?>
 
         </section>
 
-
     </main>
+
 
     <?php include __DIR__ . "/../../includes/footer.php"; ?>
 
-    <script src="<?php echo htmlspecialchars(urlApp('js/bootstrap.bundle.min.js'), ENT_QUOTES, 'UTF-8'); ?>"></script>
+
+    <script src="<?= htmlspecialchars(urlApp('js/bootstrap.bundle.min.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
 
 </body>
 
 </html>
+
+<?php
+
+$conexion->close();
+
+?>

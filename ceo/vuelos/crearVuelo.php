@@ -1,26 +1,26 @@
 <?php
+
 require_once __DIR__ . "/../../php/controlEnvios.php";
 controlarEnvioFormulario();
 
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
-require_once __DIR__ . '/../../php/formularios.php';
-prepararFormulario('ceo/vuelos/crearVuelo.php');
 
-require_once __DIR__ . '/../../includes/verificarRol.php';
+require_once __DIR__ . "/../../includes/verificarRol.php";
 verificarRol('ceo');
 
-include "../../php/consultasCeos.php";
-include "../../php/consultasAerolineas.php";
-include "../../php/consultasVuelos.php";
+require_once __DIR__ . "/../../php/formularios.php";
+prepararFormulario('ceo/vuelos/crearVuelo.php');
+
+require_once __DIR__ . "/../../php/conexionBD.php";
+require_once __DIR__ . "/../../php/consultasCeos.php";
+require_once __DIR__ . "/../../php/consultasAerolineas.php";
+require_once __DIR__ . "/../../php/consultasVuelos.php";
 
 
 // VERIFICAR CEO
 
 verificarCeo();
-
-
-// OBTENER CÓDIGO DEL CEO
 
 $codUsuario = obtenerCodCeo();
 
@@ -39,79 +39,209 @@ if (!$aerolinea) {
 
 }
 
-$codAerolinea = $aerolinea["codAerolinea"];
+$codAerolinea = (int) $aerolinea["codAerolinea"];
 
+
+// VALORES INICIALES
+
+$origen = "";
+$destino = "";
+$fecha = "";
+$hora = "";
+$precio = "";
+$asientos = "";
 
 $error = "";
+$errores = [];
 
 
-// CREAR VUELO
+// PROCESAR FORMULARIO
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    $origen = trim(($_POST["origen"] ?? ""));
-    $destino = trim(($_POST["destino"] ?? ""));
-    $fecha = ($_POST["fecha"] ?? "");
-    $hora = ($_POST["hora"] ?? "");
-    $precio = ($_POST["precio"] ?? "");
-    $asientos = ($_POST["asientos"] ?? "");
+    $origen = trim($_POST["origen"] ?? "");
+    $destino = trim($_POST["destino"] ?? "");
+    $fecha = trim($_POST["fecha"] ?? "");
+    $hora = trim($_POST["hora"] ?? "");
+    $precio = trim($_POST["precio"] ?? "");
+    $asientos = trim($_POST["asientos"] ?? "");
 
 
-    // VALIDACIONES
+    // VALIDAR ORIGEN
 
-    if (($error = erroresCampos([
-        'Origen' => validarAeropuerto($conexion, $origen),
-        'Destino' => validarAeropuerto($conexion, $destino),
-        'Salida' => validarSalidaVuelo($fecha, $hora),
-        'Precio' => validarPrecio($precio),
-        'Asientos' => validarEnteroPositivo($asientos)
-    ])) !== '') {
-        // Mostrar todos los campos inválidos.
-    } elseif ($origen == $destino) {
+    if ($origen === "") {
 
-        $error = "El origen y el destino no pueden ser iguales.";
+        $errores["origen"] =
+            "Seleccione el aeropuerto de origen.";
 
     } elseif (
-        strtotime($fecha) <
-        strtotime(date("Y-m-d"))
+        mb_strlen($origen) > 200
+        || validarAeropuerto($conexion, $origen) !== ""
     ) {
 
-        $error = "La fecha de salida no puede ser anterior a la fecha actual.";
+        $errores["origen"] =
+            "El aeropuerto de origen no es válido.";
 
-    } elseif ($precio <= 0) {
+    }
 
-        $error = "El precio debe ser mayor a 0.";
 
-    } elseif ($asientos <= 0) {
+    // VALIDAR DESTINO
 
-        $error = "La cantidad de asientos debe ser mayor a 0.";
+    if ($destino === "") {
+
+        $errores["destino"] =
+            "Seleccione el aeropuerto de destino.";
+
+    } elseif (
+        mb_strlen($destino) > 200
+        || validarAeropuerto($conexion, $destino) !== ""
+    ) {
+
+        $errores["destino"] =
+            "El aeropuerto de destino no es válido.";
+
+    }
+
+
+    // ORIGEN Y DESTINO DIFERENTES
+
+    if (
+        !isset($errores["origen"])
+        && !isset($errores["destino"])
+        && $origen === $destino
+    ) {
+
+        $errores["destino"] =
+            "El destino debe ser diferente del origen.";
+
+    }
+
+
+    // VALIDAR FECHA
+
+    if ($fecha === "") {
+
+        $errores["fecha"] =
+            "Ingrese la fecha de salida.";
+
+    } elseif (validarFecha($fecha) !== "") {
+
+        $errores["fecha"] =
+            "Ingrese una fecha válida.";
+
+    } elseif ($fecha < date("Y-m-d")) {
+
+        $errores["fecha"] =
+            "La fecha no puede ser anterior a la actual.";
+
+    }
+
+
+    // VALIDAR HORA
+
+    if ($hora === "") {
+
+        $errores["hora"] =
+            "Ingrese la hora de salida.";
+
+    } elseif (validarHora($hora) !== "") {
+
+        $errores["hora"] =
+            "Ingrese una hora válida.";
+
+    }
+
+
+    // VALIDAR FECHA Y HORA DE SALIDA
+
+    if (
+        !isset($errores["fecha"])
+        && !isset($errores["hora"])
+        && validarSalidaVuelo($fecha, $hora) !== ""
+    ) {
+
+        $errores["hora"] =
+            "La fecha y hora de salida deben ser futuras.";
+
+    }
+
+
+    // VALIDAR PRECIO
+
+    if ($precio === "") {
+
+        $errores["precio"] =
+            "Ingrese el precio del vuelo.";
+
+    } elseif (validarPrecio($precio) !== "") {
+
+        $errores["precio"] =
+            "Ingrese un precio entero mayor a 0.";
+
+    } elseif ((float) $precio > 9999999) {
+
+        $errores["precio"] =
+            "El precio no puede superar los $9.999.999.";
+
+    }
+
+
+    // VALIDAR ASIENTOS
+
+    if ($asientos === "") {
+
+        $errores["asientos"] =
+            "Ingrese la cantidad de asientos disponibles.";
+
+    } elseif (
+        validarEnteroPositivo($asientos) !== ""
+        || (float) $asientos > 2147483647
+    ) {
+
+        $errores["asientos"] =
+            "Ingrese una cantidad entera de asientos mayor a 0.";
 
     }
 
 
     // GUARDAR VUELO
 
-    if (empty($error)) {
+    if (empty($errores)) {
 
-        if (
-            crearVuelo(
+        try {
+
+            $creado = crearVuelo(
                 $conexion,
                 $codAerolinea,
                 $origen,
                 $destino,
                 $fecha,
                 $hora,
-                $precio,
-                $asientos
-            )
-        ) {
+                (int) $precio,
+                (int) $asientos
+            );
 
-            header("Location: gestionVuelos.php?mensaje=creado");
-            exit();
+            if ($creado) {
 
-        } else {
+                header(
+                    "Location: gestionVuelos.php?mensaje=creado",
+                    true,
+                    303
+                );
 
-            $error = "No se pudo crear el vuelo.";
+                exit();
+
+            }
+
+            $error =
+                "No se pudo crear el vuelo. Verifique los datos e inténtelo nuevamente.";
+
+        } catch (Throwable $e) {
+
+            error_log($e->getMessage());
+
+            $error =
+                "Ocurrió un error al crear el vuelo. Inténtelo nuevamente.";
 
         }
 
@@ -120,58 +250,80 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 }
 
 
-// OBTENER AEROPUERTOS
+// CONSERVAR VALORES Y ERRORES
+
+extract(
+    terminarFormulario(
+        'ceo/vuelos/crearVuelo.php',
+        [
+            "origen" => mb_substr($origen, 0, 200),
+            "destino" => mb_substr($destino, 0, 200),
+            "fecha" => mb_substr($fecha, 0, 10),
+            "hora" => mb_substr($hora, 0, 5),
+            "precio" => mb_substr($precio, 0, 10),
+            "asientos" => mb_substr($asientos, 0, 10),
+            "errores" => $errores,
+            "error" => $error
+        ],
+        []
+    ),
+    EXTR_OVERWRITE
+);
+
+
+// OBTENER AEROPUERTOS UNA SOLA VEZ
 
 $consultaAeropuertos = obtenerAeropuertos($conexion);
-
-$consultaAeropuertosDestino = obtenerAeropuertos($conexion);
-
 
 if (!$consultaAeropuertos) {
 
     error_log($conexion->error);
+
     exit("No se pudieron cargar los aeropuertos.");
 
 }
 
-require_once __DIR__ . '/../../php/conexionBD.php';
-// PRG: recuperar sólo presentación y valores no sensibles.
-extract(terminarFormulario('ceo/vuelos/crearVuelo.php', [
-    'error' => $error ?? ''
-], ['origen', 'destino', 'fecha', 'hora', 'precio', 'asientos']), EXTR_OVERWRITE);
+$aeropuertos = $consultaAeropuertos->fetch_all(
+    MYSQLI_ASSOC
+);
 
+$consultaAeropuertos->free();
 
 ?>
 
-
 <!DOCTYPE html>
+
 <html lang="es">
 
 <head>
 
     <meta charset="UTF-8">
 
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
 
     <title>Nuvia - CEO</title>
 
-    <link rel="icon" href="<?= htmlspecialchars(urlApp('imagenes/logo.png'), ENT_QUOTES, 'UTF-8') ?>" type="image/png">
+    <link rel="icon"
+          href="<?= htmlspecialchars(urlApp('imagenes/logo.png'), ENT_QUOTES, 'UTF-8') ?>"
+          type="image/png">
 
-    <!-- Bootstrap -->
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/bootstrap.min.css'), ENT_QUOTES, 'UTF-8') ?>">
+    <link rel="stylesheet"
+          href="<?= htmlspecialchars(urlApp('css/bootstrap.min.css'), ENT_QUOTES, 'UTF-8') ?>">
 
-    <!-- Bootstrap Icons -->
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/bootstrap-icons.css'), ENT_QUOTES, 'UTF-8') ?>">
+    <link rel="stylesheet"
+          href="<?= htmlspecialchars(urlApp('css/bootstrap-icons.css'), ENT_QUOTES, 'UTF-8') ?>">
 
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>">
+    <link rel="stylesheet"
+          href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>">
+
 </head>
 
 
 <body class="nuvia-panel nuvia-navbar">
 
-    <!-- NAVBAR -->
+    <?php include __DIR__ . "/../includes/navbarCeo.php"; ?>
 
-    <?php include __DIR__ . "/../includes/navbarCeo.php"; ?> 
 
     <main class="contenido-admin">
 
@@ -179,9 +331,7 @@ extract(terminarFormulario('ceo/vuelos/crearVuelo.php', [
 
         <section class="bienvenida-admin">
 
-            <h1>
-                Crear vuelo
-            </h1>
+            <h1>Crear vuelo</h1>
 
             <p>
                 Completa los datos del nuevo vuelo de tu aerolínea.
@@ -194,35 +344,35 @@ extract(terminarFormulario('ceo/vuelos/crearVuelo.php', [
 
         <section class="perfil-card">
 
-            <?php if (!empty($error)) { ?>
+            <?php if ($error !== "") { ?>
 
                 <div class="alert alert-danger" role="alert">
 
-                    <?php
-                    echo htmlspecialchars($error);
-                    ?>
+                    <?= htmlspecialchars(
+                        $error,
+                        ENT_QUOTES,
+                        "UTF-8"
+                    ) ?>
 
                 </div>
 
             <?php } ?>
 
 
-            <form method="POST">
+            <form method="POST" novalidate>
+
                 <?= campoTokenFormulario() ?>
+
 
                 <!-- ORIGEN Y DESTINO -->
 
                 <div class="perfil-campos">
 
-
                     <!-- ORIGEN -->
 
                     <div>
 
-                        <label
-                            for="origen"
-                            class="form-label"
-                        >
+                        <label for="origen" class="form-label">
                             Origen
                         </label>
 
@@ -231,7 +381,7 @@ extract(terminarFormulario('ceo/vuelos/crearVuelo.php', [
                             <i class="bi bi-geo-alt"></i>
 
                             <select
-                                class="form-select"
+                                class="form-select <?= isset($errores["origen"]) ? "is-invalid" : "" ?>"
                                 id="origen"
                                 name="origen"
                                 style="padding-left: 50px;"
@@ -242,83 +392,63 @@ extract(terminarFormulario('ceo/vuelos/crearVuelo.php', [
                                     Seleccione el aeropuerto de origen
                                 </option>
 
+                                <?php foreach ($aeropuertos as $aeropuerto) { ?>
 
-                                <?php
+                                    <?php
 
-                                while (
-                                    $aeropuerto =
-                                    $consultaAeropuertos->fetch_assoc()
-                                ) {
+                                    $valorAeropuerto =
+                                        $aeropuerto["nombreCiudad"]
+                                        . " - "
+                                        . $aeropuerto["codigoIATA"]
+                                        . " - "
+                                        . $aeropuerto["nombreAeropuerto"];
 
-                                ?>
+                                    $textoAeropuerto =
+                                        $aeropuerto["nombreCiudad"]
+                                        . " ("
+                                        . $aeropuerto["codigoIATA"]
+                                        . ") - "
+                                        . $aeropuerto["nombrePais"];
+
+                                    ?>
 
                                     <option
-                                        value="<?php
-                                            echo htmlspecialchars(
-                                                $aeropuerto["nombreCiudad"]
-                                                . " - "
-                                                . $aeropuerto["codigoIATA"]
-                                                . " - "
-                                                . $aeropuerto["nombreAeropuerto"]
-                                            );
-                                        ?>"
-                                        <?php
-
-                                        $valorAeropuerto =
-                                            $aeropuerto["nombreCiudad"]
-                                            . " - "
-                                            . $aeropuerto["codigoIATA"]
-                                            . " - "
-                                            . $aeropuerto["nombreAeropuerto"];
-
-                                        if (
-                                            isset($_POST["origen"]) &&
-                                            ($_POST["origen"] ?? "") == $valorAeropuerto
-                                        ) {
-
-                                            echo "selected";
-
-                                        }
-
-                                        ?>
+                                        value="<?= htmlspecialchars($valorAeropuerto, ENT_QUOTES, 'UTF-8') ?>"
+                                        <?= $origen === $valorAeropuerto ? "selected" : "" ?>
                                     >
 
-                                        <?php
-
-                                        echo htmlspecialchars(
-                                            $aeropuerto["nombreCiudad"]
-                                            . " ("
-                                            . $aeropuerto["codigoIATA"]
-                                            . ") - "
-                                            . $aeropuerto["nombrePais"]
-                                        );
-
-                                        ?>
+                                        <?= htmlspecialchars(
+                                            $textoAeropuerto,
+                                            ENT_QUOTES,
+                                            "UTF-8"
+                                        ) ?>
 
                                     </option>
 
-                                <?php
-
-                                }
-
-                                ?>
+                                <?php } ?>
 
                             </select>
 
                         </div>
 
-                    </div>
+                        <?php if (isset($errores["origen"])) { ?>
 
+                            <div class="text-danger small mt-1">
+
+                                <?= htmlspecialchars($errores["origen"]) ?>
+
+                            </div>
+
+                        <?php } ?>
+
+                    </div>
 
 
                     <!-- DESTINO -->
 
                     <div>
 
-                        <label
-                            for="destino"
-                            class="form-label"
-                        >
+                        <label for="destino" class="form-label">
                             Destino
                         </label>
 
@@ -327,7 +457,7 @@ extract(terminarFormulario('ceo/vuelos/crearVuelo.php', [
                             <i class="bi bi-geo-alt-fill"></i>
 
                             <select
-                                class="form-select"
+                                class="form-select <?= isset($errores["destino"]) ? "is-invalid" : "" ?>"
                                 id="destino"
                                 name="destino"
                                 style="padding-left: 50px;"
@@ -338,123 +468,70 @@ extract(terminarFormulario('ceo/vuelos/crearVuelo.php', [
                                     Seleccione el aeropuerto de destino
                                 </option>
 
+                                <?php foreach ($aeropuertos as $aeropuerto) { ?>
 
-                                <?php
+                                    <?php
 
-                                $consultaAeropuertosDestino =
-                                    $conexion->query("
-                                        SELECT
-                                            a.codigoIATA,
-                                            a.nombreAeropuerto,
-                                            c.nombreCiudad,
-                                            p.nombrePais
+                                    $valorAeropuerto =
+                                        $aeropuerto["nombreCiudad"]
+                                        . " - "
+                                        . $aeropuerto["codigoIATA"]
+                                        . " - "
+                                        . $aeropuerto["nombreAeropuerto"];
 
-                                        FROM aeropuertos a
+                                    $textoAeropuerto =
+                                        $aeropuerto["nombreCiudad"]
+                                        . " ("
+                                        . $aeropuerto["codigoIATA"]
+                                        . ") - "
+                                        . $aeropuerto["nombrePais"];
 
-                                        INNER JOIN ciudades c
-                                            ON a.codCiudad = c.codCiudad
-
-                                        INNER JOIN paises p
-                                            ON c.codPais = p.codPais
-
-                                        ORDER BY
-                                            p.nombrePais,
-                                            c.nombreCiudad
-                                    ");
-
-
-                                if (!$consultaAeropuertosDestino) {
-
-                                    error_log($conexion->error);
-                                    exit("No se pudieron cargar los aeropuertos.");
-
-                                }
-
-
-                                while (
-                                    $aeropuerto =
-                                    $consultaAeropuertosDestino->fetch_assoc()
-                                ) {
-
-                                ?>
+                                    ?>
 
                                     <option
-                                        value="<?php
-                                            echo htmlspecialchars(
-                                                $aeropuerto["nombreCiudad"]
-                                                . " - "
-                                                . $aeropuerto["codigoIATA"]
-                                                . " - "
-                                                . $aeropuerto["nombreAeropuerto"]
-                                            );
-                                        ?>"
-                                        <?php
-
-                                        $valorAeropuerto =
-                                            $aeropuerto["nombreCiudad"]
-                                            . " - "
-                                            . $aeropuerto["codigoIATA"]
-                                            . " - "
-                                            . $aeropuerto["nombreAeropuerto"];
-
-                                        if (
-                                            isset($_POST["destino"]) &&
-                                            ($_POST["destino"] ?? "") == $valorAeropuerto
-                                        ) {
-
-                                            echo "selected";
-
-                                        }
-
-                                        ?>
+                                        value="<?= htmlspecialchars($valorAeropuerto, ENT_QUOTES, 'UTF-8') ?>"
+                                        <?= $destino === $valorAeropuerto ? "selected" : "" ?>
                                     >
 
-                                        <?php
-
-                                        echo htmlspecialchars(
-                                            $aeropuerto["nombreCiudad"]
-                                            . " ("
-                                            . $aeropuerto["codigoIATA"]
-                                            . ") - "
-                                            . $aeropuerto["nombrePais"]
-                                        );
-
-                                        ?>
+                                        <?= htmlspecialchars(
+                                            $textoAeropuerto,
+                                            ENT_QUOTES,
+                                            "UTF-8"
+                                        ) ?>
 
                                     </option>
 
-                                <?php
-
-                                }
-
-                                ?>
+                                <?php } ?>
 
                             </select>
 
                         </div>
 
-                    </div>
+                        <?php if (isset($errores["destino"])) { ?>
 
+                            <div class="text-danger small mt-1">
+
+                                <?= htmlspecialchars($errores["destino"]) ?>
+
+                            </div>
+
+                        <?php } ?>
+
+                    </div>
 
                 </div>
 
 
                 <!-- FECHA Y HORA -->
 
-                <div
-                    class="perfil-campos"
-                    style="margin-top: 25px;"
-                >
-
+                <div class="perfil-campos"
+                     style="margin-top: 25px;">
 
                     <!-- FECHA -->
 
                     <div>
 
-                        <label
-                            for="fecha"
-                            class="form-label"
-                        >
+                        <label for="fecha" class="form-label">
                             Fecha de salida
                         </label>
 
@@ -462,31 +539,37 @@ extract(terminarFormulario('ceo/vuelos/crearVuelo.php', [
 
                             <i class="bi bi-calendar"></i>
 
-                            <input max="9999-12-31" min="<?= date('Y-m-d') ?>"
-                            type="date"
-                            class="form-control"
-                            id="fecha"
-                            name="fecha"
-                            placeholder="Seleccioná fecha"
-                            value="<?= htmlspecialchars($_POST['fecha'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-
-                            required
-                        >
+                            <input
+                                type="date"
+                                class="form-control <?= isset($errores["fecha"]) ? "is-invalid" : "" ?>"
+                                id="fecha"
+                                name="fecha"
+                                min="<?= date('Y-m-d') ?>"
+                                max="9999-12-31"
+                                value="<?= htmlspecialchars($fecha, ENT_QUOTES, 'UTF-8') ?>"
+                                required
+                            >
 
                         </div>
 
-                    </div>
+                        <?php if (isset($errores["fecha"])) { ?>
 
+                            <div class="text-danger small mt-1">
+
+                                <?= htmlspecialchars($errores["fecha"]) ?>
+
+                            </div>
+
+                        <?php } ?>
+
+                    </div>
 
 
                     <!-- HORA -->
 
                     <div>
 
-                        <label
-                            for="hora"
-                            class="form-label"
-                        >
+                        <label for="hora" class="form-label">
                             Hora de salida
                         </label>
 
@@ -496,41 +579,40 @@ extract(terminarFormulario('ceo/vuelos/crearVuelo.php', [
 
                             <input
                                 type="time"
-                                class="form-control"
+                                class="form-control <?= isset($errores["hora"]) ? "is-invalid" : "" ?>"
                                 id="hora"
                                 name="hora"
-                                value="<?php
-                                    echo isset($_POST["hora"])
-                                        ? htmlspecialchars(($_POST["hora"] ?? ""))
-                                        : "";
-                                ?>"
+                                value="<?= htmlspecialchars($hora, ENT_QUOTES, 'UTF-8') ?>"
                                 required
                             >
 
                         </div>
 
-                    </div>
+                        <?php if (isset($errores["hora"])) { ?>
 
+                            <div class="text-danger small mt-1">
+
+                                <?= htmlspecialchars($errores["hora"]) ?>
+
+                            </div>
+
+                        <?php } ?>
+
+                    </div>
 
                 </div>
 
 
                 <!-- PRECIO Y ASIENTOS -->
 
-                <div
-                    class="perfil-campos"
-                    style="margin-top: 25px;"
-                >
-
+                <div class="perfil-campos"
+                     style="margin-top: 25px;">
 
                     <!-- PRECIO -->
 
                     <div>
 
-                        <label
-                            for="precio"
-                            class="form-label"
-                        >
+                        <label for="precio" class="form-label">
                             Precio
                         </label>
 
@@ -538,36 +620,39 @@ extract(terminarFormulario('ceo/vuelos/crearVuelo.php', [
 
                             <i class="bi bi-currency-dollar"></i>
 
-                            <input max="9999999999"
+                            <input
                                 type="number"
-                                class="form-control"
+                                class="form-control <?= isset($errores["precio"]) ? "is-invalid" : "" ?>"
                                 id="precio"
                                 name="precio"
                                 min="1"
+                                max="9999999"
                                 step="1"
                                 placeholder="Ej. 50000"
-                                value="<?php
-                                    echo isset($_POST["precio"])
-                                        ? htmlspecialchars(($_POST["precio"] ?? ""))
-                                        : "";
-                                ?>"
+                                value="<?= htmlspecialchars($precio, ENT_QUOTES, 'UTF-8') ?>"
                                 required
                             >
 
                         </div>
 
-                    </div>
+                        <?php if (isset($errores["precio"])) { ?>
 
+                            <div class="text-danger small mt-1">
+
+                                <?= htmlspecialchars($errores["precio"]) ?>
+
+                            </div>
+
+                        <?php } ?>
+
+                    </div>
 
 
                     <!-- ASIENTOS -->
 
                     <div>
 
-                        <label
-                            for="asientos"
-                            class="form-label"
-                        >
+                        <label for="asientos" class="form-label">
                             Asientos disponibles
                         </label>
 
@@ -575,26 +660,32 @@ extract(terminarFormulario('ceo/vuelos/crearVuelo.php', [
 
                             <i class="bi bi-person"></i>
 
-                            <input max="2147483647"
+                            <input
                                 type="number"
-                                class="form-control"
+                                class="form-control <?= isset($errores["asientos"]) ? "is-invalid" : "" ?>"
                                 id="asientos"
                                 name="asientos"
                                 min="1"
+                                max="2147483647"
                                 step="1"
                                 placeholder="Ej. 150"
-                                value="<?php
-                                    echo isset($_POST["asientos"])
-                                        ? htmlspecialchars(($_POST["asientos"] ?? ""))
-                                        : "";
-                                ?>"
+                                value="<?= htmlspecialchars($asientos, ENT_QUOTES, 'UTF-8') ?>"
                                 required
                             >
 
                         </div>
 
-                    </div>
+                        <?php if (isset($errores["asientos"])) { ?>
 
+                            <div class="text-danger small mt-1">
+
+                                <?= htmlspecialchars($errores["asientos"]) ?>
+
+                            </div>
+
+                        <?php } ?>
+
+                    </div>
 
                 </div>
 
@@ -603,19 +694,15 @@ extract(terminarFormulario('ceo/vuelos/crearVuelo.php', [
 
                 <div class="perfil-acciones">
 
+                    <a href="gestionVuelos.php"
+                       class="btn btn-outline-secondary me-2">
 
-                    <a
-                        href="gestionVuelos.php"
-                        class="btn btn-outline-secondary me-2"
-                    >
                         Cancelar
+
                     </a>
 
-
-                    <button
-                        type="submit"
-                        class="btn btn-primary"
-                    >
+                    <button type="submit"
+                            class="btn btn-primary">
 
                         <i class="bi bi-plus-lg"></i>
 
@@ -631,9 +718,12 @@ extract(terminarFormulario('ceo/vuelos/crearVuelo.php', [
 
     </main>
 
+
     <?php include __DIR__ . "/../../includes/footer.php"; ?>
 
+
     <script src="<?= htmlspecialchars(urlApp('js/bootstrap.bundle.min.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
+
 </body>
 
-</html> 
+</html>

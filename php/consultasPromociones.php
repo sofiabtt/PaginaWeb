@@ -278,10 +278,14 @@ function cantidadPromocionesPorAerolinea(
     $consulta = $conexion->prepare("
         SELECT COUNT(*) AS cantidad
 
-        FROM promociones
+        FROM promociones p
 
-        WHERE codAerolinea = ?
-          AND activoPromocion = 1
+        INNER JOIN aerolineas a
+            ON p.codAerolinea = a.codAerolinea
+
+        WHERE p.codAerolinea = ?
+          AND p.activoPromocion = 1
+          AND a.activoAerolinea = 1
     ");
 
     $consulta->bind_param(
@@ -289,11 +293,19 @@ function cantidadPromocionesPorAerolinea(
         $codAerolinea
     );
 
-    $consulta->execute();
+    try {
 
-    $resultado = $consulta->get_result();
+        $consulta->execute();
 
-    return $resultado->fetch_assoc()["cantidad"];
+        $resultado = $consulta->get_result();
+
+        return (int) $resultado->fetch_assoc()["cantidad"];
+
+    } finally {
+
+        $consulta->close();
+
+    }
 }
 
 
@@ -307,11 +319,15 @@ function cantidadPromocionesPendientesPorAerolinea(
     $consulta = $conexion->prepare("
         SELECT COUNT(*) AS cantidad
 
-        FROM promociones
+        FROM promociones p
 
-        WHERE codAerolinea = ?
-          AND estadoPromocion = 'Pendiente'
-          AND activoPromocion = 1
+        INNER JOIN aerolineas a
+            ON p.codAerolinea = a.codAerolinea
+
+        WHERE p.codAerolinea = ?
+          AND p.estadoPromocion = 'Pendiente'
+          AND p.activoPromocion = 1
+          AND a.activoAerolinea = 1
     ");
 
     $consulta->bind_param(
@@ -319,13 +335,20 @@ function cantidadPromocionesPendientesPorAerolinea(
         $codAerolinea
     );
 
-    $consulta->execute();
+    try {
 
-    $resultado = $consulta->get_result();
+        $consulta->execute();
 
-    return $resultado->fetch_assoc()["cantidad"];
+        $resultado = $consulta->get_result();
+
+        return (int) $resultado->fetch_assoc()["cantidad"];
+
+    } finally {
+
+        $consulta->close();
+
+    }
 }
-
 
 // OBTENER EL MAYOR DESCUENTO APROBADO DE UNA AEROLÍNEA
 
