@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('usuario');
 
@@ -242,4 +244,3 @@ $precioFinal = calcularImporteReserva($vuelo["precioVuelo"], $descuento);
     <script src="../../js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
-

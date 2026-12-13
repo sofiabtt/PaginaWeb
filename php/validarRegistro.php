@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . "/controlEnvios.php";
+exigirPostCsrf();
 controlarEnvioFormulario();
 
 require_once __DIR__ . "/../php/validaciones.php";
@@ -17,6 +18,14 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once __DIR__ . '/conexionBD.php';
 
 
+function errorRegistro(string $error, string $gmail): void {
+    require_once __DIR__ . '/formularios.php';
+    $_POST['gmail'] = mb_strlen($gmail) <= 100 ? $gmail : '';
+    guardarFormulario('registro.php', ['error' => $error], ['gmail']);
+    header('Location: ../registro.php', true, 303);
+    exit;
+}
+
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     $gmail = isset($_POST["gmail"]) && is_string($_POST["gmail"])
@@ -30,7 +39,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     if (empty($gmail)) {
 
-        header("Location: ../registro.php?error=correo_vacio");
+        errorRegistro('correo_vacio', $gmail);
+
+
 
         exit();
 
@@ -43,11 +54,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     if (validarEmail($gmail) !== "") {
 
-        header(
-            "Location: ../registro.php"
-            . "?error=correo_invalido"
-            . "&gmail=" . urlencode(mb_substr($gmail, 0, 100))
-        );
+        errorRegistro('correo_invalido', $gmail);
 
         exit();
 
@@ -84,11 +91,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $consulta->close();
         $conexion->close();
 
-        header(
-            "Location: ../registro.php"
-            . "?error=usuario_existente"
-            . "&gmail=" . urlencode(mb_substr($gmail, 0, 100))
-        );
+        errorRegistro('usuario_existente', $gmail);
 
         exit();
 
@@ -110,7 +113,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     // IR A DATOS PERSONALES
     // =========================
 
-    header("Location: ../registroDatosPersonales.php");
+    header("Location: ../registroDatosPersonales.php", true, 303);
 
     exit();
 

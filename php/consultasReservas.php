@@ -483,6 +483,10 @@ function crearReserva(
             $vuelo["precioVuelo"], $descuento, $cantidadPasajeros
         );
 
+        if ($precioFinal > 99999999.99) {
+            throw new RuntimeException('El importe total de la reserva supera el máximo permitido.');
+        }
+
         $estado = "pendiente de pago";
 
 

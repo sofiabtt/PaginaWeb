@@ -346,7 +346,7 @@ function buscarVuelosUsuario($conexion, $origen, $destino, $fecha)
             WHERE v.activoVuelo = 1
               AND a.activoAerolinea = 1
               AND v.asientosDisponibles > 0
-              AND v.fechaSalidaVuelo >= CURDATE()";
+              AND TIMESTAMP(v.fechaSalidaVuelo, v.horaSalidaVuelo) > NOW()";
 
     $tipos = "";
     $valores = [];
@@ -442,7 +442,7 @@ function obtenerVueloUsuario($conexion, $codVuelo)
           AND v.activoVuelo = 1
           AND a.activoAerolinea = 1
           AND v.asientosDisponibles > 0
-          AND v.fechaSalidaVuelo >= CURDATE()
+          AND TIMESTAMP(v.fechaSalidaVuelo, v.horaSalidaVuelo) > NOW()
 
         LIMIT 1
     ");

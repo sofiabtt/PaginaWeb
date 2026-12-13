@@ -50,36 +50,6 @@ function obtenerCeo($conexion, $codUsuario)
 }
 
 
-// OBTENER CEO POR TOKEN
-
-function obtenerCeoPorToken($conexion, $token)
-{
-    $consulta = "SELECT
-                        codUsuario,
-                        nombreUsuario,
-                        emailUsuario,
-                        tokenVerificacion,
-                        fechaVerificacion
-                 FROM usuarios
-                 WHERE tokenVerificacion = ?
-                 AND tipoUsuario = 'ceo'
-                 AND activoUsuario = 1";
-
-    $stmt = $conexion->prepare($consulta);
-
-    $stmt->bind_param(
-        "s",
-        $token
-    );
-
-    $stmt->execute();
-
-    $resultado = $stmt->get_result();
-
-    return $resultado->fetch_assoc();
-}
-
-
 // VERIFICAR SI EXISTE UN EMAIL
 
 function emailExiste($conexion, $email)
@@ -158,22 +128,25 @@ function crearCeo(
 function crearClaveCeo($conexion, $codUsuario, $claveHash)
 {
     exigirPostCsrf();
+    $huella = $_SESSION['autorizacionesCuenta']['claveCeo']['huella'] ?? '';
     $consulta = "UPDATE usuarios
                  SET claveUsuario = ?,
                      verificado = 1,
                      tokenVerificacion = NULL,
                      fechaVerificacion = NULL
-                 WHERE codUsuario = ?";
+                 WHERE codUsuario = ? AND tipoUsuario = 'ceo' AND activoUsuario = 1
+                   AND fechaVerificacion > NOW() AND SHA2(tokenVerificacion, 256) = ?";
 
     $stmt = $conexion->prepare($consulta);
 
     $stmt->bind_param(
-        "si",
+        "sis",
         $claveHash,
-        $codUsuario
+        $codUsuario,
+        $huella
     );
 
-    return $stmt->execute();
+    return $stmt->execute() && $stmt->affected_rows === 1;
 }
 
 
@@ -182,53 +155,97 @@ function crearClaveCeo($conexion, $codUsuario, $claveHash)
 function eliminarCeo($conexion, $codUsuario)
 {
     exigirPostCsrf();
-    // Desvincular CEO de la aerolínea
 
-    $consulta = "UPDATE aerolineas
-                 SET codUsuario = NULL
-                 WHERE codUsuario = ?";
+    $conexion->begin_transaction();
 
-    $stmt = $conexion->prepare($consulta);
+    try {
 
-    $stmt->bind_param(
-        "i",
-        $codUsuario
-    );
+        // DAR DE BAJA AL CEO
 
-    if (!$stmt->execute()) {
+        $consulta = "UPDATE usuarios
+                     SET activoUsuario = 0,
+                         fechaEliminacion = NOW(),
+                         tokenVerificacion = NULL,
+                         fechaVerificacion = NULL,
+                         tokenRecuperacion = NULL,
+                         expiracionTokenRecuperacion = NULL
+                     WHERE codUsuario = ?
+                     AND tipoUsuario = 'ceo'
+                     AND activoUsuario = 1";
+
+        $stmt = $conexion->prepare($consulta);
+
+        $stmt->bind_param(
+            "i",
+            $codUsuario
+        );
+
+        $resultado = $stmt->execute()
+            && $stmt->affected_rows === 1;
+
+        $stmt->close();
+
+        if (!$resultado) {
+
+            throw new \RuntimeException(
+                "El CEO no existe o ya fue eliminado."
+            );
+
+        }
+
+        // DESVINCULAR CEO DE LA AEROLÍNEA
+
+        $consulta = "UPDATE aerolineas
+                     SET codUsuario = NULL
+                     WHERE codUsuario = ?";
+
+        $stmt = $conexion->prepare($consulta);
+
+        $stmt->bind_param(
+            "i",
+            $codUsuario
+        );
+
+        $resultado = $stmt->execute();
+
+        $stmt->close();
+
+        if (!$resultado) {
+
+            throw new \RuntimeException(
+                "No se pudo desvincular la aerolínea."
+            );
+
+        }
+
+        $conexion->commit();
+
+        return true;
+
+    } catch (\Throwable $e) {
+
+        $conexion->rollback();
+
+        error_log($e->getMessage());
+
         return false;
+
     }
 
-
-    // Dar de baja al CEO
-
-    $consulta = "UPDATE usuarios
-                 SET activoUsuario = 0,
-                     fechaEliminacion = NOW()
-                 WHERE codUsuario = ?
-                 AND tipoUsuario = 'ceo'";
-
-    $stmt = $conexion->prepare($consulta);
-
-    $stmt->bind_param(
-        "i",
-        $codUsuario
-    );
-
-    return $stmt->execute();
 }
 
-// CANTIDAD DE CEOs
+// CANTIDAD DE CEOs ACTIVOS
 
 function cantidadCeos($conexion)
 {
     $consulta = "SELECT COUNT(*) AS cantidad
                  FROM usuarios
-                 WHERE tipoUsuario = 'ceo'";
+                 WHERE tipoUsuario = 'ceo'
+                 AND activoUsuario = 1";
 
     $resultado = $conexion->query($consulta);
 
-    return $resultado->fetch_assoc()["cantidad"];
+    return (int) $resultado->fetch_assoc()["cantidad"];
 }
 
 // VERIFICAR QUE SEA CEO

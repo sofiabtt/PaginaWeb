@@ -1,101 +1,76 @@
 <?php
+
 require_once __DIR__ . "/../../php/controlEnvios.php";
 controlarEnvioFormulario();
 
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
 
+require_once __DIR__ . "/../../php/formularios.php";
+prepararFormulario('admin/ceos/crearClave.php');
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-include "../../php/conexionBD.php";
-include "../../php/consultasCeos.php";
+require_once __DIR__ . "/../../php/conexionBD.php";
+require_once __DIR__ . "/../../php/consultasCeos.php";
+require_once __DIR__ . "/../../php/enlacesCuenta.php";
 
-// COMPROBAR QUE HAYA TOKEN
+$ceo = autorizarEnlaceCuenta(
+    $conexion,
+    'claveCeo',
+    'admin/ceos/crearClave.php'
+);
 
-if (!isset($_GET["token"]) && !isset($_POST["token"])) {
+$error = "";
+$errorNuevaClave = "";
+$errorRepetirClave = "";
 
-    echo "Enlace inválido.";
+if (!$ceo) {
 
-    exit();
-
-}
-
-// Tomamos el token de la URL o del formulario
-
-$token = $_GET["token"] ?? $_POST["token"];
-
-
-// BUSCAR EL CEO
-
-$ceo = obtenerCeoPorToken($conexion, $token);
-
-if ($ceo === null) {
-
-    echo "El enlace no es válido o ya fue utilizado.";
-
-    exit();
-
-}
-
-// COMPROBAR VENCIMIENTO
-
-if (
-    empty($ceo["fechaVerificacion"]) ||
-    strtotime($ceo["fechaVerificacion"]) < time()
-) {
-
-    echo "El enlace ha vencido. Solicite al administrador un nuevo enlace.";
-
-    exit();
+    $error = "El enlace no es válido, ha vencido o ya fue utilizado.";
 
 }
 
 // GUARDAR NUEVA CONTRASEÑA
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+if ($_SERVER["REQUEST_METHOD"] === "POST" && $ceo) {
 
-    $nuevaClave = $_POST["nuevaClave"];
+    $nuevaClave = $_POST["nuevaClave"] ?? "";
+    $repetirClave = $_POST["repetirClave"] ?? "";
 
-    $repetirClave = $_POST["repetirClave"];
+    // VALIDAR NUEVA CONTRASEÑA
 
-    // Comprobar que no estén vacías
+    $errorNuevaClave = validarContrasena($nuevaClave);
+
+    // VALIDAR CONFIRMACIÓN
+
+    if ($repetirClave === "") {
+
+        $errorRepetirClave = "Debe repetir la contraseña.";
+
+    } elseif (strlen($repetirClave) > 72) {
+
+        $errorRepetirClave = "La contraseña no puede superar los 72 bytes.";
+
+    } elseif ($nuevaClave !== $repetirClave) {
+
+        $errorRepetirClave = "Las contraseñas no coinciden.";
+
+    }
+
+    // CONTINUAR SI NO HAY ERRORES
 
     if (
-        empty($nuevaClave) ||
-        empty($repetirClave)
+        $errorNuevaClave === ""
+        && $errorRepetirClave === ""
     ) {
-
-        $error = "Debe completar ambos campos.";
-
-    }
-
-    // Comprobar que coincidan
-
-    elseif ($nuevaClave !== $repetirClave) {
-
-        $error = "Las contraseñas no coinciden.";
-
-    } elseif (
-        validarContrasena($nuevaClave) !== "" ||
-        !preg_match('/[A-Z]/', $nuevaClave) ||
-        !preg_match('/[0-9]/', $nuevaClave)
-    ) {
-
-        $error = "La contraseña debe tener entre 6 y 72 bytes, una letra mayúscula y un número.";
-
-    }
-
-    else {
-        // ENCRIPTAR CONTRASEÑA
 
         $claveHash = password_hash(
             $nuevaClave,
             PASSWORD_DEFAULT
         );
-
-        // ACTUALIZAR CEO
 
         if (
             crearClaveCeo(
@@ -105,15 +80,46 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             )
         ) {
 
-            $exito = true;
+            unset($_SESSION['autorizacionesCuenta']['claveCeo']);
+
+            header(
+                'Location: ' . urlApp('inicioSesion.php?clave=actualizada'),
+                true,
+                303
+            );
+
+            exit;
 
         } else {
 
-            $error = "No se pudo guardar la contraseña.";
+            unset($_SESSION['autorizacionesCuenta']['claveCeo']);
+
+            $error = "No se pudo guardar la contraseña. El enlace puede haber vencido o dejado de ser válido.";
 
         }
 
     }
+
+}
+
+// RECUPERAR ERRORES SIN CONSERVAR CONTRASEÑAS
+
+$estado = terminarFormulario(
+    'admin/ceos/crearClave.php',
+    [
+        'error' => $error,
+        'errorNuevaClave' => $errorNuevaClave,
+        'errorRepetirClave' => $errorRepetirClave
+    ]
+);
+
+$error = $estado['error'];
+$errorNuevaClave = $estado['errorNuevaClave'];
+$errorRepetirClave = $estado['errorRepetirClave'];
+
+if (!$ceo && $error === "") {
+
+    $error = "El enlace no es válido, ha vencido o ya fue utilizado.";
 
 }
 
@@ -125,16 +131,18 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <head>
 
     <meta charset="UTF-8">
+
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Nuvia - CEO</title>
+
     <link rel="icon" type="image/png" href="../../imagenes/logo.png">
 
-    <link rel="stylesheet" href="../../css/bootstrap.min.css" >
+    <link rel="stylesheet" href="../../css/bootstrap.min.css">
+
+    <link rel="stylesheet" href="../../css/bootstrap-icons.css">
 
     <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261108">
-
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
 </head>
 
@@ -144,53 +152,42 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     <main class="d-flex justify-content-center align-items-center">
 
-        <?php if (isset($exito)) { ?>
+        <section class="rectangulo-formulario">
 
-            <section class="rectangulo-formulario formulario-exito">
+            <?php if (!$ceo) { ?>
 
+                <h1 class="text-center mb-4 texto-negro">
 
-                <div class="text-center">
+                    Enlace no válido
 
-                    <h1 class="mb-4 texto-negro">
+                </h1>
 
-                        ¡Contraseña creada!
+                <div class="alert alert-danger text-center">
 
-                    </h1>
-
-                    <p class="texto-negro mb-4">
-
-                        Tu contraseña fue creada
-                        correctamente.
-
-                    </p>
-
-                    <p class="texto-negro">
-
-                        Ya podés utilizar tu cuenta
-                        de CEO.
-
-                    </p>
-
-                    <div class="text-center mt-4">
-
-                        <a
-                            href="../../inicioSesion.php"
-                            class="btn btn-primary"
-                        >
-
-                            Iniciar sesión
-
-                        </a>
-
-                    </div>
+                    <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
 
                 </div>
 
-            </section>
+                <p class="text-center texto-negro">
 
-        <?php } else { ?>
+                    Contactá al administrador para solicitar un nuevo enlace de activación.
 
-            <section class="rectangulo-formulario">
+                </p>
+
+                <div class="text-center mt-4">
+
+                    <a
+                        href="../../inicioSesion.php"
+                        class="btn btn-primary"
+                    >
+
+                        Volver al inicio de sesión
+
+                    </a>
+
+                </div>
+
+            <?php } else { ?>
 
                 <h1 class="text-center mb-4 texto-negro">
 
@@ -204,46 +201,31 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                     <strong>
 
-                        <?php
-                        echo htmlspecialchars(
-                            $ceo["nombreUsuario"]
-                        );
-                        ?>
+                        <?= htmlspecialchars($ceo["nombreUsuario"], ENT_QUOTES, 'UTF-8') ?>
 
                     </strong>.
 
                 </p>
 
-
                 <p class="text-center texto-registro texto-negro mb-4">
 
-                    Creá una contraseña para
-                    acceder a tu cuenta.
+                    Creá una contraseña para acceder a tu cuenta.
 
                 </p>
 
+                <?php if ($error !== "") { ?>
 
-                <?php if (isset($error)) { ?>
+                    <div class="alert alert-danger text-center mb-3">
 
-                    <div class="alerta-en-rojo text-center mb-3">
-
-                        <?php echo htmlspecialchars($error); ?>
+                        <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
 
                     </div>
 
                 <?php } ?>
 
+                <form method="POST" novalidate>
 
-                <form method="POST">
                     <?= campoTokenFormulario() ?>
-
-                    <!-- TOKEN -->
-
-                    <input
-                        type="hidden"
-                        name="token"
-                        value="<?php echo htmlspecialchars($token); ?>"
-                    >
 
                     <!-- NUEVA CONTRASEÑA -->
 
@@ -267,6 +249,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                                 name="nuevaClave"
                                 placeholder="Ingrese una contraseña"
                                 minlength="6"
+                                maxlength="72"
+                                autocomplete="new-password"
                                 required
                             >
 
@@ -275,6 +259,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                                 class="boton-ojo"
                                 onclick="mostrarContrasena('nuevaClave', 'boton-ojo-nueva')"
                                 id="boton-ojo-nueva"
+                                aria-label="Mostrar u ocultar contraseña"
                             >
 
                                 <i class="bi bi-eye"></i>
@@ -282,6 +267,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                             </button>
 
                         </div>
+
+                        <?php if ($errorNuevaClave !== "") { ?>
+
+                            <div class="text-danger small fw-semibold mt-1 text-break">
+
+                                <?= htmlspecialchars($errorNuevaClave, ENT_QUOTES, 'UTF-8') ?>
+
+                            </div>
+
+                        <?php } ?>
 
                     </div>
 
@@ -293,7 +288,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                             for="repetirClave"
                             class="form-label texto-negro"
                         >
+
                             Repetir contraseña:
+
                         </label>
 
                         <div class="barra-contra">
@@ -305,6 +302,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                                 name="repetirClave"
                                 placeholder="Repita su contraseña"
                                 minlength="6"
+                                maxlength="72"
+                                autocomplete="new-password"
                                 required
                             >
 
@@ -313,22 +312,35 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                                 class="boton-ojo"
                                 onclick="mostrarContrasena('repetirClave', 'boton-ojo-repetir')"
                                 id="boton-ojo-repetir"
+                                aria-label="Mostrar u ocultar contraseña"
                             >
+
                                 <i class="bi bi-eye"></i>
+
                             </button>
 
                         </div>
 
+                        <?php if ($errorRepetirClave !== "") { ?>
+
+                            <div class="text-danger small fw-semibold mt-1 text-break">
+
+                                <?= htmlspecialchars($errorRepetirClave, ENT_QUOTES, 'UTF-8') ?>
+
+                            </div>
+
+                        <?php } ?>
+
                     </div>
 
-                    <!-- REQUISITOS DE CONTRASEÑA -->
+                    <!-- REQUISITOS -->
 
                     <p class="text-muted text-center mb-3" style="font-size: 12px;">
 
                         La contraseña debe tener mínimo 6 caracteres,
                         una letra mayúscula y un número.
-                    </p>
 
+                    </p>
 
                     <div class="text-center">
 
@@ -336,18 +348,18 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                             type="submit"
                             class="btn btn-primary"
                         >
+
                             Crear contraseña
+
                         </button>
 
                     </div>
 
-
                 </form>
 
-            </section>
+            <?php } ?>
 
-        <?php } ?>
-
+        </section>
 
     </main>
 
@@ -355,32 +367,25 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     <script src="<?= htmlspecialchars(urlApp('js/bootstrap.bundle.min.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
 
-    <!-- MOSTRAR / OCULTAR CONTRASEÑA -->
-
     <script>
 
         function mostrarContrasena(idInput, idBoton) {
 
-            const input =
-                document.getElementById(idInput);
+            const input = document.getElementById(idInput);
 
-            const icono =
-                document.querySelector("#" + idBoton + " i");
-
+            const icono = document.querySelector("#" + idBoton + " i");
 
             if (input.type === "password") {
 
                 input.type = "text";
 
-                icono.className =
-                    "bi bi-eye-slash";
+                icono.className = "bi bi-eye-slash";
 
             } else {
 
                 input.type = "password";
 
-                icono.className =
-                    "bi bi-eye";
+                icono.className = "bi bi-eye";
 
             }
 

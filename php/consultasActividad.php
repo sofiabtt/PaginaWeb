@@ -9,6 +9,9 @@ require_once __DIR__ . "/conexionBD.php";
 function registrarActividad($conexion, $usuarioActividad, $accionActividad)
 {
     exigirPostCsrf();
+    // El evento puede incluir textos de hasta 200 caracteres más el verbo.
+    $usuarioActividad = mb_substr($usuarioActividad, 0, 100);
+    $accionActividad = mb_strimwidth($accionActividad, 0, 200, '…', 'UTF-8');
     $consulta = "INSERT INTO actividad
                  (usuarioActividad, accionActividad)
                  VALUES (?, ?)";

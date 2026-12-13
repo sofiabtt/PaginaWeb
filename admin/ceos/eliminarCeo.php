@@ -17,7 +17,7 @@ if (!isset($_GET["id"])) {
     exit;
 }
 
-$codUsuario = $_GET["id"];
+$codUsuario = (int) $_GET["id"];
 
 // BUSCAR EL CEO
 
@@ -53,7 +53,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         registrarActividad($conexion, "Administrador", "Eliminó el CEO " . $nombre);
 
-        header("Location: gestionCeos.php?eliminado=1");
+        header("Location: gestionCeos.php?eliminado=1", true, 303);
 
         exit;
 
@@ -115,7 +115,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
             <div class="alert alert-danger">
 
-                <?php echo $mensaje; ?>
+                <?php echo htmlspecialchars((string) $mensaje, ENT_QUOTES, 'UTF-8'); ?>
 
             </div>
 
@@ -204,7 +204,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                     <p class="text-muted mt-3">
 
-                        Esta acción no se puede deshacer.
+                        El CEO perderá el acceso a su cuenta y dejará de estar vinculado a la aerolínea.
 
                     </p>
 

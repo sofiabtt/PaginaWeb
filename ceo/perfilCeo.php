@@ -4,6 +4,8 @@ controlarEnvioFormulario();
 
 require_once __DIR__ . "/../php/validaciones.php";
 validarEstructuraSolicitud(); 
+require_once __DIR__ . '/../php/formularios.php';
+prepararFormulario('ceo/perfilCeo.php');
 
 require_once __DIR__ . '/../includes/verificarRol.php';
 verificarRol('ceo');
@@ -31,7 +33,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     //Validar contraseña si se cargó 
 
-    if (($mensaje = primerError(validarNombre(trim($nombre)), validarEmail(trim($email)), validarTelefono(trim($telefono)))) !== "") {
+    if (($mensaje = erroresCampos(["Nombre" => validarNombre($nombre), "Correo" => validarEmail($email), "Teléfono" => validarTelefono($telefono), "Contraseña" => $claveNueva !== "" ? validarContrasena($claveNueva, 8, false) : "", "Confirmación" => $claveNueva !== $confirmarClave ? "Las contraseñas no coinciden." : ""])) !== "") {
         $error = true;
     } elseif ($claveNueva !== "" && validarContrasena($claveNueva, 8, false) !== "") {
 
@@ -45,7 +47,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     } else {
         //Verificar que el email no esté en uso por otra cuenta
-        $existente = obtenerUsuarioPorEmail($conexion, $email);
+        $existente = validarEmail($email) === "" ? obtenerUsuarioPorEmail($conexion, $email) : null;
 
         if($existente && (int) $existente["codUsuario"] !== $codCeo) {
             $mensaje = "Ese email ya está en uso por otra cuenta.";
@@ -91,6 +93,19 @@ if (isset($_GET["actualizado"])) {
 //Buscar los datos del ceo
 $ceo = obtenerUsuario($conexion, $codCeo);
 
+// PRG: recuperar sólo presentación y valores no sensibles.
+extract(terminarFormulario('ceo/perfilCeo.php', [
+    'mensaje' => $mensaje ?? '',
+    'error' => $error ?? ''
+], ['nombreUsuario', 'emailUsuario', 'telefonoUsuario']), EXTR_OVERWRITE);
+
+
+if ($ceo) {
+    foreach (['nombreUsuario', 'emailUsuario', 'telefonoUsuario'] as $campo) {
+        if (isset($_POST[$campo])) $ceo[$campo] = $_POST[$campo];
+    }
+}
+
 ?>
 
 <!DOCTYPE html>
@@ -130,7 +145,7 @@ $ceo = obtenerUsuario($conexion, $codCeo);
         <?php if(isset($mensaje)) { ?>
 
             <div class="alert <?php echo isset($error) ? 'alert-danger' : 'alert-success'; ?>" role="alert">
-                <?php echo $mensaje; ?>
+                <?php echo htmlspecialchars((string) $mensaje, ENT_QUOTES, 'UTF-8'); ?>
             </div>
 
         <?php } ?>
@@ -201,7 +216,7 @@ $ceo = obtenerUsuario($conexion, $codCeo);
                                         <i class="bi bi-telephone"></i>
                                     </span>
         
-                                    <input maxlength="20" type="tel" class="form-control" id="telefonoUsuario" name="telefonoUsuario" value="<?php echo htmlspecialchars($ceo["telefonoUsuario"]); ?>" required>
+                                    <input minlength="6" pattern="\+?[1-9][0-9]{5,14}" maxlength="16" type="tel" class="form-control" id="telefonoUsuario" name="telefonoUsuario" value="<?php echo htmlspecialchars($ceo["telefonoUsuario"]); ?>" required>
         
                                 </div>
 
@@ -224,7 +239,7 @@ $ceo = obtenerUsuario($conexion, $codCeo);
                                         <i class="bi bi-lock"></i>
                                     </span>
 
-                                    <input type="password" class="form-control" id="claveNueva" name="claveNueva" minlength="8" autocomplete="new-password">
+                                    <input maxlength="72" type="password" class="form-control" id="claveNueva" name="claveNueva" minlength="8" autocomplete="new-password">
 
                                     <button class="input-group-text toggle-password" type="button" data-target="claveNueva" style="cursor: pointer;" aria-label="Mostrar u ocultar contraseña">
                                         <i class="bi bi-eye"></i>
@@ -247,7 +262,7 @@ $ceo = obtenerUsuario($conexion, $codCeo);
                                         <i class="bi bi-lock-fill"></i>
                                     </span>
 
-                                    <input type="password" class="form-control" id="confirmarClave" name="confirmarClave" minlength="8" autocomplete="new-password">
+                                    <input maxlength="72" type="password" class="form-control" id="confirmarClave" name="confirmarClave" minlength="8" autocomplete="new-password">
 
                                     <button class="input-group-text toggle-password" type="button" data-target="confirmarClave" style="cursor: pointer;" aria-label="Mostrar u ocultar contraseña">
                                         <i class="bi bi-eye"></i>

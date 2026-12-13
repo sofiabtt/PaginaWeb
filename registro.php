@@ -7,8 +7,10 @@ validarEstructuraSolicitud();
 
 require_once __DIR__ . '/php/conexionBD.php';
 
-$gmail = $_GET['gmail'] ?? '';
-$error = $_GET['error'] ?? '';
+require_once __DIR__ . '/php/formularios.php';
+prepararFormulario('registro.php');
+$gmail = $_POST['gmail'] ?? '';
+$error = terminarFormulario('registro.php', ['error' => ''])['error'];
 
 ?>
 
@@ -105,7 +107,7 @@ $error = $_GET['error'] ?? '';
                         </p>
 
                         <a
-                            href="inicioSesion.php<?= $gmail !== '' ? '?gmail=' . urlencode($gmail) : '' ?>"
+                            href="inicioSesion.php"
                             class="btn btn-outline-primary"
                         >
                             Inicio Sesión

@@ -1047,7 +1047,7 @@ $reservasPaginadas = array_slice(
 
                         <?php
 
-                            $paramsAnterior = $_GET;
+                            $paramsAnterior = parametrosNavegacion();
 
                             $paramsAnterior["pagina"] = $pagina - 1;
 
@@ -1076,7 +1076,7 @@ $reservasPaginadas = array_slice(
 
                         <?php
 
-                            $paramsSiguiente = $_GET;
+                            $paramsSiguiente = parametrosNavegacion();
 
                             $paramsSiguiente["pagina"] = $pagina + 1;
 

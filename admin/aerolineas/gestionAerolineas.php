@@ -68,7 +68,7 @@ $resultado = obtenerAerolineasActivasPaginadas(
 
             </div>
 
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-wrap gap-2">
 
                 <a
                     href="aerolineasInactivas.php"
@@ -96,6 +96,33 @@ $resultado = obtenerAerolineasActivasPaginadas(
 
             <div class="alert alert-success">
                 La aerolínea se creó correctamente.
+            </div>
+
+        <?php } ?>
+
+
+        <?php if (isset($_GET["reactivada"])) { ?>
+
+            <div class="alert alert-success">
+                La aerolínea se reactivó correctamente.
+            </div>
+
+        <?php } ?>
+
+
+        <?php if (isset($_GET["modificada"])) { ?>
+
+            <div class="alert alert-success">
+                La aerolínea se modificó correctamente.
+            </div>
+
+        <?php } ?>
+
+
+        <?php if (isset($_GET["eliminada"])) { ?>
+
+            <div class="alert alert-success">
+                La aerolínea se eliminó correctamente.
             </div>
 
         <?php } ?>

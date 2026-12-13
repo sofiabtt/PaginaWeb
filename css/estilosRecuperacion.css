@@ -282,3 +282,74 @@ body {
     background: #fdeaea;
     color: #9b2c2c;
 }
+
+/* PREVENCIÓN DE OVERFLOW */
+
+.tarjeta-recuperacion,
+.tarjeta-nueva-contrasena {
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.campo-recuperacion input,
+.campo-nueva-contrasena input {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.mensaje-exito,
+.mensaje-error,
+.mensaje-error-recuperacion,
+.error-campo-recuperacion {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.error-campo-recuperacion {
+    color: #9b2c2c;
+    font-size: 13px;
+    margin-top: 6px;
+    margin-bottom: 0;
+}
+
+.ayuda-contrasena {
+    display: block;
+    color: #666;
+    font-size: 13px;
+    margin-top: 8px;
+}
+
+.boton-recuperacion,
+.boton-cambiar-contrasena {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+
+/* RESPONSIVE */
+
+@media (max-width: 480px) {
+
+    .contenedor-recuperacion,
+    .contenedor-nueva-contrasena {
+        padding: 35px 15px;
+    }
+
+    .tarjeta-recuperacion,
+    .tarjeta-nueva-contrasena {
+        padding: 25px 20px;
+    }
+
+    .tarjeta-recuperacion h1,
+    .tarjeta-nueva-contrasena h1 {
+        font-size: 25px;
+    }
+
+    .boton-ojo-recuperacion {
+        width: 45px;
+        min-width: 45px;
+    }
+
+}

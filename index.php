@@ -133,7 +133,7 @@ $consultaOrigenes = $conexion->query("
 
                     <div class="col-md-3">
 
-                        <input
+                        <input maxlength="200"
                             type="text"
                             class="form-control"
                             name="origen"
@@ -149,7 +149,7 @@ $consultaOrigenes = $conexion->query("
 
                     <div class="col-md-3">
 
-                        <input
+                        <input maxlength="200"
                             type="text"
                             class="form-control"
                             name="destino"
@@ -481,7 +481,7 @@ $consultaOrigenes = $conexion->query("
 
             <!-- DESTINO ELEGIDO -->
 
-            <input
+            <input maxlength="200"
                 type="hidden"
                 name="destino"
                 id="destinoOferta"

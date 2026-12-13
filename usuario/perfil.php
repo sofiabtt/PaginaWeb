@@ -4,6 +4,8 @@ controlarEnvioFormulario();
 
 require_once __DIR__ . "/../php/validaciones.php";
 validarEstructuraSolicitud();
+require_once __DIR__ . '/../php/formularios.php';
+prepararFormulario('usuario/perfil.php');
 
 require_once __DIR__ . '/../includes/verificarRol.php';
 verificarRol('usuario');
@@ -24,7 +26,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $confirmarClave = $_POST["confirmarClave"] ?? "";
 
     //Validar si la contraseña se cargó
-    if (($error = primerError(validarNombre(trim($nombre)), validarEmail(trim($email)), validarTelefono(trim($telefono)))) !== "") {
+    if (($error = erroresCampos(["Nombre" => validarNombre($nombre), "Correo" => validarEmail($email), "Teléfono" => validarTelefono($telefono), "Contraseña" => $claveNueva !== "" ? validarContrasena($claveNueva, 8, false) : "", "Confirmación" => $claveNueva !== $confirmarClave ? "Las contraseñas no coinciden." : ""])) !== "") {
         // Mostrar el error.
     } elseif ($claveNueva !== "" && validarContrasena($claveNueva, 8, false) !== "") {
 
@@ -37,7 +39,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     } else {
 
         //Verificar que el email no esté en uso por otra cuenta
-        $existente = obtenerUsuarioPorEmail($conexion, $email);
+        $existente = validarEmail($email) === "" ? obtenerUsuarioPorEmail($conexion, $email) : null;
 
         if($existente && (int) $existente["codUsuario"] !== $codUsuario) {
             $error = "Ese email ya está en uso por otra cuenta.";
@@ -73,6 +75,19 @@ $usuario = obtenerPerfilUsuario(
     $conexion,
     $codUsuario
 );
+
+// PRG: recuperar sólo presentación y valores no sensibles.
+extract(terminarFormulario('usuario/perfil.php', [
+    'mensaje' => $mensaje ?? '',
+    'error' => $error ?? ''
+], ['nombreUsuario', 'emailUsuario', 'telefonoUsuario']), EXTR_OVERWRITE);
+
+
+if ($usuario) {
+    foreach (['nombreUsuario', 'emailUsuario', 'telefonoUsuario'] as $campo) {
+        if (isset($_POST[$campo])) $usuario[$campo] = $_POST[$campo];
+    }
+}
 
 ?>
 
@@ -110,7 +125,7 @@ $usuario = obtenerPerfilUsuario(
         <?php if ($mensaje) { ?>
 
             <div class="alert alert-success">
-                <?php echo $mensaje; ?>
+                <?php echo htmlspecialchars((string) $mensaje, ENT_QUOTES, 'UTF-8'); ?>
             </div>
 
         <?php } ?>
@@ -118,7 +133,7 @@ $usuario = obtenerPerfilUsuario(
         <?php if ($error) { ?>
 
             <div class="alert alert-danger">
-                <?php echo $error; ?>
+                <?php echo htmlspecialchars((string) $error, ENT_QUOTES, 'UTF-8'); ?>
             </div>
 
         <?php } ?>
@@ -195,7 +210,7 @@ $usuario = obtenerPerfilUsuario(
                                         <i class="bi bi-telephone"></i>
                                     </span>
 
-                                    <input maxlength="20" type="tel" class="form-control" id="telefonoUsuario" name="telefonoUsuario" value="<?php echo htmlspecialchars($usuario["telefonoUsuario"]); ?>" required>
+                                    <input minlength="6" pattern="\+?[1-9][0-9]{5,14}" maxlength="16" type="tel" class="form-control" id="telefonoUsuario" name="telefonoUsuario" value="<?php echo htmlspecialchars($usuario["telefonoUsuario"]); ?>" required>
 
                                 </div>
 
@@ -219,7 +234,7 @@ $usuario = obtenerPerfilUsuario(
                                         <i class="bi bi-lock"></i>
                                     </span>
 
-                                    <input type="password" class="form-control" id="claveNueva" name="claveNueva" minlength="8" autocomplete="new-password">
+                                    <input maxlength="72" type="password" class="form-control" id="claveNueva" name="claveNueva" minlength="8" autocomplete="new-password">
 
                                     <button class="input-group-text toggle-password" type="button" data-target="claveNueva" style="cursor: pointer;" aria-label="Mostrar u ocultar contraseña">
                                         <i class="bi bi-eye"></i>
@@ -242,7 +257,7 @@ $usuario = obtenerPerfilUsuario(
                                         <i class="bi bi-lock-fill"></i>
                                     </span>
 
-                                    <input type="password" class="form-control" id="confirmarClave" name="confirmarClave" minlength="8" autocomplete="new-password">
+                                    <input maxlength="72" type="password" class="form-control" id="confirmarClave" name="confirmarClave" minlength="8" autocomplete="new-password">
 
                                     <button class="input-group-text toggle-password" type="button" data-target="confirmarClave" style="cursor: pointer;" aria-label="Mostrar u ocultar contraseña">
                                         <i class="bi bi-eye"></i>
@@ -316,5 +331,3 @@ $usuario = obtenerPerfilUsuario(
 </body>
 
 </html>
-
-

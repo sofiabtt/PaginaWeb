@@ -1,4 +1,7 @@
 <?php
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
+
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('administrador');
 
@@ -85,13 +88,22 @@ $resultado = obtenerAerolineasInactivas($conexion);
                 </thead>
 
                 <tbody>
+                    <?php if ($resultado->num_rows === 0) { ?>
+
+                        <tr>
+                            <td colspan="6" class="text-center py-4">
+                                No hay aerolíneas dadas de baja.
+                            </td>
+                        </tr>
+
+                    <?php } ?>
 
                     <?php while ($aerolinea = $resultado->fetch_assoc()) { ?>
 
                         <tr>
 
                             <td>
-                                <?php echo $aerolinea["codAerolinea"]; ?>
+                                <?php echo (int) $aerolinea["codAerolinea"]; ?>
                             </td>
 
                             <td>
@@ -108,16 +120,18 @@ $resultado = obtenerAerolineasInactivas($conexion);
 
                             <td>
                                 <?php
-                                echo date(
+                                echo !empty($aerolinea["fechaEliminacion"])
+                                ? date(
                                     "d/m/Y H:i",
                                     strtotime($aerolinea["fechaEliminacion"])
-                                );
+                                )
+                                : "Sin fecha registrada";
                                 ?>
                             </td>
 
                             <td> 
                                 <a
-                                    href="verAerolinea.php?id=<?php echo $aerolinea["codAerolinea"]; ?>&origen=inactivas"
+                                    href="verAerolinea.php?id=<?php echo (int) $aerolinea["codAerolinea"]; ?>&origen=inactivas"
                                     class="btn btn-sm btn-outline-secondary"
                                 >
 

@@ -31,7 +31,15 @@ function crearNovedad(
         $fechaExpiracion
     );
 
-    return $stmt->execute();
+    try {
+
+        return $stmt->execute();
+
+    } finally {
+
+        $stmt->close();
+
+    }
 }
 
 
@@ -84,8 +92,6 @@ function obtenerNovedad($conexion, $codNovedad)
 }
 
 
-// MODIFICAR UNA NOVEDAD
-
 function modificarNovedad(
     $conexion,
     $codNovedad,
@@ -95,11 +101,13 @@ function modificarNovedad(
 )
 {
     exigirPostCsrf();
+
     $consulta = "UPDATE novedades
                  SET textoNovedad = ?,
                      fechaPublicacionNovedad = ?,
                      fechaExpiracionNovedad = ?
-                 WHERE codNovedad = ?";
+                 WHERE codNovedad = ?
+                   AND activoNovedad = 1";
 
     $stmt = $conexion->prepare($consulta);
 
@@ -111,19 +119,40 @@ function modificarNovedad(
         $codNovedad
     );
 
-    return $stmt->execute();
-}
+    try {
 
+        if (!$stmt->execute()) {
+            return false;
+        }
+
+        if ($stmt->affected_rows === 1) {
+            return true;
+        }
+
+        // Permitir guardar sin modificar ningún dato.
+        $novedad = obtenerNovedad($conexion, $codNovedad);
+
+        return $novedad
+            && (int) $novedad["activoNovedad"] === 1;
+
+    } finally {
+
+        $stmt->close();
+
+    }
+}
 
 // BAJA LÓGICA
 
 function eliminarNovedad($conexion, $codNovedad)
 {
     exigirPostCsrf();
+
     $consulta = "UPDATE novedades
                  SET activoNovedad = 0,
                      fechaEliminacion = NOW()
-                 WHERE codNovedad = ?";
+                 WHERE codNovedad = ?
+                   AND activoNovedad = 1";
 
     $stmt = $conexion->prepare($consulta);
 
@@ -132,7 +161,16 @@ function eliminarNovedad($conexion, $codNovedad)
         $codNovedad
     );
 
-    return $stmt->execute();
+    try {
+
+        return $stmt->execute()
+            && $stmt->affected_rows === 1;
+
+    } finally {
+
+        $stmt->close();
+
+    }
 }
 
 // CANTIDAD DE NOVEDADES

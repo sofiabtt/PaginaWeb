@@ -154,6 +154,10 @@ CREATE TABLE `aerolineas` (
 
     PRIMARY KEY (`codAerolinea`),
 
+    UNIQUE KEY `uk_aerolineas_nombre` (`nombreAerolinea`),
+
+    UNIQUE KEY `uk_aerolineas_iata` (`codigoIATA`),
+
     CONSTRAINT `fk_aerolineas_pais`
         FOREIGN KEY (`codPais`)
         REFERENCES `paises` (`codPais`),

@@ -1,68 +1,184 @@
 <?php
+
 require_once __DIR__ . "/../../php/controlEnvios.php";
 controlarEnvioFormulario();
 
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
 
-require_once __DIR__ . '/../../includes/verificarRol.php';
+require_once __DIR__ . "/../../php/formularios.php";
+prepararFormulario('admin/aerolineas/eliminarAerolinea.php');
+
+require_once __DIR__ . "/../../includes/verificarRol.php";
 verificarRol('administrador');
 
-include "../../php/consultasAerolineas.php";
-include "../../php/consultasActividad.php";
+require_once __DIR__ . "/../../php/consultasAerolineas.php";
+require_once __DIR__ . "/../../php/consultasActividad.php";
+
+
+// OBTENER EL CÓDIGO DE LA AEROLÍNEA
 
 if (!isset($_GET["id"])) {
 
-    header("Location: gestionAerolineas.php");
+    header("Location: gestionAerolineas.php", true, 303);
 
     exit;
+
 }
 
-$codAerolinea = $_GET["id"];
+$codAerolinea = (int) $_GET["id"];
+
 
 // BUSCAR LA AEROLÍNEA
 
-$aerolinea = obtenerAerolinea($conexion,$codAerolinea);
+$aerolinea = obtenerAerolinea(
+    $conexion,
+    $codAerolinea
+);
+
 
 // SI NO EXISTE O YA ESTÁ DADA DE BAJA
 
-if (!$aerolinea || $aerolinea["activoAerolinea"] != 1) {
+if (
+    !$aerolinea ||
+    (int) $aerolinea["activoAerolinea"] !== 1
+) {
 
-    header("Location: gestionAerolineas.php");
+    header("Location: gestionAerolineas.php", true, 303);
 
     exit;
+
 }
+
+
+// INICIALIZAR VARIABLES
+
+$mensaje = "";
+
+
+// VERIFICAR RESERVAS VIGENTES
+
+$tieneReservasVigentes = aerolineaTieneReservasVigentes(
+    $conexion,
+    $codAerolinea
+);
+
 
 // SI SE CONFIRMÓ LA ELIMINACIÓN
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    // GUARDAMOS EL NOMBRE ANTES DE ELIMINAR
+    if ($tieneReservasVigentes) {
 
-    $nombre = $aerolinea["nombreAerolinea"];
-
-    // BAJA LÓGICA
-
-    if (eliminarAerolinea($conexion,$codAerolinea)) {
-
-        // REGISTRAR ACTIVIDAD
-
-        registrarActividad($conexion,"Administrador","Eliminó la aerolínea " . $nombre);
-
-        header("Location: gestionAerolineas.php?eliminada=1");
-
-        exit;
+        $mensaje =
+            "No se puede eliminar la aerolínea porque "
+            . "tiene vuelos futuros con reservas vigentes.";
 
     } else {
 
-        $mensaje = "Ocurrió un error al eliminar la aerolínea.";
+        // GUARDAR EL NOMBRE ANTES DE ELIMINAR
+
+        $nombre = $aerolinea["nombreAerolinea"];
+
+
+        // BAJA LÓGICA
+
+        if (
+            eliminarAerolinea(
+                $conexion,
+                $codAerolinea
+            )
+        ) {
+
+            // REGISTRAR ACTIVIDAD
+
+            try {
+
+                registrarActividad(
+                    $conexion,
+                    "Administrador",
+                    "Eliminó la aerolínea " . $nombre
+                );
+
+            } catch (Throwable $e) {
+
+                error_log(
+                    "Error al registrar actividad de aerolínea: "
+                    . $e->getMessage()
+                );
+
+            }
+
+
+            // VOLVER A GESTIÓN DE AEROLÍNEAS
+
+            header(
+                "Location: gestionAerolineas.php?eliminada=1",
+                true,
+                303
+            );
+
+            exit;
+
+        } else {
+
+            // COMPROBAR SI APARECIERON RESERVAS
+            // DURANTE LA OPERACIÓN
+
+            $tieneReservasVigentes =
+                aerolineaTieneReservasVigentes(
+                    $conexion,
+                    $codAerolinea
+                );
+
+            if ($tieneReservasVigentes) {
+
+                $mensaje =
+                    "No se puede eliminar la aerolínea porque "
+                    . "tiene vuelos futuros con reservas vigentes.";
+
+            } else {
+
+                $mensaje =
+                    "No se pudo eliminar la aerolínea. "
+                    . "Volvé a intentarlo.";
+
+            }
+
+        }
 
     }
 
 }
 
-?>
 
+// RECUPERAR MENSAJES MEDIANTE PRG
+
+$estado = terminarFormulario(
+    'admin/aerolineas/eliminarAerolinea.php',
+    [
+        'mensaje' => $mensaje
+    ],
+    [],
+    [
+        'id' => $codAerolinea
+    ]
+);
+
+$mensaje = $estado["mensaje"];
+
+
+// MOSTRAR ADVERTENCIA SI EXISTEN RESERVAS VIGENTES
+
+if ($tieneReservasVigentes) {
+
+    $mensaje =
+        "No se puede eliminar la aerolínea porque "
+        . "tiene vuelos futuros con reservas vigentes.";
+
+}
+
+?>
 
 <!DOCTYPE html>
 
@@ -71,16 +187,38 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 <head>
 
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title> Nuvia - Administrador </title>
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
 
-    <link rel="icon" href="../../imagenes/logo.png" type="image/png">
+    <title>Nuvia - Administrador</title>
 
-    <link rel="stylesheet" href="../../css/bootstrap.min.css">
-    <link rel="stylesheet" href="../../css/bootstrap-icons.css">
+    <link
+        rel="icon"
+        href="../../imagenes/logo.png"
+        type="image/png"
+    >
 
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261108">
+    <link
+        rel="stylesheet"
+        href="../../css/bootstrap.min.css"
+    >
+
+    <link
+        rel="stylesheet"
+        href="../../css/bootstrap-icons.css"
+    >
+
+    <link
+        rel="stylesheet"
+        href="<?= htmlspecialchars(
+            urlApp('css/estilos.css'),
+            ENT_QUOTES,
+            'UTF-8'
+        ) ?>?v=20261108"
+    >
 
 </head>
 
@@ -107,15 +245,22 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         </section>
 
 
-        <?php if (isset($mensaje)) { ?>
+        <!-- MENSAJE DE ERROR -->
 
-            <div class="alert alert-danger">
+        <?php if ($mensaje !== "") { ?>
 
-                <?php echo $mensaje; ?>
+            <div class="alert alert-danger text-break">
+
+                <?= htmlspecialchars(
+                    $mensaje,
+                    ENT_QUOTES,
+                    'UTF-8'
+                ) ?>
 
             </div>
 
         <?php } ?>
+
 
         <!-- CONFIRMACIÓN -->
 
@@ -128,7 +273,6 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                 <div class="card-body p-4 p-md-5 text-center">
 
-
                     <i
                         class="bi bi-exclamation-triangle text-warning"
                         style="font-size: 3rem;"
@@ -136,57 +280,110 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
 
                     <h2 class="mt-3">
+
                         ¿Eliminar esta aerolínea?
+
                     </h2>
 
 
                     <p class="text-muted">
+
                         Estás a punto de eliminar:
+
                     </p>
 
 
-                    <h4>
+                    <h4 class="text-break">
 
-                        <?php
-                        echo htmlspecialchars(
-                            $aerolinea["nombreAerolinea"]
-                        );
-                        ?>
+                        <?= htmlspecialchars(
+                            $aerolinea["nombreAerolinea"],
+                            ENT_QUOTES,
+                            'UTF-8'
+                        ) ?>
 
                     </h4>
 
 
+                    <!-- CONSECUENCIAS DE LA ELIMINACIÓN -->
+
                     <p class="text-muted mt-3">
-                        Esta acción no se puede deshacer.
+
+                        Al eliminar esta aerolínea:
+
                     </p>
+
+                    <ul class="text-muted text-start">
+
+                        <li>
+                            Sus vuelos activos serán dados de baja.
+                        </li>
+
+                        <li>
+                            Sus promociones activas serán dadas de baja.
+                        </li>
+
+                        <li>
+                            Su CEO será desvinculado, si tiene uno asignado.
+                        </li>
+
+                        <li>
+                            Se conservará el historial de reservas.
+                        </li>
+
+                    </ul>
+
+                    <p class="text-muted small mt-3">
+
+                        La aerolínea podrá reactivarse posteriormente,
+                        pero sus vuelos, promociones y asignación de CEO
+                        no se restaurarán automáticamente.
+
+                    </p>
+
 
                     <!-- BOTONES -->
 
                     <div
-                        class="d-flex justify-content-center gap-2 mt-4"
+                        class="d-flex flex-wrap justify-content-center gap-2 mt-4"
                     >
 
-
                         <a
-                            href="/admin/aerolineas/gestionAerolineas.php"
+                            href="<?= htmlspecialchars(
+                                urlApp(
+                                    'admin/aerolineas/gestionAerolineas.php'
+                                ),
+                                ENT_QUOTES,
+                                'UTF-8'
+                            ) ?>"
                             class="btn btn-secondary"
                         >
-                            Cancelar
+
+                            <?= $tieneReservasVigentes
+                                ? "Volver"
+                                : "Cancelar" ?>
+
                         </a>
+
 
                         <form
                             method="POST"
-                            action="eliminarAerolinea.php?id=<?php echo $codAerolinea; ?>"
+                            action="eliminarAerolinea.php?id=<?= $codAerolinea ?>"
                         >
+
                             <?= campoTokenFormulario() ?>
 
                             <button
                                 type="submit"
                                 class="btn btn-danger"
+                                <?= $tieneReservasVigentes
+                                    ? "disabled"
+                                    : "" ?>
                             >
 
                                 <i class="bi bi-trash"></i>
+
                                 Sí, eliminar
+
                             </button>
 
                         </form>
@@ -203,9 +400,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     <?php include __DIR__ . '/../../includes/footer.php'; ?>
 
-    <script src="<?= htmlspecialchars(urlApp('js/bootstrap.bundle.min.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
+    <script src="<?= htmlspecialchars(
+        urlApp('js/bootstrap.bundle.min.js'),
+        ENT_QUOTES,
+        'UTF-8'
+    ) ?>"></script>
 
 </body>
 
 </html>
-

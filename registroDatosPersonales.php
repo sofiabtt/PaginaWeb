@@ -1,4 +1,5 @@
 <?php
+
 require_once __DIR__ . "/php/controlEnvios.php";
 controlarEnvioFormulario();
 
@@ -40,8 +41,11 @@ unset($_SESSION["datosRegistro"]);
     <title>Nuvia - Registro</title>
 
     <link rel="stylesheet" href="css/bootstrap.min.css">
+
     <link rel="stylesheet" href="css/bootstrap-icons.css">
+
     <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261108">
+
     <link rel="icon" type="image/png" href="imagenes/logo.png">
 
 </head>
@@ -63,6 +67,7 @@ unset($_SESSION["datosRegistro"]);
                 method="POST"
                 novalidate
             >
+
                 <?= campoTokenFormulario() ?>
 
                 <div class="mb-4">
@@ -71,69 +76,54 @@ unset($_SESSION["datosRegistro"]);
                          NOMBRE Y APELLIDO
                     ========================== -->
 
-                    <div class="d-flex align-items-center gap-2">
-
-                        <label
-                            for="nombreApellido"
-                            class="form-label texto-negro mb-0"
-                        >
-                            Ingrese Nombre y Apellido:
-                        </label>
-
-                        <span
-                            id="error-nombre"
-                            class="alerta-en-rojo"
-                        >
-                            <?php if (!empty($datosRegistro["errorNombre"])): ?>
-
-                                Ingrese nombre y apellido válidos *
-
-                            <?php endif; ?>
-                        </span>
-
-                    </div>
+                    <label
+                        for="nombreApellido"
+                        class="form-label texto-negro"
+                    >
+                        Ingrese Nombre y Apellido:
+                    </label>
 
                     <input
                         maxlength="100"
                         type="text"
-                        class="form-control"
+                        class="form-control <?= !empty($datosRegistro['errorNombre']) ? 'is-invalid' : '' ?>"
                         id="nombreApellido"
                         name="nombreApellido"
                         placeholder="Ej.: María Pérez"
+                        autocomplete="name"
                         value="<?= htmlspecialchars($datosRegistro['nombre'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
                         required
                     >
+
+                    <?php if (!empty($datosRegistro["errorNombre"])): ?>
+
+                        <p
+                            id="error-nombre"
+                            class="text-danger small mt-1 mb-0 text-break"
+                            role="alert"
+                        >
+                            <?= htmlspecialchars($datosRegistro["errorNombre"], ENT_QUOTES, 'UTF-8') ?>
+                        </p>
+
+                    <?php endif; ?>
 
 
                     <!-- =========================
                          TELÉFONO
                     ========================== -->
 
-                    <div class="d-flex align-items-center gap-2 mt-3">
-
-                        <label
-                            for="telefono"
-                            class="form-label texto-negro mb-0"
-                        >
-                            Ingrese Teléfono:
-                        </label>
-
-                        <span
-                            id="error-telefono"
-                            class="alerta-en-rojo"
-                        >
-                            <?php if (!empty($datosRegistro["errorTelefono"])): ?>
-
-                                Teléfono inválido *
-
-                            <?php endif; ?>
-                        </span>
-
-                    </div>
+                    <label
+                        for="telefono"
+                        class="form-label texto-negro mt-3"
+                    >
+                        Ingrese Teléfono:
+                    </label>
 
                     <div class="input-group">
 
                         <input
+                            minlength="2"
+                            pattern="\+[1-9][0-9]{0,2}"
                             type="tel"
                             class="form-control text-center"
                             id="prefijo"
@@ -142,10 +132,13 @@ unset($_SESSION["datosRegistro"]);
                             value="<?= htmlspecialchars($datosRegistro['prefijo'] ?? '+54', ENT_QUOTES, 'UTF-8') ?>"
                             maxlength="4"
                             aria-label="Prefijo internacional"
+                            autocomplete="tel-country-code"
                             required
                         >
 
                         <input
+                            minlength="6"
+                            pattern="[0-9]{6,14}"
                             type="tel"
                             class="form-control"
                             id="telefono"
@@ -153,11 +146,24 @@ unset($_SESSION["datosRegistro"]);
                             placeholder="Ej.: 93411234567"
                             maxlength="14"
                             inputmode="numeric"
+                            autocomplete="tel-national"
                             value="<?= htmlspecialchars($datosRegistro['telefono'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
                             required
                         >
 
                     </div>
+
+                    <?php if (!empty($datosRegistro["errorTelefono"])): ?>
+
+                        <p
+                            id="error-telefono"
+                            class="text-danger small mt-1 mb-0 text-break"
+                            role="alert"
+                        >
+                            <?= htmlspecialchars($datosRegistro["errorTelefono"], ENT_QUOTES, 'UTF-8') ?>
+                        </p>
+
+                    <?php endif; ?>
 
                     <small class="text-muted">
                         Incluya el código de área.
@@ -168,36 +174,27 @@ unset($_SESSION["datosRegistro"]);
                          CONTRASEÑA
                     ========================== -->
 
-                    <div class="d-flex align-items-center gap-2 mt-3">
+                    <div class="mt-3">
 
                         <label
                             for="contrasena"
-                            class="form-label texto-negro mb-0"
+                            class="form-label texto-negro"
                         >
                             Contraseña:
                         </label>
-
-                        <span
-                            id="error-contrasena"
-                            class="alerta-en-rojo"
-                        >
-                            <?php if (!empty($datosRegistro["errorContrasena"])): ?>
-
-                                Contraseña inválida *
-
-                            <?php endif; ?>
-                        </span>
 
                     </div>
 
                     <div class="grupo-contrasena">
 
                         <input
+                            maxlength="72"
                             type="password"
                             class="form-control"
                             id="contrasena"
                             name="contrasena"
                             minlength="6"
+                            autocomplete="new-password"
                             required
                         >
 
@@ -206,12 +203,24 @@ unset($_SESSION["datosRegistro"]);
                             class="boton-ojo"
                             onclick="mostrarContrasena()"
                             id="boton-ojo"
-                            aria-label="Mostrar u ocultar contraseña"
+                            aria-label="Mostrar contraseña"
                         >
-                            <i class="bi bi-eye"></i>
+                            <i class="bi bi-eye" aria-hidden="true"></i>
                         </button>
 
                     </div>
+
+                    <?php if (!empty($datosRegistro["errorContrasena"])): ?>
+
+                        <p
+                            id="error-contrasena"
+                            class="text-danger small mt-1 mb-0 text-break"
+                            role="alert"
+                        >
+                            <?= htmlspecialchars($datosRegistro["errorContrasena"], ENT_QUOTES, 'UTF-8') ?>
+                        </p>
+
+                    <?php endif; ?>
 
                     <small class="text-muted">
                         Mínimo 6 caracteres, una letra mayúscula y un número.
@@ -224,7 +233,7 @@ unset($_SESSION["datosRegistro"]);
                      BOTONES
                 ========================== -->
 
-                <div class="d-flex justify-content-between align-items-end gap-3">
+                <div class="d-flex justify-content-between align-items-end gap-3 flex-wrap">
 
                     <div>
 
@@ -257,16 +266,13 @@ unset($_SESSION["datosRegistro"]);
 
         <!-- BOTÓN INICIO -->
 
-        <a
-            href="index.php"
-            class="boton-atras"
-        >
+        <a href="index.php" class="boton-atras">
             ← Inicio
         </a>
 
     </main>
 
-    <?php include "includes/footer.php"; ?>
+    <?php include("includes/footer.php"); ?>
 
 
     <script>
@@ -280,22 +286,33 @@ unset($_SESSION["datosRegistro"]);
             const input =
                 document.getElementById("contrasena");
 
+            const boton =
+                document.getElementById("boton-ojo");
+
             const icono =
-                document.querySelector("#boton-ojo i");
+                boton.querySelector("i");
 
             if (input.type === "password") {
 
                 input.type = "text";
 
-                icono.className =
-                    "bi bi-eye-slash";
+                icono.className = "bi bi-eye-slash";
+
+                boton.setAttribute(
+                    "aria-label",
+                    "Ocultar contraseña"
+                );
 
             } else {
 
                 input.type = "password";
 
-                icono.className =
-                    "bi bi-eye";
+                icono.className = "bi bi-eye";
+
+                boton.setAttribute(
+                    "aria-label",
+                    "Mostrar contraseña"
+                );
 
             }
 

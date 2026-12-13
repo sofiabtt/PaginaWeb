@@ -37,6 +37,6 @@ function redirigirConMensaje(
 
     require_once __DIR__ . '/conexionBD.php';
 
-    header('Location: ' . urlApp('error.php'));
+    header('Location: ' . urlApp('error.php'), true, 303);
     exit();
 }

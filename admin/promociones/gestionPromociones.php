@@ -66,6 +66,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 }
 
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    require_once __DIR__ . '/../../php/mensajes.php';
+    redirigirConMensaje('error', 'Promoción no disponible',
+        'La acción no es válida o la promoción no existe, está inactiva o ya fue revisada.',
+        'admin/promociones/gestionPromociones.php', 400);
+}
+
 // PAGINACIÓN DE PROMOCIONES
 
 require_once __DIR__ . '/../../php/paginacion.php';

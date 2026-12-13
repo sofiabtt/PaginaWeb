@@ -1,49 +1,47 @@
 <?php
+
 require_once __DIR__ . "/../php/controlEnvios.php";
 controlarEnvioFormulario();
 
 require_once __DIR__ . "/../php/validaciones.php";
 validarEstructuraSolicitud();
 
+require_once __DIR__ . '/../php/formularios.php';
+prepararFormulario('usuarioNOregistrado/nuevaContrasena.php');
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
 require_once __DIR__ . "/../php/conexionBD.php";
+require_once __DIR__ . '/../php/enlacesCuenta.php';
 
-$token = $_GET["token"] ?? $_POST["token"] ?? "";
+$usuario = autorizarEnlaceCuenta(
+    $conexion,
+    'recuperacion',
+    'usuarioNOregistrado/nuevaContrasena.php'
+);
 
 $error = "";
-$usuario = null;
+$errorContrasena = "";
+$errorConfirmar = "";
 
 
-// Validar token
-if ($token !== "") {
+// =========================
+// VALIDAR ENLACE
+// =========================
 
-    $consulta = $conexion->prepare("
-        SELECT
-            codUsuario,
-            emailUsuario
-        FROM usuarios
-        WHERE tokenRecuperacion = ?
-        AND expiracionTokenRecuperacion > NOW()
-    ");
-
-    $consulta->bind_param("s", $token);
-    $consulta->execute();
-
-    $resultado = $consulta->get_result();
-    $usuario = $resultado->fetch_assoc();
-}
-
-
-// Si el token no existe o venció
 if (!$usuario) {
+
     $error = "El enlace de recuperación es inválido o ha expirado.";
+
 }
 
 
-// Si envió el formulario
+// =========================
+// PROCESAR FORMULARIO
+// =========================
+
 if (
     $_SERVER["REQUEST_METHOD"] === "POST"
     && $usuario
@@ -52,24 +50,35 @@ if (
     $contrasena = $_POST["contrasena"] ?? "";
     $confirmar = $_POST["confirmarContrasena"] ?? "";
 
-    if ($contrasena === "") {
 
-        $error = "Ingresá una nueva contraseña.";
+    // VALIDAR NUEVA CONTRASEÑA
+
+    $errorContrasena = validarContrasena($contrasena);
+
+
+    // VALIDAR CONFIRMACIÓN
+
+    if ($confirmar === "") {
+
+        $errorConfirmar = "Repetí la nueva contraseña.";
+
+    } elseif (strlen($confirmar) > 72) {
+
+        $errorConfirmar = "La contraseña supera la longitud máxima permitida.";
 
     } elseif ($contrasena !== $confirmar) {
 
-        $error = "Las contraseñas no coinciden.";
+        $errorConfirmar = "Las contraseñas no coinciden.";
 
-    } elseif (
-        validarContrasena($contrasena) !== "" ||
-        !preg_match('/[A-Z]/', $contrasena) ||
-        !preg_match('/[0-9]/', $contrasena)
+    }
+
+
+    // ACTUALIZAR ÚNICAMENTE SI NO HAY ERRORES
+
+    if (
+        $errorContrasena === ""
+        && $errorConfirmar === ""
     ) {
-
-        $error = "La contraseña debe tener entre 6 y 72 bytes, una letra mayúscula y un número.";
-
-    } else {
-
 
         $hash = password_hash(
             $contrasena,
@@ -83,23 +92,78 @@ if (
                 tokenRecuperacion = NULL,
                 expiracionTokenRecuperacion = NULL
             WHERE codUsuario = ?
+              AND expiracionTokenRecuperacion > NOW()
+              AND SHA2(tokenRecuperacion, 256) = ?
         ");
 
+        $huella = $_SESSION['autorizacionesCuenta']['recuperacion']['huella'];
+
         $actualizar->bind_param(
-            "si",
+            "sis",
             $hash,
-            $usuario["codUsuario"]
+            $usuario["codUsuario"],
+            $huella
         );
 
         $actualizar->execute();
 
-        header(
-            "Location: ../inicioSesion.php?contrasenaActualizada=1"
-        );
+        $filasActualizadas = $actualizar->affected_rows;
 
-        exit;
+        $actualizar->close();
+
+
+        // EL ENLACE YA NO ES VÁLIDO
+
+        if ($filasActualizadas !== 1) {
+
+            $error = "El enlace ya fue utilizado o ha expirado.";
+
+            unset(
+                $_SESSION['autorizacionesCuenta']['recuperacion']
+            );
+
+        } else {
+
+            // ELIMINAR AUTORIZACIÓN TEMPORAL
+
+            unset(
+                $_SESSION['autorizacionesCuenta']['recuperacion']
+            );
+
+            header(
+                "Location: ../inicioSesion.php?clave=actualizada",
+                true,
+                303
+            );
+
+            exit;
+
+        }
+
     }
+
 }
+
+
+// =========================
+// RECUPERAR ERRORES
+// =========================
+
+$estado = terminarFormulario(
+    'usuarioNOregistrado/nuevaContrasena.php',
+    [
+        'error' => $error,
+        'errorContrasena' => $errorContrasena,
+        'errorConfirmar' => $errorConfirmar
+    ]
+);
+
+$error = $usuario
+    ? $estado['error']
+    : ($estado['error'] ?: "El enlace de recuperación es inválido o ha expirado.");
+
+$errorContrasena = $estado['errorContrasena'];
+$errorConfirmar = $estado['errorConfirmar'];
 
 ?>
 
@@ -107,183 +171,233 @@ if (
 <html lang="es">
 
 <head>
+
     <meta charset="UTF-8">
+
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Nueva contraseña</title>
+
     <link rel="icon" type="image/png" href="../imagenes/logo.png">
 
     <link rel="stylesheet" href="../css/bootstrap.min.css">
     <link rel="stylesheet" href="../css/estilos.css">
     <link rel="stylesheet" href="../css/estilosRecuperacion.css">
-
-    <link rel="stylesheet"
-        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
-    >
+    <link rel="stylesheet" href="../css/bootstrap-icons.css">
 
 </head>
 
-
 <body class="nuvia-recuperacion nuvia-navbar">
 
-<?php include __DIR__ . "/../includes/navbar.php"; ?>
+    <?php include __DIR__ . "/../includes/navbar.php"; ?>
+
+    <main class="contenedor-nueva-contrasena">
+
+        <section class="tarjeta-nueva-contrasena">
+
+            <h1>
+                Crear nueva contraseña
+            </h1>
 
 
-<main class="contenedor-nueva-contrasena">
+            <!-- ERROR GENERAL -->
 
-    <section class="tarjeta-nueva-contrasena">
+            <?php if ($error !== ""): ?>
 
-        <h1>
-            Crear nueva contraseña
-        </h1>
+                <div class="mensaje-error-recuperacion" role="alert">
 
-
-        <?php if ($error !== ""): ?>
-
-            <div class="mensaje-error-recuperacion">
-                <?= htmlspecialchars($error) ?>
-            </div>
-
-        <?php endif; ?>
-
-
-        <?php if ($usuario): ?>
-
-            <form method="POST">
-                <?= campoTokenFormulario() ?>
-
-                <input
-                    type="hidden"
-                    name="token"
-                    value="<?= htmlspecialchars($token) ?>"
-                >
-
-
-                <div class="campo-nueva-contrasena">
-
-                    <label for="contrasena">
-                        Nueva contraseña
-                    </label>
-
-                    <div class="grupo-contrasena">
-
-                        <input
-                            type="password"
-                            id="contrasena"
-                            name="contrasena"
-                            required
-                            minlength="6"
-                        >
-
-                        <button
-                            type="button"
-                            class="boton-ojo-recuperacion"
-                            id="boton-ojo-nueva"
-                            onclick="mostrarNuevaContrasena()"
-                            aria-label="Mostrar u ocultar nueva contraseña"
-                        >
-                            <i class="bi bi-eye"></i>
-                        </button>
-
-                    </div>
+                    <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
 
                 </div>
 
+            <?php endif; ?>
 
-                <div class="campo-nueva-contrasena">
 
-                    <label for="confirmarContrasena">
-                        Repetir contraseña
-                    </label>
+            <?php if ($usuario): ?>
 
-                    <div class="grupo-contrasena">
+                <form method="POST" novalidate>
 
-                        <input
-                            type="password"
-                            id="confirmarContrasena"
-                            name="confirmarContrasena"
-                            required
-                            minlength="6"
-                        >
+                    <?= campoTokenFormulario() ?>
 
-                        <button
-                            type="button"
-                            class="boton-ojo-recuperacion"
-                            id="boton-ojo-confirmar"
-                            onclick="mostrarConfirmacionContrasena()"
-                            aria-label="Mostrar u ocultar confirmación de contraseña"
-                        >
-                            <i class="bi bi-eye"></i>
-                        </button>
+
+                    <!-- NUEVA CONTRASEÑA -->
+
+                    <div class="campo-nueva-contrasena">
+
+                        <label for="contrasena">
+                            Nueva contraseña
+                        </label>
+
+                        <div class="grupo-contrasena">
+
+                            <input
+                                maxlength="72"
+                                type="password"
+                                id="contrasena"
+                                name="contrasena"
+                                autocomplete="new-password"
+                                required
+                                minlength="6"
+                            >
+
+                            <button
+                                type="button"
+                                class="boton-ojo-recuperacion"
+                                id="boton-ojo-nueva"
+                                onclick="mostrarNuevaContrasena()"
+                                aria-label="Mostrar u ocultar nueva contraseña"
+                            >
+                                <i class="bi bi-eye"></i>
+                            </button>
+
+                        </div>
+
+
+                        <?php if ($errorContrasena !== ""): ?>
+
+                            <p class="text-danger small mt-1 mb-1 text-break" role="alert">
+
+                                <?= htmlspecialchars($errorContrasena, ENT_QUOTES, 'UTF-8') ?>
+
+                            </p>
+
+                        <?php endif; ?>
+
+
+                        <small class="text-muted">
+
+                            Mínimo 6 caracteres, una letra mayúscula y un número.
+
+                        </small>
 
                     </div>
 
-                </div>
+
+                    <!-- CONFIRMAR CONTRASEÑA -->
+
+                    <div class="campo-nueva-contrasena">
+
+                        <label for="confirmarContrasena">
+                            Repetir contraseña
+                        </label>
+
+                        <div class="grupo-contrasena">
+
+                            <input
+                                maxlength="72"
+                                type="password"
+                                id="confirmarContrasena"
+                                name="confirmarContrasena"
+                                autocomplete="new-password"
+                                required
+                                minlength="6"
+                            >
+
+                            <button
+                                type="button"
+                                class="boton-ojo-recuperacion"
+                                id="boton-ojo-confirmar"
+                                onclick="mostrarConfirmacionContrasena()"
+                                aria-label="Mostrar u ocultar confirmación de contraseña"
+                            >
+                                <i class="bi bi-eye"></i>
+                            </button>
+
+                        </div>
 
 
-                <button
-                    type="submit"
-                    class="boton-cambiar-contrasena"
+                        <?php if ($errorConfirmar !== ""): ?>
+
+                            <p class="text-danger small mt-1 mb-0 text-break" role="alert">
+
+                                <?= htmlspecialchars($errorConfirmar, ENT_QUOTES, 'UTF-8') ?>
+
+                            </p>
+
+                        <?php endif; ?>
+
+                    </div>
+
+
+                    <!-- BOTÓN -->
+
+                    <button
+                        type="submit"
+                        class="boton-cambiar-contrasena"
+                    >
+                        Cambiar contraseña
+                    </button>
+
+                </form>
+
+            <?php else: ?>
+
+                <a
+                    href="enviarRecuperacion.php"
+                    class="volver-login"
                 >
-                    Cambiar contraseña
-                </button>
+                    Solicitar un nuevo enlace
+                </a>
 
-            </form>
+            <?php endif; ?>
 
-        <?php endif; ?>
+        </section>
 
-    </section>
+    </main>
 
-</main>
-
-<?php include __DIR__ . "/../includes/footer.php"; ?>
-
-<script>
-
-function mostrarNuevaContrasena() {
-
-    const input =
-        document.getElementById("contrasena");
-
-    const icono =
-        document.querySelector("#boton-ojo-nueva i");
-
-    if (input.type === "password") {
-
-        input.type = "text";
-        icono.className = "bi bi-eye-slash";
-
-    } else {
-
-        input.type = "password";
-        icono.className = "bi bi-eye";
-    }
-}
+    <?php include __DIR__ . "/../includes/footer.php"; ?>
 
 
-function mostrarConfirmacionContrasena() {
+    <script>
 
-    const input =
-        document.getElementById("confirmarContrasena");
+        function mostrarNuevaContrasena() {
 
-    const icono =
-        document.querySelector("#boton-ojo-confirmar i");
+            const input =
+                document.getElementById("contrasena");
 
-    if (input.type === "password") {
+            const icono =
+                document.querySelector("#boton-ojo-nueva i");
 
-        input.type = "text";
-        icono.className = "bi bi-eye-slash";
+            if (input.type === "password") {
 
-    } else {
+                input.type = "text";
+                icono.className = "bi bi-eye-slash";
 
-        input.type = "password";
-        icono.className = "bi bi-eye";
-    }
-}
+            } else {
 
-</script>
+                input.type = "password";
+                icono.className = "bi bi-eye";
 
-<script src="../js/bootstrap.bundle.min.js"></script>
+            }
+
+        }
+
+
+        function mostrarConfirmacionContrasena() {
+
+            const input =
+                document.getElementById("confirmarContrasena");
+
+            const icono =
+                document.querySelector("#boton-ojo-confirmar i");
+
+            if (input.type === "password") {
+
+                input.type = "text";
+                icono.className = "bi bi-eye-slash";
+
+            } else {
+
+                input.type = "password";
+                icono.className = "bi bi-eye";
+
+            }
+
+        }
+
+    </script>
+
+    <script src="../js/bootstrap.bundle.min.js"></script>
 
 </body>
 

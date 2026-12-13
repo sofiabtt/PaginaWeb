@@ -416,7 +416,7 @@ $seleccionandoVuelta =
 
                             <!-- ORIGEN -->
 
-                            <input
+                            <input maxlength="200"
                                 type="hidden"
                                 name="origen"
                                 value="<?php
@@ -431,7 +431,7 @@ $seleccionandoVuelta =
 
                             <!-- DESTINO -->
 
-                            <input
+                            <input maxlength="200"
                                 type="hidden"
                                 name="destino"
                                 value="<?php
@@ -652,7 +652,7 @@ $seleccionandoVuelta =
                                     <div>
 
 
-                                        <input
+                                        <input step="0.01" max="9999999999"
                                             type="number"
                                             class="form-control"
                                             name="precioMin"
@@ -674,7 +674,7 @@ $seleccionandoVuelta =
                                     <div>
 
 
-                                        <input
+                                        <input step="0.01" max="9999999999"
                                             type="number"
                                             class="form-control"
                                             name="precioMax"

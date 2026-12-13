@@ -4,6 +4,8 @@ controlarEnvioFormulario();
 
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
+require_once __DIR__ . '/../../php/formularios.php';
+prepararFormulario('usuario/reservas/pagarReserva.php');
 
 ini_set('display_errors', 0);
 ini_set('display_startup_errors', 0);
@@ -158,18 +160,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $dato = trim($_POST["dato_" . $metodoSeleccionado] ?? "");
 
 
-    if (!isset($metodosPago[$metodoSeleccionado])) {
-
-        $error = "Seleccioná un medio de pago.";
-
-    } elseif (!isset($entidades[$metodoSeleccionado][$entidad])) {
-
-        $error = "Elegí una opción de la lista para continuar con el pago.";
-
-    } elseif (validarTexto($dato, 100) !== "") {
-
-        $error = validarTexto($dato, 100);
-
+    $erroresPago = erroresCampos([
+        'Medio de pago' => isset($metodosPago[$metodoSeleccionado]) ? '' : 'Seleccione una opción válida.',
+        'Entidad' => isset($entidades[$metodoSeleccionado][$entidad]) ? '' : 'Seleccione una entidad válida.',
+        'Titular o correo' => $metodoSeleccionado === 'billetera' ? validarEmail($dato) : validarNombre($dato),
+        'Tarjeta' => $metodoSeleccionado === 'tarjeta'
+            ? validarTarjetaSimulada($_POST['numeroTarjeta'] ?? '', $_POST['vencimiento'] ?? '', $_POST['codigoSeguridad'] ?? '') : '',
+        'Preferencia' => isset($_POST['guardarPreferencia']) && $_POST['guardarPreferencia'] !== '1' ? 'Opción inválida.' : ''
+    ]);
+    if ($erroresPago !== '') {
+        $error = $erroresPago;
     } elseif (!$esPendiente) {
 
         if ($reserva["estadoReserva"] !== "confirmada") {
@@ -206,7 +206,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 */
 
                 $digitos = preg_replace(
-                    "/\D/",
+                    "/ /",
                     "",
                     $_POST["numeroTarjeta"] ?? ""
                 );
@@ -323,6 +323,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 }
 
+
+
+// PRG: recuperar sólo presentación y valores no sensibles.
+extract(terminarFormulario('usuario/reservas/pagarReserva.php', [
+    'error' => $error ?? '',
+    'metodoSeleccionado' => $metodoSeleccionado ?? '',
+    'contexto' => $contexto ?? ''
+], ['medioPago', 'entidad_tarjeta', 'entidad_transferencia', 'entidad_billetera', 'dato_tarjeta', 'dato_transferencia', 'dato_billetera', 'guardarPreferencia'], ['id' => $id]), EXTR_OVERWRITE);
 
 // VALORES DE LOS CAMPOS
 
@@ -504,7 +512,7 @@ $queryVolver = $contexto
             <?php else: ?>
 
 
-                <form method="POST" action="pagarReserva.php">
+                <form method="POST" action="pagarReserva.php" novalidate>
 
                     <?= campoTokenFormulario() ?>
 
@@ -627,6 +635,7 @@ $queryVolver = $contexto
                             class="form-control"
                             id="numeroTarjeta"
                             name="numeroTarjeta"
+                            pattern="[0-9]{13,19}"
                             type="text"
                             inputmode="numeric"
                             autocomplete="cc-number"
@@ -648,6 +657,8 @@ $queryVolver = $contexto
                                 <input
                                     class="form-control"
                                     id="vencimiento"
+                                    name="vencimiento"
+                                    pattern="(0[1-9]|1[0-2])/[0-9]{2}"
                                     type="text"
                                     inputmode="numeric"
                                     autocomplete="cc-exp"
@@ -669,6 +680,8 @@ $queryVolver = $contexto
                                 <input
                                     class="form-control"
                                     id="codigoSeguridad"
+                                    name="codigoSeguridad"
+                                    pattern="[0-9]{3,4}"
                                     type="password"
                                     inputmode="numeric"
                                     autocomplete="cc-csc"
@@ -838,7 +851,7 @@ $queryVolver = $contexto
                             class="form-control"
                             id="emailBilletera"
                             name="dato_billetera"
-                            type="text"
+                            type="email"
                             autocomplete="email"
                             placeholder="ejemplo@correo.com"
                             maxlength="100"

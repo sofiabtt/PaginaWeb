@@ -1,59 +1,356 @@
 <?php
+
 require_once __DIR__ . "/../../php/controlEnvios.php";
 controlarEnvioFormulario();
 
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
-require_once __DIR__ . '/../../includes/verificarRol.php';
+
+require_once __DIR__ . "/../../php/formularios.php";
+prepararFormulario('admin/aerolineas/crearAerolinea.php');
+
+require_once __DIR__ . "/../../includes/verificarRol.php";
 verificarRol('administrador');
 
-include "../../php/consultasAerolineas.php";
-include "../../php/consultasActividad.php";
+require_once __DIR__ . "/../../php/consultasAerolineas.php";
+require_once __DIR__ . "/../../php/consultasActividad.php";
+
+
+// INICIALIZAR VARIABLES
 
 $nombre = "";
 $iata = "";
 $descripcion = "";
 $codPais = "";
+
 $mensaje = "";
+$errorNombre = "";
+$errorIata = "";
+$errorDescripcion = "";
+$errorPais = "";
+
+$aerolineaParaReactivar = null;
 
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+// PROCESAR FORMULARIO
 
-    $nombre = trim(($_POST["nombreAerolinea"] ?? ""));
-    $iata = strtoupper(trim(($_POST["codigoIATA"] ?? "")));
-    $descripcion = trim(($_POST["descripcionAerolinea"] ?? ""));
-    $codPais = ($_POST["codPais"] ?? "");
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+
+    $nombre = trim($_POST["nombreAerolinea"] ?? "");
+
+    $iata = strtoupper(
+        trim($_POST["codigoIATA"] ?? "")
+    );
+
+    $descripcion = trim(
+        $_POST["descripcionAerolinea"] ?? ""
+    );
+
+    $codPais = $_POST["codPais"] ?? "";
 
 
-    // VALIDAR CÓDIGO IATA
+    // VALIDACIONES INDIVIDUALES
 
-    if (($mensaje = primerError(validarTexto($nombre, 100), validarIATA($iata), validarTexto($descripcion, 200), validarCodigoExistente($conexion, $codPais, "pais"))) !== "") {
+    $errorNombre = validarTexto($nombre, 100);
 
-    } else {
+    $errorIata = validarIATA($iata);
 
-        // CREAR AEROLÍNEA
+    $errorDescripcion = validarTexto(
+        $descripcion,
+        200
+    );
 
-        if (crearAerolinea($conexion, $nombre, $iata, $descripcion, $codPais)) {
+    $errorPais = validarCodigoExistente(
+        $conexion,
+        $codPais,
+        "pais"
+    );
 
-            registrarActividad(
-                $conexion,
-                "Administrador",
-                "Creó la aerolínea " . $nombre
-            );
 
-            header("Location: gestionAerolineas.php?creada=1");
+    // COMPROBAR SI CORRESPONDE REACTIVAR UNA AEROLÍNEA
 
-            exit;
+    if ($errorNombre === "" && $errorIata === "") {
 
-        } else {
+        $aerolineaExistente = buscarAerolineaPorNombreIata(
+            $conexion,
+            $nombre,
+            $iata
+        );
 
-            $mensaje = "Ocurrió un error al crear la aerolínea.";
+        if (
+            $aerolineaExistente &&
+            (int) $aerolineaExistente["activoAerolinea"] === 0
+        ) {
+
+            $aerolineaParaReactivar = $aerolineaExistente;
 
         }
 
     }
 
+
+    // VALIDAR NOMBRE DUPLICADO
+
+    if (
+        $errorNombre === "" &&
+        !$aerolineaParaReactivar
+    ) {
+
+        if (existeNombreAerolinea($conexion, $nombre)) {
+
+            $errorNombre =
+                "Ya existe una aerolínea con ese nombre.";
+
+        }
+
+    }
+
+
+    // VALIDAR CÓDIGO IATA DUPLICADO
+
+    if (
+        $errorIata === "" &&
+        !$aerolineaParaReactivar
+    ) {
+
+        if (existeIataAerolinea($conexion, $iata)) {
+
+            $errorIata =
+                "Ya existe una aerolínea con ese código IATA.";
+
+        }
+
+    }
+
+
+    // CREAR O REACTIVAR SI NO HAY ERRORES
+
+    if (
+        $errorNombre === "" &&
+        $errorIata === "" &&
+        $errorDescripcion === "" &&
+        $errorPais === ""
+    ) {
+
+        $operacionCorrecta = false;
+
+        try {
+
+            if ($aerolineaParaReactivar) {
+
+                // REACTIVAR AEROLÍNEA EXISTENTE
+
+                $operacionCorrecta = reactivarAerolinea(
+                    $conexion,
+                    (int) $aerolineaParaReactivar["codAerolinea"],
+                    $nombre,
+                    $iata,
+                    $descripcion,
+                    (int) $codPais
+                );
+
+            } else {
+
+                // CREAR NUEVA AEROLÍNEA
+
+                $operacionCorrecta = crearAerolinea(
+                    $conexion,
+                    $nombre,
+                    $iata,
+                    $descripcion,
+                    (int) $codPais
+                );
+
+            }
+
+            if (!$operacionCorrecta) {
+
+                $mensaje =
+                    "No se pudo completar la operación. "
+                    . "Volvé a intentarlo.";
+
+            }
+
+        } catch (mysqli_sql_exception $e) {
+
+            // CONTROLAR DUPLICADOS GENERADOS
+            // POR SOLICITUDES SIMULTÁNEAS
+
+            if ((int) $e->getCode() === 1062) {
+
+                $codExcluir = $aerolineaParaReactivar
+                    ? (int) $aerolineaParaReactivar["codAerolinea"]
+                    : 0;
+
+                if (
+                    existeNombreAerolinea(
+                        $conexion,
+                        $nombre,
+                        $codExcluir
+                    )
+                ) {
+
+                    $errorNombre =
+                        "Ya existe una aerolínea con ese nombre.";
+
+                }
+
+                if (
+                    existeIataAerolinea(
+                        $conexion,
+                        $iata,
+                        $codExcluir
+                    )
+                ) {
+
+                    $errorIata =
+                        "Ya existe una aerolínea con ese código IATA.";
+
+                }
+
+                if (
+                    $errorNombre === "" &&
+                    $errorIata === ""
+                ) {
+
+                    $mensaje =
+                        "Ya existe una aerolínea con esos datos.";
+
+                }
+
+            } else {
+
+                error_log(
+                    "Error al crear o reactivar aerolínea: "
+                    . $e->getMessage()
+                );
+
+                $mensaje =
+                    "Ocurrió un error al guardar la aerolínea.";
+
+            }
+
+        } catch (Throwable $e) {
+
+            error_log(
+                "Error al guardar aerolínea: "
+                . $e->getMessage()
+            );
+
+            $mensaje =
+                "Ocurrió un error al guardar la aerolínea.";
+
+        }
+
+
+        // REGISTRAR ACTIVIDAD Y REDIRIGIR
+
+        if ($operacionCorrecta) {
+
+            try {
+
+                if ($aerolineaParaReactivar) {
+
+                    registrarActividad(
+                        $conexion,
+                        "Administrador",
+                        "Reactivó la aerolínea " . $nombre
+                    );
+
+                } else {
+
+                    registrarActividad(
+                        $conexion,
+                        "Administrador",
+                        "Creó la aerolínea " . $nombre
+                    );
+
+                }
+
+            } catch (Throwable $e) {
+
+                error_log(
+                    "Error al registrar actividad de aerolínea: "
+                    . $e->getMessage()
+                );
+
+            }
+
+            header(
+                $aerolineaParaReactivar
+                    ? "Location: gestionAerolineas.php?reactivada=1"
+                    : "Location: gestionAerolineas.php?creada=1",
+                true,
+                303
+            );
+
+            exit;
+
+        }
+
+    }
+
+
+    // EVITAR CONSERVAR DATOS DEMASIADO LARGOS
+
+    if (mb_strlen($nombre, "UTF-8") > 100) {
+
+        $nombre = "";
+
+    }
+
+    if (mb_strlen($iata, "UTF-8") > 3) {
+
+        $iata = "";
+
+    }
+
+    if (mb_strlen($descripcion, "UTF-8") > 200) {
+
+        $descripcion = "";
+
+    }
+
+    if ($errorPais !== "") {
+
+        $codPais = "";
+
+    }
+
 }
+
+
+// RECUPERAR DATOS Y ERRORES MEDIANTE PRG
+
+$estado = terminarFormulario(
+    'admin/aerolineas/crearAerolinea.php',
+    [
+        'mensaje' => $mensaje,
+        'errorNombre' => $errorNombre,
+        'errorIata' => $errorIata,
+        'errorDescripcion' => $errorDescripcion,
+        'errorPais' => $errorPais,
+        'nombre' => $nombre,
+        'iata' => $iata,
+        'descripcion' => $descripcion,
+        'codPais' => $codPais
+    ]
+);
+
+$mensaje = $estado["mensaje"];
+
+$errorNombre = $estado["errorNombre"];
+$errorIata = $estado["errorIata"];
+$errorDescripcion = $estado["errorDescripcion"];
+$errorPais = $estado["errorPais"];
+
+$nombre = $estado["nombre"];
+$iata = $estado["iata"];
+$descripcion = $estado["descripcion"];
+$codPais = $estado["codPais"];
+
+
+// OBTENER PAÍSES
 
 $resultadoPaises = obtenerPaises($conexion);
 
@@ -66,18 +363,41 @@ $resultadoPaises = obtenerPaises($conexion);
 <head>
 
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title> Nuvia - Administrador </title>
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
 
-    <link rel="icon" href="../../imagenes/logo.png" type="image/png">
+    <title>Nuvia - Administrador</title>
 
-    <link rel="stylesheet" href="../../css/bootstrap.min.css">
-    <link rel="stylesheet" href="../../css/bootstrap-icons.css">
+    <link
+        rel="icon"
+        href="../../imagenes/logo.png"
+        type="image/png"
+    >
 
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261108">
+    <link
+        rel="stylesheet"
+        href="../../css/bootstrap.min.css"
+    >
+
+    <link
+        rel="stylesheet"
+        href="../../css/bootstrap-icons.css"
+    >
+
+    <link
+        rel="stylesheet"
+        href="<?= htmlspecialchars(
+            urlApp('css/estilos.css'),
+            ENT_QUOTES,
+            'UTF-8'
+        ) ?>?v=20261108"
+    >
 
 </head>
+
 <body class="nuvia-panel nuvia-navbar">
 
     <?php include __DIR__ . '/../includes/navbarAdmin.php'; ?>
@@ -100,15 +420,21 @@ $resultadoPaises = obtenerPaises($conexion);
 
         </section>
 
-        <?php if ($mensaje != "") { ?>
 
-            <div class="alert alert-danger">
+        <?php if ($mensaje !== "") { ?>
 
-                <?php echo $mensaje; ?>
+            <div class="alert alert-danger text-break">
+
+                <?= htmlspecialchars(
+                    $mensaje,
+                    ENT_QUOTES,
+                    'UTF-8'
+                ) ?>
 
             </div>
 
         <?php } ?>
+
 
         <section class="container-fluid px-0">
 
@@ -122,8 +448,11 @@ $resultadoPaises = obtenerPaises($conexion);
                     <form
                         method="POST"
                         action="crearAerolinea.php"
+                        novalidate
                     >
+
                         <?= campoTokenFormulario() ?>
+
 
                         <!-- NOMBRE -->
 
@@ -136,16 +465,36 @@ $resultadoPaises = obtenerPaises($conexion);
                                 Nombre de la aerolínea
                             </label>
 
-                            <input maxlength="100"
+                            <input
                                 type="text"
                                 class="form-control"
                                 id="nombreAerolinea"
                                 name="nombreAerolinea"
-                                value="<?php echo htmlspecialchars($nombre); ?>"
+                                maxlength="100"
+                                value="<?= htmlspecialchars(
+                                    $nombre,
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ) ?>"
                                 required
                             >
 
+                            <?php if ($errorNombre !== "") { ?>
+
+                                <div class="text-danger small mt-1 text-break">
+
+                                    <?= htmlspecialchars(
+                                        $errorNombre,
+                                        ENT_QUOTES,
+                                        'UTF-8'
+                                    ) ?>
+
+                                </div>
+
+                            <?php } ?>
+
                         </div>
+
 
                         <!-- CÓDIGO IATA -->
 
@@ -155,6 +504,7 @@ $resultadoPaises = obtenerPaises($conexion);
                                 for="codigoIATA"
                                 class="form-label fw-semibold"
                             >
+
                                 Código IATA
 
                                 <span class="text-muted fw-normal">
@@ -171,12 +521,30 @@ $resultadoPaises = obtenerPaises($conexion);
                                 minlength="3"
                                 maxlength="3"
                                 pattern="[A-Za-z]{3}"
-                                title="El código IATA debe tener exactamente 3 letras."
-                                value="<?php echo htmlspecialchars($iata); ?>"
+                                value="<?= htmlspecialchars(
+                                    $iata,
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ) ?>"
                                 required
                             >
 
+                            <?php if ($errorIata !== "") { ?>
+
+                                <div class="text-danger small mt-1 text-break">
+
+                                    <?= htmlspecialchars(
+                                        $errorIata,
+                                        ENT_QUOTES,
+                                        'UTF-8'
+                                    ) ?>
+
+                                </div>
+
+                            <?php } ?>
+
                         </div>
+
 
                         <!-- PAÍS -->
 
@@ -200,26 +568,47 @@ $resultadoPaises = obtenerPaises($conexion);
                                     Seleccioná un país
                                 </option>
 
-
-                                <?php while ($pais = $resultadoPaises->fetch_assoc()) { ?>
+                                <?php while (
+                                    $pais = $resultadoPaises->fetch_assoc()
+                                ) { ?>
 
                                     <option
-                                        value="<?php echo $pais["codPais"]; ?>"
-                                        <?php
-                                        if ($codPais == $pais["codPais"]) {
-                                            echo "selected";
-                                        }
-                                        ?>
+                                        value="<?= (int) $pais["codPais"] ?>"
+
+                                        <?= (string) $codPais ===
+                                            (string) $pais["codPais"]
+                                            ? "selected"
+                                            : "" ?>
                                     >
-                                        <?php echo htmlspecialchars($pais["nombrePais"]); ?>
+
+                                        <?= htmlspecialchars(
+                                            $pais["nombrePais"],
+                                            ENT_QUOTES,
+                                            'UTF-8'
+                                        ) ?>
+
                                     </option>
 
                                 <?php } ?>
 
-
                             </select>
 
+                            <?php if ($errorPais !== "") { ?>
+
+                                <div class="text-danger small mt-1 text-break">
+
+                                    <?= htmlspecialchars(
+                                        $errorPais,
+                                        ENT_QUOTES,
+                                        'UTF-8'
+                                    ) ?>
+
+                                </div>
+
+                            <?php } ?>
+
                         </div>
+
 
                         <!-- DESCRIPCIÓN -->
 
@@ -232,22 +621,48 @@ $resultadoPaises = obtenerPaises($conexion);
                                 Descripción
                             </label>
 
-                            <textarea maxlength="200"
+                            <textarea
                                 class="form-control"
                                 id="descripcionAerolinea"
                                 name="descripcionAerolinea"
+                                maxlength="200"
                                 rows="4"
                                 required
-                            ><?php echo htmlspecialchars($descripcion); ?></textarea>
+                            ><?= htmlspecialchars(
+                                $descripcion,
+                                ENT_QUOTES,
+                                'UTF-8'
+                            ) ?></textarea>
+
+                            <?php if ($errorDescripcion !== "") { ?>
+
+                                <div class="text-danger small mt-1 text-break">
+
+                                    <?= htmlspecialchars(
+                                        $errorDescripcion,
+                                        ENT_QUOTES,
+                                        'UTF-8'
+                                    ) ?>
+
+                                </div>
+
+                            <?php } ?>
 
                         </div>
 
+
                         <!-- BOTONES -->
 
-                        <div class="d-flex justify-content-end gap-2">
+                        <div class="d-flex flex-wrap justify-content-end gap-2">
 
                             <a
-                                href="/admin/aerolineas/gestionAerolineas.php"
+                                href="<?= htmlspecialchars(
+                                    urlApp(
+                                        'admin/aerolineas/gestionAerolineas.php'
+                                    ),
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ) ?>"
                                 class="btn btn-secondary"
                             >
                                 Cancelar
@@ -278,7 +693,11 @@ $resultadoPaises = obtenerPaises($conexion);
 
     <?php include __DIR__ . '/../../includes/footer.php'; ?>
 
-    <script src="<?= htmlspecialchars(urlApp('js/bootstrap.bundle.min.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
+    <script src="<?= htmlspecialchars(
+        urlApp('js/bootstrap.bundle.min.js'),
+        ENT_QUOTES,
+        'UTF-8'
+    ) ?>"></script>
 
 </body>
 

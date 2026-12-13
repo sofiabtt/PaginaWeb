@@ -29,7 +29,7 @@ function ejecutarConsultaReporte($conexion, $sql, $tipos, $parametros) {
 }
 
 function enlacePaginaVentas($pagina) {
-    $parametros = $_GET;
+    $parametros = parametrosNavegacion();
     $parametros['pagina'] = $pagina;
 
     return '?' . http_build_query($parametros);
@@ -71,7 +71,7 @@ if ($aerolinea > 0) {
     $parametros[] = $aerolinea;
 }
 
-if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $desde)) {
+if ((validarFecha($desde) === '')) {
     $condiciones[] = "r.fechaReserva >= ?";
     $tipos .= 's';
     $parametros[] = $desde . ' 00:00:00';
@@ -79,7 +79,7 @@ if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $desde)) {
     $desde = '';
 }
 
-if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $hasta)) {
+if ((validarFecha($hasta) === '')) {
     $condiciones[] = "r.fechaReserva < DATE_ADD(?, INTERVAL 1 DAY)";
     $tipos .= 's';
     $parametros[] = $hasta;
@@ -234,7 +234,7 @@ $stmtImpresion->close();
                         Buscar
                     </label>
 
-                    <input type="search"
+                    <input maxlength="200" type="search"
                         id="busqueda"
                         name="busqueda"
                         class="form-control"

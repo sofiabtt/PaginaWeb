@@ -20,7 +20,7 @@ function fechaVentasValida($valor) {
     return $fecha !== false && $fecha->format('Y-m-d') === $valor;
 }
 function enlaceVentas($cambios) {
-    return '?' . hVentas(http_build_query(array_merge($_GET, $cambios)));
+    return '?' . hVentas(http_build_query(array_merge(parametrosNavegacion(), $cambios)));
 }
 function paginarVentas($datos, $parametro, $imprimir) {
     $total = count($datos);

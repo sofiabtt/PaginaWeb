@@ -9,12 +9,35 @@ include "../../php/consultasAerolineas.php";
 
 // OBTENER EL CÓDIGO DE LA AEROLÍNEA
 
-$id = $_GET["id"];
-$origen = $_GET["origen"] ?? "";
+if (!isset($_GET["id"])) {
+
+    header("Location: gestionAerolineas.php", true, 303);
+    exit;
+
+}
+
+$id = (int) $_GET["id"];
+
+$origen = ($_GET["origen"] ?? "") === "inactivas"
+    ? "inactivas"
+    : "";
 
 // BUSCAR LA AEROLÍNEA
 
 $aerolinea = obtenerAerolinea($conexion, $id);
+if (!$aerolinea) {
+
+    require_once __DIR__ . '/../../php/mensajes.php';
+
+    redirigirConMensaje(
+        'error',
+        'Registro no disponible',
+        'La aerolínea solicitada no existe.',
+        'admin/aerolineas/gestionAerolineas.php',
+        404
+    );
+
+}
 
 ?>
 
@@ -64,7 +87,7 @@ $aerolinea = obtenerAerolinea($conexion, $id);
 
                 <div class="p-4">
 
-                    <h2 class="mb-4">
+                    <h2 class="mb-4 text-break">
                         <?php
                         echo htmlspecialchars(
                             $aerolinea["nombreAerolinea"]
@@ -102,10 +125,12 @@ $aerolinea = obtenerAerolinea($conexion, $id);
                             </strong>
 
                             <?php
-                            echo date(
-                                "d/m/Y H:i",
-                                strtotime($aerolinea["fechaEliminacion"])
-                            );
+                            echo !empty($aerolinea["fechaEliminacion"])
+                                ? date(
+                                    "d/m/Y H:i",
+                                    strtotime($aerolinea["fechaEliminacion"])
+                                )
+                                : "Sin fecha registrada";
                             ?>
 
                         </p>
@@ -154,7 +179,7 @@ $aerolinea = obtenerAerolinea($conexion, $id);
                         Descripción
                     </h5>
 
-                    <p>
+                    <p class="text-break">
                         <?php
                         echo nl2br(
                             htmlspecialchars(

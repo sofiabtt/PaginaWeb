@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . "/../../php/controlEnvios.php";
+controlarEnvioFormulario();
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
 require_once __DIR__ . '/../../includes/verificarRol.php';
@@ -34,8 +36,13 @@ $filas = [];
 if ($error === '' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     exigirPostCsrf();
     if (!cancelarReservasVencidas($conexion)) {
-        $error = 'No se pudieron actualizar las reservas vencidas. Intentá nuevamente.';
+        require_once __DIR__ . '/../../php/mensajes.php';
+        redirigirConMensaje('error', 'No se pudo actualizar', 'Intentá nuevamente.', 'ceo/reportes/ocupacionVuelos.php', 500);
     }
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    header('Location: ocupacionVuelos.php?' . http_build_query(['desde' => $desde, 'hasta' => $hasta]), true, 303);
+    exit;
 }
 if ($error === '') {
     $resultado = obtenerOcupacionVuelosAerolinea($conexion, $codAerolinea, $desde, $hasta);
@@ -61,7 +68,7 @@ $capacidadTotal = $confirmadosTotal + $pendientesTotal + $disponiblesTotal;
 $ocupacionGlobal = $capacidadTotal > 0 ? $confirmadosTotal * 100 / $capacidadTotal : 0;
 
 function enlaceOcupacion($cambios) {
-    $params = array_merge($_GET, $cambios);
+    $params = array_merge(parametrosNavegacion(), $cambios);
     return '?' . hReporte(http_build_query($params));
 }
 ?>

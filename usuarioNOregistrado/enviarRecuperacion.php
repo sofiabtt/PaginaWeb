@@ -4,6 +4,8 @@ controlarEnvioFormulario();
 
 require_once __DIR__ . "/../php/validaciones.php";
 validarEstructuraSolicitud();
+require_once __DIR__ . '/../php/formularios.php';
+prepararFormulario('usuarioNOregistrado/enviarRecuperacion.php');
 error_reporting(E_ALL);
 ini_set('display_errors', 0);
 
@@ -17,6 +19,7 @@ use PHPMailer\PHPMailer\PHPMailer;
 
 $mensaje = "";
 $error = "";
+$email = $_POST["email"] ?? "";
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $email = trim($_POST["email"] ?? "");
     $error = validarEmail($email);
@@ -260,6 +263,36 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 }
 
+// CONSERVAR EL CORREO ÚNICAMENTE SI HAY UN ERROR
+// Y NO SUPERA LA LONGITUD PERMITIDA.
+
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+
+    $_POST["email"] = (
+        $error !== ""
+        && mb_strlen($email, "UTF-8") <= 100
+    ) ? $email : "";
+
+}
+
+
+// RECUPERAR MENSAJES DEL FORMULARIO
+
+$estado = terminarFormulario(
+    'usuarioNOregistrado/enviarRecuperacion.php',
+    [
+        'mensaje' => $mensaje,
+        'error' => $error
+    ],
+    ['email']
+);
+
+$mensaje = $estado['mensaje'];
+$error = $estado['error'];
+
+$email = $_POST["email"] ?? "";
+
+
 ?>
 
 
@@ -320,7 +353,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         <?php endif; ?>
 
 
-        <form method="POST">
+        <form method="POST" novalidate>
             <?= campoTokenFormulario() ?>
 
             <div class="campo-recuperacion">
@@ -330,10 +363,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 </label>
 
                 <input
+                    maxlength="100"
                     type="email"
                     id="email"
                     name="email"
                     placeholder="ejemplo@gmail.com"
+                    autocomplete="email"
+                    value="<?= htmlspecialchars($email, ENT_QUOTES, 'UTF-8') ?>"
                     required
                 >
 

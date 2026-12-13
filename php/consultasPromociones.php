@@ -201,12 +201,13 @@ function eliminarPromocion($conexion, $codPromocion, $codAerolinea)
 function cambiarEstadoPromocion($conexion, $codPromocion, $nuevoEstado)
 {
     exigirPostCsrf();
+    if (!in_array($nuevoEstado, ['Aprobada', 'Rechazada'], true)) return false;
     $consulta = "UPDATE promociones
 
                  SET estadoPromocion = ?
 
                  WHERE codPromocion = ?
-                   AND activoPromocion = 1";
+                   AND activoPromocion = 1 AND estadoPromocion = 'Pendiente'";
 
     $stmt = $conexion->prepare($consulta);
 
@@ -216,7 +217,7 @@ function cambiarEstadoPromocion($conexion, $codPromocion, $nuevoEstado)
         $codPromocion
     );
 
-    return $stmt->execute();
+    return $stmt->execute() && $stmt->affected_rows === 1;
 }
 
 

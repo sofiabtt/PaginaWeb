@@ -4,6 +4,8 @@ controlarEnvioFormulario();
 
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
+require_once __DIR__ . '/../../php/formularios.php';
+prepararFormulario('ceo/promociones/crearPromocion.php');
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('ceo');
@@ -36,12 +38,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $descuento = ($_POST["descuento"] ?? "");
 
 
-    if (empty($descripcion) || empty($descuento)) {
-
-        $error = "Debe completar todos los campos.";
-
-    } elseif (($error = primerError(validarTexto($descripcion, 200), validarEnteroPositivo($descuento, 100))) !== "") {
-        // Mostrar el error en el formulario.
+    if (($error = erroresCampos([
+        'Descripción' => validarTexto($descripcion, 200),
+        'Descuento' => validarEnteroPositivo($descuento, 100)
+    ])) !== '') {
     } elseif ($descuento <= 0) {
 
         $error = "El descuento debe ser mayor a 0.";
@@ -66,6 +66,12 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     }
 
 }
+
+// PRG: recuperar sólo presentación y valores no sensibles.
+extract(terminarFormulario('ceo/promociones/crearPromocion.php', [
+    'error' => $error ?? ''
+], ['descripcion', 'descuento']), EXTR_OVERWRITE);
+
 
 ?>
 

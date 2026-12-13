@@ -11,64 +11,7 @@ $origen = trim($_GET["origen"] ?? "");
 $destino = trim($_GET["destino"] ?? "");
 $fecha = trim($_GET["fecha"] ?? "");
 
-$sql = "SELECT v.codVuelo, v.origenVuelo, v.destinoVuelo,
-               v.fechaSalidaVuelo, v.horaSalidaVuelo, v.precioVuelo,
-               v.asientosDisponibles, a.nombreAerolinea
-        FROM vuelos v
-        INNER JOIN aerolineas a ON a.codAerolinea = v.codAerolinea
-        WHERE v.activoVuelo = 1
-          AND v.asientosDisponibles > 0
-          AND v.fechaSalidaVuelo >= CURDATE()";
-
-$tipos = "";
-$valores = [];
-
-if ($origen !== "") {
-
-    $sql .= " AND v.origenVuelo LIKE ?";
-    $tipos .= "s";
-    $valores[] = "%" . $origen . "%";
-}
-
-if ($destino !== "") {
-
-    $sql .= " AND v.destinoVuelo LIKE ?";
-    $tipos .= "s";
-    $valores[] = "%" . $destino . "%";
-}
-
-if ($fecha !== "") {
-
-    $sql .= " AND v.fechaSalidaVuelo = ?";
-    $tipos .= "s";
-    $valores[] = $fecha;
-}
-
-$sql .= " ORDER BY v.fechaSalidaVuelo, v.horaSalidaVuelo";
-
-$consulta = $conexion->prepare($sql);
-
-if ($tipos !== "") {
-
-    $consulta->bind_param($tipos, ...$valores);
-}
-
-$consulta->execute();
-
-$resultado = $consulta->get_result();
-
-?>
-
-<?php
-
-require_once __DIR__ . '/../../includes/verificarRol.php';
-verificarRol('usuario');
-
-include "../../php/consultasVuelos.php";
-
-$origen = trim($_GET["origen"] ?? "");
-$destino = trim($_GET["destino"] ?? "");
-$fecha = trim($_GET["fecha"] ?? "");
+require_once __DIR__ . '/../../php/consultasVuelos.php';
 
 $resultado = buscarVuelosUsuario(
     $conexion,
@@ -151,7 +94,7 @@ $resultado = buscarVuelosUsuario(
                         Fecha
                     </label>
 
-                    <input
+                    <input max="9999-12-31"
                         type="date"
                         id="fecha"
                         name="fecha"

@@ -5,46 +5,166 @@ controlarEnvioFormulario();
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
 
+require_once __DIR__ . '/../../php/formularios.php';
+prepararFormulario('admin/novedades/crearNovedad.php');
+
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('administrador');
 
-include "../../php/conexionBD.php";
-include "../../php/consultasNovedades.php";
+require_once __DIR__ . '/../../php/conexionBD.php';
+require_once __DIR__ . '/../../php/consultasNovedades.php';
+require_once __DIR__ . '/../../php/consultasActividad.php';
 
 $error = "";
+$errorTexto = "";
+$errorPublicacion = "";
+$errorExpiracion = "";
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+$texto = "";
+$fechaPublicacion = "";
+$fechaExpiracion = "";
 
-    $texto = ($_POST["textoNovedad"] ?? "");
-    $fechaPublicacion = ($_POST["fechaPublicacionNovedad"] ?? "");
-    $fechaExpiracion = ($_POST["fechaExpiracionNovedad"] ?? "");
 
-    if (($error = primerError(validarTexto(trim($texto), 200), validarFecha($fechaPublicacion), validarFecha($fechaExpiracion))) !== "") {
-        // Mostrar el error en el formulario.
-    } elseif ($fechaExpiracion < $fechaPublicacion) {
+// PROCESAR FORMULARIO
 
-        $error = "La fecha de expiración no puede ser anterior a la fecha de publicación.";
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+
+    $texto = trim($_POST["textoNovedad"] ?? "");
+    $fechaPublicacion = $_POST["fechaPublicacionNovedad"] ?? "";
+    $fechaExpiracion = $_POST["fechaExpiracionNovedad"] ?? "";
+
+    $hoy = date("Y-m-d");
+
+
+    // VALIDACIONES
+
+    $errorTexto = validarTexto($texto, 200);
+
+    $errorPublicacion = validarFecha($fechaPublicacion);
+
+    $errorExpiracion = validarFecha($fechaExpiracion);
+
+
+    // VALIDAR FECHA DE PUBLICACIÓN
+
+    if ($errorPublicacion === "" && $fechaPublicacion < $hoy) {
+
+        $errorPublicacion = "La fecha de publicación no puede ser anterior a la fecha actual.";
 
     }
 
-    if ($error === "" && strtotime($fechaPublicacion) < strtotime(date("Y-m-d"))) {
 
-        $error = "La fecha de publicación no puede ser anterior a la fecha actual.";
+    // VALIDAR FECHA DE EXPIRACIÓN
 
-    }
+    if ($errorExpiracion === "") {
 
-    if (empty($error)) {
+        if ($fechaExpiracion < $hoy) {
 
-        if (crearNovedad($conexion,$texto,$fechaPublicacion,$fechaExpiracion)) {
+            $errorExpiracion = "La fecha de expiración no puede ser anterior a la fecha actual.";
 
-            header("Location: gestionNovedades.php");
+        } elseif (
+            validarFecha($fechaPublicacion) === ""
+            && $fechaExpiracion < $fechaPublicacion
+        ) {
 
-            exit;
+            $errorExpiracion = "La fecha de expiración no puede ser anterior a la fecha de publicación.";
 
         }
 
     }
+
+
+    // CREAR NOVEDAD
+
+    if (
+        $errorTexto === ""
+        && $errorPublicacion === ""
+        && $errorExpiracion === ""
+    ) {
+
+        $operacionCorrecta = false;
+
+        try {
+
+            $operacionCorrecta = crearNovedad(
+                $conexion,
+                $texto,
+                $fechaPublicacion,
+                $fechaExpiracion
+            );
+
+        } catch (Throwable $e) {
+
+            error_log("Error al crear novedad: " . $e->getMessage());
+
+        }
+
+        if ($operacionCorrecta) {
+
+            try {
+
+                registrarActividad(
+                    $conexion,
+                    "Administrador",
+                    "Creó una novedad"
+                );
+
+            } catch (Throwable $e) {
+
+                error_log("Error al registrar actividad: " . $e->getMessage());
+
+            }
+
+            header("Location: gestionNovedades.php?creada=1", true, 303);
+            exit;
+
+        }
+
+        $error = "No se pudo crear la novedad. Intentá nuevamente.";
+
+    }
+
+
+    // EVITAR CONSERVAR VALORES FUERA DE LOS LÍMITES
+
+    if (mb_strlen($texto, "UTF-8") > 200) {
+
+        $texto = "";
+
+    }
+
+    if (validarFecha($fechaPublicacion) !== "") {
+
+        $fechaPublicacion = "";
+
+    }
+
+    if (validarFecha($fechaExpiracion) !== "") {
+
+        $fechaExpiracion = "";
+
+    }
+
 }
+
+
+// RECUPERAR DATOS Y ERRORES DEL FORMULARIO
+
+extract(
+    terminarFormulario(
+        'admin/novedades/crearNovedad.php',
+        [
+            'error' => $error,
+            'errorTexto' => $errorTexto,
+            'errorPublicacion' => $errorPublicacion,
+            'errorExpiracion' => $errorExpiracion,
+            'texto' => $texto,
+            'fechaPublicacion' => $fechaPublicacion,
+            'fechaExpiracion' => $fechaExpiracion
+        ]
+    ),
+    EXTR_OVERWRITE
+);
 
 ?>
 
@@ -57,6 +177,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Nuvia - Administrador</title>
+
     <link rel="icon" type="image/png" href="../../imagenes/logo.png">
 
     <link rel="stylesheet" href="../../css/bootstrap.min.css">
@@ -64,38 +185,51 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261108">
 
-
 </head>
 
 <body class="nuvia-panel nuvia-navbar">
 
     <?php include __DIR__ . '/../includes/navbarAdmin.php'; ?>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+
     <main class="contenido-admin">
 
         <section class="encabezado-contenido">
 
             <div>
+
                 <h1>Crear Novedad</h1>
+
                 <p>Completa los datos de la nueva novedad.</p>
+
             </div>
 
         </section>
 
         <section class="tabla-contenedor">
 
-            <form method="POST">
+            <form method="POST" novalidate>
+
                 <?= campoTokenFormulario() ?>
-                <?php if (!empty($error)) { ?>
-                      <div class="alert alert-danger" role="alert">
-                        <?php echo $error; ?>
+
+                <?php if ($error !== "") { ?>
+
+                    <div class="alert alert-danger" role="alert">
+
+                        <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
+
                     </div>
+
                 <?php } ?>
+
+
+                <!-- TEXTO -->
 
                 <div class="mb-3">
 
                     <label for="textoNovedad" class="form-label">
+
                         Novedad
+
                     </label>
 
                     <textarea
@@ -104,54 +238,107 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
                         name="textoNovedad"
                         maxlength="200"
                         rows="3"
-                        required></textarea>
+                        required
+                    ><?= htmlspecialchars($texto, ENT_QUOTES, 'UTF-8') ?></textarea>
+
+                    <?php if ($errorTexto !== "") { ?>
+
+                        <div class="text-danger small mt-1 text-break">
+
+                            <?= htmlspecialchars($errorTexto, ENT_QUOTES, 'UTF-8') ?>
+
+                        </div>
+
+                    <?php } ?>
 
                 </div>
+
+
+                <!-- FECHA DE PUBLICACIÓN -->
 
                 <div class="mb-3">
 
                     <label for="fechaPublicacionNovedad" class="form-label">
+
                         Fecha de publicación
+
                     </label>
 
                     <input
-                    type="text"
-                    class="form-control"
-                    id="fechaPublicacionNovedad"
-                    name="fechaPublicacionNovedad"
-                    placeholder="Seleccioná fecha de publicación"
-                    readonly
-                    required>
+                        type="date"
+                        class="form-control"
+                        id="fechaPublicacionNovedad"
+                        name="fechaPublicacionNovedad"
+                        value="<?= htmlspecialchars($fechaPublicacion, ENT_QUOTES, 'UTF-8') ?>"
+                        min="<?= date('Y-m-d') ?>"
+                        max="9999-12-31"
+                        required
+                    >
+
+                    <?php if ($errorPublicacion !== "") { ?>
+
+                        <div class="text-danger small mt-1 text-break">
+
+                            <?= htmlspecialchars($errorPublicacion, ENT_QUOTES, 'UTF-8') ?>
+
+                        </div>
+
+                    <?php } ?>
 
                 </div>
+
+
+                <!-- FECHA DE EXPIRACIÓN -->
 
                 <div class="mb-3">
 
                     <label for="fechaExpiracionNovedad" class="form-label">
+
                         Fecha de expiración
+
                     </label>
 
                     <input
-                    type="text"
-                    class="form-control"
-                    id="fechaExpiracionNovedad"
-                    name="fechaExpiracionNovedad"
-                    placeholder="Seleccioná fecha de expiración"
-                    readonly
-                    required>
+                        type="date"
+                        class="form-control"
+                        id="fechaExpiracionNovedad"
+                        name="fechaExpiracionNovedad"
+                        value="<?= htmlspecialchars($fechaExpiracion, ENT_QUOTES, 'UTF-8') ?>"
+                        min="<?= date('Y-m-d') ?>"
+                        max="9999-12-31"
+                        required
+                    >
+
+                    <?php if ($errorExpiracion !== "") { ?>
+
+                        <div class="text-danger small mt-1 text-break">
+
+                            <?= htmlspecialchars($errorExpiracion, ENT_QUOTES, 'UTF-8') ?>
+
+                        </div>
+
+                    <?php } ?>
 
                 </div>
 
-                <button type="submit" class="btn btn-primary">
-                    Crear novedad
-                </button>
 
-                <a
-                    href="gestionNovedades.php"
-                    class="btn btn-secondary"
-                >
-                    Cancelar
-                </a>
+                <!-- BOTONES -->
+
+                <div class="d-flex flex-wrap gap-2">
+
+                    <button type="submit" class="btn btn-primary">
+
+                        Crear novedad
+
+                    </button>
+
+                    <a href="gestionNovedades.php" class="btn btn-secondary">
+
+                        Cancelar
+
+                    </a>
+
+                </div>
 
             </form>
 
@@ -162,44 +349,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <?php include __DIR__ . '/../../includes/footer.php'; ?>
 
     <script src="<?= htmlspecialchars(urlApp('js/bootstrap.bundle.min.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
-
-    <script>
-
-        const calendarioExpiracion = flatpickr("#fechaExpiracionNovedad", {
-            locale: "es",
-            dateFormat: "Y-m-d",
-            altInput: true,
-            altFormat: "d/m/Y",
-            minDate: "today",
-            allowInput: false,
-            disableMobile: true
-        });
-
-        const calendarioPublicacion = flatpickr("#fechaPublicacionNovedad", {
-            locale: "es",
-            dateFormat: "Y-m-d",
-            altInput: true,
-            altFormat: "d/m/Y",
-            minDate: "today",
-            allowInput: false,
-            disableMobile: true,
-
-            onChange: function(selectedDates) {
-
-                const fecha = selectedDates[0];
-
-                calendarioExpiracion.set(
-                    "minDate",
-                    fecha || "today"
-                );
-
-            }
-        });
-
-    </script>
 </body>
 
 </html>

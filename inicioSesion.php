@@ -16,11 +16,25 @@ if (isset($_SESSION["codUsuario"])) {
     exit();
 }
 
-$gmail = isset($_GET["gmail"]) && is_string($_GET["gmail"])
-    ? $_GET["gmail"]
-    : "";
+require_once __DIR__ . '/php/formularios.php';
 
-$error = $_GET["error"] ?? "";
+prepararFormulario('inicioSesion.php');
+
+$gmail = $_POST['gmail'] ?? '';
+
+if (!is_string($gmail)) {
+    $gmail = '';
+}
+
+$estado = terminarFormulario('inicioSesion.php', [
+    'error' => '',
+    'errorGmail' => '',
+    'errorContrasena' => ''
+]);
+
+$error = $estado['error'];
+$errorGmail = $estado['errorGmail'];
+$errorContrasena = $estado['errorContrasena'];
 
 ?>
 
@@ -99,8 +113,8 @@ $error = $_GET["error"] ?? "";
 
                 <?php if ($error !== ""): ?>
 
-                    <p class="text-danger mb-3" role="alert">
-                        Correo electrónico o contraseña incorrectos
+                    <p class="text-danger mb-3 text-break" role="alert">
+                        <?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?>
                     </p>
 
                 <?php endif; ?>
@@ -116,15 +130,24 @@ $error = $_GET["error"] ?? "";
 
                     <input
                         type="email"
-                        class="form-control"
+                        class="form-control <?= $errorGmail !== '' ? 'is-invalid' : '' ?>"
                         id="gmail"
                         name="gmail"
                         maxlength="100"
                         autocomplete="username"
                         placeholder="nombreapellido@gmail.com"
                         value="<?= htmlspecialchars($gmail, ENT_QUOTES, 'UTF-8') ?>"
+                        <?= $errorGmail !== '' ? 'aria-invalid="true" aria-describedby="errorGmail"' : '' ?>
                         required
                     >
+
+                    <?php if ($errorGmail !== ''): ?>
+
+                        <p id="errorGmail" class="text-danger small mt-1 mb-0 text-break" role="alert">
+                            <?= htmlspecialchars($errorGmail, ENT_QUOTES, 'UTF-8') ?>
+                        </p>
+
+                    <?php endif; ?>
 
                 </div>
 
@@ -144,7 +167,9 @@ $error = $_GET["error"] ?? "";
                             class="form-control"
                             id="contrasena"
                             name="contrasena"
+                            maxlength="72"
                             autocomplete="current-password"
+                            <?= $errorContrasena !== '' ? 'aria-invalid="true" aria-describedby="errorContrasena"' : '' ?>
                             required
                         >
 
@@ -159,6 +184,14 @@ $error = $_GET["error"] ?? "";
                         </button>
 
                     </div>
+
+                    <?php if ($errorContrasena !== ''): ?>
+
+                        <p id="errorContrasena" class="text-danger small mt-1 mb-0 text-break" role="alert">
+                            <?= htmlspecialchars($errorContrasena, ENT_QUOTES, 'UTF-8') ?>
+                        </p>
+
+                    <?php endif; ?>
 
                 </div>
 

@@ -3,6 +3,12 @@
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 
+set_exception_handler(function (Throwable $error): void {
+    error_log((string) $error);
+    http_response_code(503);
+    exit('No se pudo completar la operación. Intentá nuevamente más tarde.');
+});
+
 require __DIR__ . '/../vendor/autoload.php';
 
 $rutaLocal = __DIR__ . '/..';
@@ -51,4 +57,9 @@ if ($conexion->connect_error) {
 
 $conexion->set_charset("utf8mb4");
 
-?>
+// PHP y NOW()/CURDATE() deben interpretar las fechas en la misma zona.
+$zonaSesion = date('P');
+$configurarZona = $conexion->prepare('SET time_zone = ?');
+$configurarZona->bind_param('s', $zonaSesion);
+$configurarZona->execute();
+$configurarZona->close();

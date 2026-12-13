@@ -37,7 +37,7 @@ $orden = $_GET["orden"] ?? "hora";
 
 if (
     $precioMin !== "" &&
-    (!is_numeric($precioMin) || $precioMin < 0)
+    (validarImporteFiltro($precioMin) !== "")
 ) {
 
     $precioMin = "";
@@ -47,7 +47,7 @@ if (
 
 if (
     $precioMax !== "" &&
-    (!is_numeric($precioMax) || $precioMax < 0)
+    (validarImporteFiltro($precioMax) !== "")
 ) {
 
     $precioMax = "";
@@ -178,7 +178,7 @@ function obtenerVuelos(
 
         AND V.asientosDisponibles > 0
 
-        AND V.fechaSalidaVuelo >= CURDATE()
+        AND TIMESTAMP(V.fechaSalidaVuelo, V.horaSalidaVuelo) > NOW()
 
     ";
 

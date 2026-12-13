@@ -4,6 +4,8 @@ controlarEnvioFormulario();
 
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
+require_once __DIR__ . '/../../php/formularios.php';
+prepararFormulario('ceo/vuelos/crearVuelo.php');
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('ceo');
@@ -57,19 +59,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     // VALIDACIONES
 
-    if (
-        empty($origen) ||
-        empty($destino) ||
-        empty($fecha) ||
-        empty($hora) ||
-        empty($precio) ||
-        empty($asientos)
-    ) {
-
-        $error = "Debe completar todos los campos.";
-
-    } elseif (($error = primerError(validarTexto($origen, 200), validarTexto($destino, 200), validarFecha($fecha), validarHora($hora), validarPrecio($precio), validarEnteroPositivo($asientos))) !== "") {
-        // Mostrar el error en el formulario.
+    if (($error = erroresCampos([
+        'Origen' => validarAeropuerto($conexion, $origen),
+        'Destino' => validarAeropuerto($conexion, $destino),
+        'Salida' => validarSalidaVuelo($fecha, $hora),
+        'Precio' => validarPrecio($precio),
+        'Asientos' => validarEnteroPositivo($asientos)
+    ])) !== '') {
+        // Mostrar todos los campos inválidos.
     } elseif ($origen == $destino) {
 
         $error = "El origen y el destino no pueden ser iguales.";
@@ -138,6 +135,12 @@ if (!$consultaAeropuertos) {
 }
 
 require_once __DIR__ . '/../../php/conexionBD.php';
+// PRG: recuperar sólo presentación y valores no sensibles.
+extract(terminarFormulario('ceo/vuelos/crearVuelo.php', [
+    'error' => $error ?? ''
+], ['origen', 'destino', 'fecha', 'hora', 'precio', 'asientos']), EXTR_OVERWRITE);
+
+
 ?>
 
 
@@ -161,7 +164,6 @@ require_once __DIR__ . '/../../php/conexionBD.php';
     <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/bootstrap-icons.css'), ENT_QUOTES, 'UTF-8') ?>">
 
     <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
 </head>
 
 
@@ -460,14 +462,14 @@ require_once __DIR__ . '/../../php/conexionBD.php';
 
                             <i class="bi bi-calendar"></i>
 
-                            <input
-                            type="text"
+                            <input max="9999-12-31" min="<?= date('Y-m-d') ?>"
+                            type="date"
                             class="form-control"
                             id="fecha"
                             name="fecha"
                             placeholder="Seleccioná fecha"
                             value="<?= htmlspecialchars($_POST['fecha'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
-                            readonly
+
                             required
                         >
 
@@ -536,7 +538,7 @@ require_once __DIR__ . '/../../php/conexionBD.php';
 
                             <i class="bi bi-currency-dollar"></i>
 
-                            <input
+                            <input max="9999999999"
                                 type="number"
                                 class="form-control"
                                 id="precio"
@@ -573,7 +575,7 @@ require_once __DIR__ . '/../../php/conexionBD.php';
 
                             <i class="bi bi-person"></i>
 
-                            <input
+                            <input max="2147483647"
                                 type="number"
                                 class="form-control"
                                 id="asientos"
@@ -632,24 +634,6 @@ require_once __DIR__ . '/../../php/conexionBD.php';
     <?php include __DIR__ . "/../../includes/footer.php"; ?>
 
     <script src="<?= htmlspecialchars(urlApp('js/bootstrap.bundle.min.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/es.js"></script>
-
-    <script>
-
-    flatpickr("#fecha", {
-        locale: "es",
-        dateFormat: "Y-m-d",
-        altInput: true,
-        altFormat: "d/m/Y",
-        minDate: "<?= date('Y-m-d') ?>",
-        allowInput: false,
-        disableMobile: true,
-        clickOpens: true
-    });
-
-    </script>
 </body>
 
 </html> 

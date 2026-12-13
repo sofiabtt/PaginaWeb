@@ -3,152 +3,157 @@
 require_once __DIR__ . "/controlEnvios.php";
 controlarEnvioFormulario();
 
-require_once __DIR__ . "/../php/validaciones.php";
+require_once __DIR__ . "/validaciones.php";
 validarEstructuraSolicitud();
 
-require_once __DIR__ . "/../php/mensajes.php";
-
-$token = $_SERVER["REQUEST_METHOD"] === "POST"
-    ? ($_POST["token"] ?? "")
-    : ($_GET["token"] ?? "");
-
-if (
-    !is_string($token) ||
-    !preg_match('/^[a-f0-9]{64}$/D', $token)
-) {
-    redirigirConMensaje(
-        'error',
-        'Enlace de verificación inválido',
-        'El enlace de verificación no es válido. Iniciá sesión o solicitá un nuevo enlace.',
-        'inicioSesion.php',
-        400
-    );
-    exit();
-}
-
+require_once __DIR__ . "/mensajes.php";
 require_once __DIR__ . "/conexionBD.php";
+require_once __DIR__ . "/enlacesCuenta.php";
 
-$consulta = $conexion->prepare(
-    "SELECT codUsuario, fechaVerificacion
-     FROM usuarios
-     WHERE tokenVerificacion = ? AND verificado = 0"
+$usuario = autorizarEnlaceCuenta(
+    $conexion,
+    'verificacionUsuario',
+    'php/verificarCuenta.php'
 );
 
-$consulta->bind_param("s", $token);
-$consulta->execute();
-
-$usuario = $consulta->get_result()->fetch_assoc();
-$consulta->close();
-
 if (!$usuario) {
+
     $conexion->close();
 
     redirigirConMensaje(
         'error',
         'Enlace de verificación no válido',
-        'No se encontró una cuenta pendiente de verificación asociada a este enlace. Es posible que ya haya sido utilizado.',
-        'inicioSesion.php',
-        404
-    );
-    exit();
-}
-
-if (empty($usuario["fechaVerificacion"])) {
-    $conexion->close();
-
-    redirigirConMensaje(
-        'error',
-        'No se pudo verificar la cuenta',
-        'La cuenta no tiene una fecha de vencimiento asociada al enlace de verificación.',
+        'El enlace es inválido, está vencido o ya fue utilizado.',
         'inicioSesion.php',
         400
     );
+
     exit();
+
 }
 
-$fechaVencimiento = strtotime($usuario["fechaVerificacion"]);
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-if ($fechaVencimiento === false || $fechaVencimiento < time()) {
-    $conexion->close();
+    exigirPostCsrf();
 
-    redirigirConMensaje(
-        'error',
-        'Enlace de verificación vencido',
-        'El enlace de verificación venció. Iniciá nuevamente el proceso para obtener uno nuevo.',
-        'inicioSesion.php',
-        400
+    $codUsuario = $usuario["codUsuario"];
+
+    $huella = $_SESSION['autorizacionesCuenta']
+        ['verificacionUsuario']['huella'];
+
+    $actualizar = $conexion->prepare(
+        "UPDATE usuarios
+         SET verificado = 1,
+             tokenVerificacion = NULL,
+             fechaVerificacion = NOW()
+         WHERE codUsuario = ?
+         AND tipoUsuario = 'usuario'
+         AND verificado = 0
+         AND fechaVerificacion > NOW()
+         AND SHA2(tokenVerificacion, 256) = ?"
     );
-    exit();
-}
 
-if ($_SERVER["REQUEST_METHOD"] === "GET") {
-    $conexion->close();
-    ?>
-    <!DOCTYPE html>
-    <html lang="es">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Nuvia - Verificar cuenta</title>
-        <link rel="stylesheet" href="../css/bootstrap.min.css">
-        <link rel="stylesheet" href="../css/estilos.css">
-    </head>
-    <body class="nuvia-registro">
-        <main>
-            <section class="rectangulo-formulario text-center">
-                <h1>Verificá tu cuenta</h1>
-                <p>Confirmá tu correo electrónico para comenzar a usar Nuvia.</p>
+    $actualizar->bind_param(
+        "is",
+        $codUsuario,
+        $huella
+    );
 
-                <form method="POST" action="verificarCuenta.php">
-                    <?= campoTokenFormulario() ?>
+    $actualizar->execute();
 
-                    <input type="hidden" name="token" value="<?= htmlspecialchars($token, ENT_QUOTES, 'UTF-8') ?>">
+    $filasActualizadas = $actualizar->affected_rows;
 
-                    <button type="submit" class="btn btn-primary">
-                        Verificar cuenta
-                    </button>
-                </form>
-            </section>
-        </main>
-    </body>
-    </html>
-    <?php
-    exit();
-}
-
-exigirPostCsrf();
-
-$actualizar = $conexion->prepare(
-    "UPDATE usuarios
-     SET verificado = 1,
-         tokenVerificacion = NULL,
-         fechaVerificacion = NOW()
-     WHERE codUsuario = ?"
-);
-
-$actualizar->bind_param("i", $usuario["codUsuario"]);
-
-if (!$actualizar->execute()) {
     $actualizar->close();
     $conexion->close();
 
+    unset($_SESSION['autorizacionesCuenta']['verificacionUsuario']);
+
+    if ($filasActualizadas !== 1) {
+
+        redirigirConMensaje(
+            'error',
+            'No se pudo verificar la cuenta',
+            'El enlace venció, ya fue utilizado o dejó de ser válido.',
+            'inicioSesion.php',
+            400
+        );
+
+        exit();
+
+    }
+
     redirigirConMensaje(
-        'error',
-        'No se pudo verificar la cuenta',
-        'Ocurrió un problema al verificar tu cuenta. Intentá nuevamente más tarde.',
+        'exito',
+        'Cuenta verificada',
+        'Tu cuenta fue verificada correctamente. Ya podés iniciar sesión.',
         'inicioSesion.php',
-        500
+        200
     );
+
     exit();
+
 }
 
-$actualizar->close();
+if ($_SERVER["REQUEST_METHOD"] !== "GET") {
+
+    http_response_code(405);
+    header('Allow: GET, POST');
+
+    exit();
+
+}
+
 $conexion->close();
 
-redirigirConMensaje(
-    'exito',
-    'Cuenta verificada',
-    'Tu cuenta fue verificada correctamente. Ya podés iniciar sesión.',
-    'inicioSesion.php',
-    200
-);
+?>
+
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Nuvia - Verificar cuenta</title>
+
+    <link rel="icon" type="image/png" href="../imagenes/logo.png">
+
+    <link rel="stylesheet" href="../css/bootstrap.min.css">
+
+    <link rel="stylesheet" href="../css/estilos.css">
+
+</head>
+
+<body class="nuvia-registro">
+
+    <main>
+
+        <section class="rectangulo-formulario text-center">
+
+            <h1>Verificá tu cuenta</h1>
+
+            <p>
+                Confirmá tu correo electrónico para comenzar a usar Nuvia.
+            </p>
+
+            <form method="POST" action="verificarCuenta.php">
+
+                <?= campoTokenFormulario() ?>
+
+                <button type="submit" class="btn btn-primary">
+
+                    Verificar cuenta
+
+                </button>
+
+            </form>
+
+        </section>
+
+    </main>
+
+</body>
+
+</html>

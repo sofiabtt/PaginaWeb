@@ -176,7 +176,7 @@ function enlacePaginaUsuarios($pagina, $rol, $buscar)
                             <i class="bi bi-search"></i>
                         </span>
 
-                        <input
+                        <input maxlength="200"
                             type="text"
                             class="form-control"
                             id="buscar"

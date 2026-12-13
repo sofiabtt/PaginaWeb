@@ -4,6 +4,8 @@ controlarEnvioFormulario();
 
 require_once __DIR__ . "/php/validaciones.php";
 validarEstructuraSolicitud();
+require_once __DIR__ . '/php/formularios.php';
+prepararFormulario('contacto.php');
 
 require_once __DIR__ . '/vendor/autoload.php';
 require_once __DIR__ . '/php/conexionBD.php';
@@ -33,8 +35,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'otro' => 'Otro motivo'
     ];
 
-    if ($nombre === '' || strlen($nombre) > 120 || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 254 || !isset($motivosPermitidos[$motivo]) || $mensaje === '' || strlen($mensaje) > 5000) {
-        $estadoContacto = 'Revisá los datos ingresados e intentá nuevamente.';
+    $erroresContacto = erroresCampos([
+        'Nombre' => validarTexto($nombre, 120),
+        'Correo' => validarEmail($email, 254),
+        'Motivo' => isset($motivosPermitidos[$motivo]) ? '' : 'Seleccione un motivo válido.',
+        'Consulta' => validarTexto($mensaje, 5000)
+    ]);
+    if ($erroresContacto !== '') {
+        $estadoContacto = $erroresContacto;
         $claseEstado = 'estado-error';
 
     } elseif (empty($_ENV['GMAIL_USUARIO']) || empty($_ENV['GMAIL_PASSWORD'])) {
@@ -111,6 +119,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+// PRG: recuperar sólo presentación y valores no sensibles.
+extract(terminarFormulario('contacto.php', [
+    'estadoContacto' => $estadoContacto ?? '',
+    'claseEstado' => $claseEstado ?? ''
+], ['nombre', 'email', 'motivo', 'mensaje']), EXTR_OVERWRITE);
+
+
 ?>
 
 <!DOCTYPE html>
@@ -161,12 +176,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     <div class="campo-contacto">
                         <label for="nombre">Nombre y apellido</label>
-                        <input type="text" id="nombre" name="nombre" placeholder="Ingresá tu nombre" autocomplete="name" required>
+                        <input type="text" id="nombre" name="nombre" maxlength="120" value="<?= htmlspecialchars($_POST['nombre'] ?? '', ENT_QUOTES, 'UTF-8') ?>" placeholder="Ingresá tu nombre" autocomplete="name" required>
                     </div>
 
                     <div class="campo-contacto">
                         <label for="email">Correo electrónico</label>
-                        <input type="email" id="email" name="email" placeholder="ejemplo@correo.com" autocomplete="email" required>
+                        <input type="email" id="email" name="email" maxlength="254" value="<?= htmlspecialchars($_POST['email'] ?? '', ENT_QUOTES, 'UTF-8') ?>" placeholder="ejemplo@correo.com" autocomplete="email" required>
                     </div>
 
                     <div class="campo-contacto">
@@ -176,28 +191,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <option value="" disabled selected>
                                 Seleccioná un motivo
                             </option>
-                            <option value="reserva">
+                            <option value="reserva" <?= ($_POST['motivo'] ?? '') === 'reserva' ? 'selected' : '' ?>>
                                 Consultas sobre reservas
                             </option>
-                            <option value="pagos">
+                            <option value="pagos" <?= ($_POST['motivo'] ?? '') === 'pagos' ? 'selected' : '' ?>>
                                 Pagos y comprobantes
                             </option>
-                            <option value="vuelos">
+                            <option value="vuelos" <?= ($_POST['motivo'] ?? '') === 'vuelos' ? 'selected' : '' ?>>
                                 Información sobre vuelos
                             </option>
-                            <option value="problema">
+                            <option value="problema" <?= ($_POST['motivo'] ?? '') === 'problema' ? 'selected' : '' ?>>
                                 Problemas con el sitio
                             </option>
-                            <option value="sugerencia">
+                            <option value="sugerencia" <?= ($_POST['motivo'] ?? '') === 'sugerencia' ? 'selected' : '' ?>>
                                 Sugerencias
                             </option>
-                            <option value="otro">Otro motivo</option>
+                            <option value="otro" <?= ($_POST['motivo'] ?? '') === 'otro' ? 'selected' : '' ?>>Otro motivo</option>
                         </select>
                     </div>
 
                     <div class="campo-contacto">
                         <label for="mensaje">Mensaje</label>
-                        <textarea id="mensaje" name="mensaje" rows="5" placeholder="Escribí tu consulta..." required></textarea>
+                        <textarea id="mensaje" name="mensaje" maxlength="5000" rows="5" placeholder="Escribí tu consulta..." required><?= htmlspecialchars($_POST['mensaje'] ?? '', ENT_QUOTES, 'UTF-8') ?></textarea>
                     </div>
 
                     <button type="submit" class="boton-contacto">

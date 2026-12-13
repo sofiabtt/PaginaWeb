@@ -1,5 +1,8 @@
 <?php
 
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
+
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('administrador');
 
@@ -7,9 +10,9 @@ include "../../php/consultasAerolineas.php";
 include "../../php/consultasCeos.php";
 
 
-// CANTIDAD DE AEROLÍNEAS ACTIVAS
+// CANTIDAD DE AEROLÍNEAS DISPONIBLES PARA ASIGNAR UN CEO
 
-$cantidadAerolineas = cantidadAerolineasActivas($conexion);
+$cantidadAerolineas = obtenerAerolineasSinCeo($conexion)->num_rows;
 
 
 // PAGINACIÓN DE CEOs
@@ -95,11 +98,11 @@ $consulta = obtenerCeosPaginados(
 
                 <span
                     class="text-muted"
-                    title="Primero debe existir al menos una aerolínea activa"
+                    title="No hay aerolíneas disponibles para asignar un CEO"
                 >
 
                     <strong>
-                        Debe agregar una aerolínea para crear un CEO
+                        No hay aerolíneas disponibles para asignar un CEO.
                     </strong>
 
                 </span>

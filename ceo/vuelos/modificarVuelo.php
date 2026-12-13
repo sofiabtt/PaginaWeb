@@ -4,6 +4,8 @@ controlarEnvioFormulario();
 
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
+require_once __DIR__ . '/../../php/formularios.php';
+prepararFormulario('ceo/vuelos/modificarVuelo.php');
 
 require_once __DIR__ . '/../../includes/verificarRol.php';
 verificarRol('ceo');
@@ -65,19 +67,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     // VALIDACIONES
 
-    if (
-        empty($origen) ||
-        empty($destino) ||
-        empty($fecha) ||
-        empty($hora) ||
-        empty($precio) ||
-        empty($asientos)
-    ) {
-
-        $error = "Debe completar todos los campos.";
-
-    } elseif (($error = primerError(validarTexto($origen, 200), validarTexto($destino, 200), validarFecha($fecha), validarHora($hora), validarPrecio($precio), validarEnteroPositivo($asientos))) !== "") {
-        // Mostrar el error en el formulario.
+    if (($error = erroresCampos([
+        'Origen' => validarAeropuerto($conexion, $origen),
+        'Destino' => validarAeropuerto($conexion, $destino),
+        'Salida' => validarSalidaVuelo($fecha, $hora),
+        'Precio' => validarPrecio($precio),
+        'Asientos' => validarEnteroPositivo($asientos)
+    ])) !== '') {
+        // Mostrar todos los campos inválidos.
     } elseif ($origen == $destino) {
 
         $error = "El origen y el destino no pueden ser iguales.";
@@ -130,6 +127,12 @@ $consultaAeropuertosDestino = obtenerAeropuertos($conexion);
 if (!$consultaAeropuertos || !$consultaAeropuertosDestino) {
     die("Error al obtener los aeropuertos.");
 }
+
+
+// PRG: recuperar sólo presentación y valores no sensibles.
+extract(terminarFormulario('ceo/vuelos/modificarVuelo.php', [
+    'error' => $error ?? ''
+], ['origen', 'destino', 'fecha', 'hora', 'precio', 'asientos'], ['id' => $codVuelo]), EXTR_OVERWRITE);
 
 
 ?>
@@ -344,7 +347,7 @@ if (!$consultaAeropuertos || !$consultaAeropuertosDestino) {
 
                             <i class="bi bi-calendar"></i>
 
-                            <input
+                            <input max="9999-12-31" min="<?= date('Y-m-d') ?>"
                                 type="date"
                                 class="form-control"
                                 id="fecha"
@@ -402,7 +405,7 @@ if (!$consultaAeropuertos || !$consultaAeropuertosDestino) {
 
                             <i class="bi bi-currency-dollar"></i>
 
-                            <input
+                            <input max="9999999999"
                                 type="number"
                                 class="form-control"
                                 id="precio"
@@ -430,7 +433,7 @@ if (!$consultaAeropuertos || !$consultaAeropuertosDestino) {
 
                             <i class="bi bi-person"></i>
 
-                            <input
+                            <input max="2147483647"
                                 type="number"
                                 class="form-control"
                                 id="asientos"

@@ -4,6 +4,8 @@ controlarEnvioFormulario();
 
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
+require_once __DIR__ . '/../../php/formularios.php';
+prepararFormulario('admin/ceos/agregarCeo.php');
 
 use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
@@ -64,13 +66,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     // VERIFICAR EMAIL
 
     $errorNombre = validarNombre($nombre);
-    if (
-        !preg_match('/^\+[1-9][0-9]{0,2}$/D', $prefijo)
-        || !preg_match('/^[0-9]{6,14}$/D', $telefono)
-        || strlen($prefijo . $telefono) - 1 > 15
-    ) {
-        $errorTelefono = "Teléfono inválido *";
-    }
+    $errorTelefono = validarTelefonoInternacional($prefijo, $telefono);
     $errorAerolinea = validarCodigoExistente(
         $conexion,
         $codAerolinea,
@@ -489,6 +485,21 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 $consultaAerolineas =
     obtenerAerolineasSinCeo($conexion);
 
+// PRG: recuperar sólo presentación y valores no sensibles.
+extract(terminarFormulario('admin/ceos/agregarCeo.php', [
+    'error' => $error ?? '',
+    'errorEmail' => $errorEmail ?? '',
+    'errorNombre' => $errorNombre ?? '',
+    'errorTelefono' => $errorTelefono ?? '',
+    'errorAerolinea' => $errorAerolinea ?? '',
+    'nombre' => $nombre ?? '',
+    'telefono' => $telefono ?? '',
+    'codAerolinea' => $codAerolinea ?? '',
+    'prefijo' => $prefijo ?? '',
+    'email' => $email ?? ''
+], ['nombre', 'email', 'prefijo', 'telefono', 'codAerolinea']), EXTR_OVERWRITE);
+
+
 ?>
 
 <!DOCTYPE html>
@@ -557,7 +568,7 @@ $consultaAerolineas =
                         for="nombre"
                         class="form-label"
                     >
-                        Nombre y apellido <span class="alerta-en-rojo"><?= htmlspecialchars($errorNombre) ?></span>
+                        Nombre y apellido <span class="text-danger small fw-semibold"><?= htmlspecialchars($errorNombre) ?></span>
                     </label>
 
                     <input maxlength="100"
@@ -583,7 +594,7 @@ $consultaAerolineas =
                             Email
                         </label>
 
-                        <span class="alerta-en-rojo">
+                        <span class="text-danger small fw-semibold">
 
                             <?php echo htmlspecialchars($errorEmail); ?>
 
@@ -611,14 +622,14 @@ $consultaAerolineas =
                         class="form-label"
                     >
                         Teléfono
-                        <span class="alerta-en-rojo">
+                        <span class="text-danger small fw-semibold">
                             <?= htmlspecialchars($errorTelefono) ?>
                         </span>
                     </label>
 
                     <div class="input-group grupo-telefono-ceo">
 
-                        <input
+                        <input minlength="2" pattern="\+[1-9][0-9]{0,2}"
                             type="tel"
                             class="form-control text-center"
                             id="prefijo"
@@ -630,7 +641,7 @@ $consultaAerolineas =
                             required
                         >
 
-                        <input
+                        <input minlength="6" pattern="[0-9]{6,14}"
                             type="tel"
                             class="form-control"
                             id="telefono"
@@ -657,7 +668,7 @@ $consultaAerolineas =
                         for="codAerolinea"
                         class="form-label"
                     >
-                        Aerolínea <span class="alerta-en-rojo"><?= htmlspecialchars($errorAerolinea) ?></span>
+                        Aerolínea <span class="text-danger small fw-semibold"><?= htmlspecialchars($errorAerolinea) ?></span>
                     </label>
 
                     <select

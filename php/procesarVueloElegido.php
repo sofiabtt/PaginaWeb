@@ -4,14 +4,14 @@ require_once __DIR__ . "/../php/validaciones.php";
 // 1. CALCULAR EDAD (Validación estricta y segura en PHP)
 function calcularEdad($fechaNacimiento)
 {
-    if (empty($fechaNacimiento)) {
+    if (validarFecha($fechaNacimiento) !== "") {
         return false;
     }
 
     try {
         // Validar formato real AAAA-MM-DD (evita fechas inexistentes como 31 de febrero)
-        $nacimiento = DateTime::createFromFormat('Y-m-d', $fechaNacimiento);
-        $hoy = new DateTime();
+        $nacimiento = DateTime::createFromFormat('!Y-m-d', $fechaNacimiento);
+        $hoy = new DateTime('today');
 
         if (!$nacimiento || $nacimiento->format('Y-m-d') !== $fechaNacimiento) {
             return false;
@@ -44,108 +44,47 @@ function valorArray($array, $indice)
 }
 
 
-// 2. VALIDAR ADULTOS
-function validarAdultos(
-    $nombres,
-    $apellidos,
-    $emails,
-    $fechas,
-    $cantidad
-) {
-    for ($i = 0; $i < $cantidad; $i++) {
-        $nombre   = trim($nombres[$i] ?? "");
-        $apellido = trim($apellidos[$i] ?? "");
-        $email    = trim($emails[$i] ?? "");
-        $fecha    = trim($fechas[$i] ?? "");
-
-        // Campos vacíos
-        if ($nombre === "" || $apellido === "" || $email === "" || $fecha === "") {
-            return "Completá todos los datos de los pasajeros adultos.";
-        }
-
-        // Email válido
-        if (validarEmail($email, 254) !== "") {
-            return "Ingresá un correo electrónico válido.";
-        }
-
-        if (validarNombre($nombre . " " . $apellido, 200) !== "" || mb_strlen($nombre) > 100 || mb_strlen($apellido) > 100) {
-            return "Ingresá nombres y apellidos válidos.";
-        }
-
-        // Validación de fecha y edad
-        $edad = calcularEdad($fecha);
-
-        if ($edad === false) {
-            return "La fecha de nacimiento de uno de los adultos no es válida o es una fecha futura.";
-        }
-
-        // El pasajero titular (el primero) debe ser mayor de 18 años
-        if ($i === 0 && $edad < 18) {
-            return "El pasajero principal de la reserva debe ser mayor de 18 años.";
-        }
-
-        // Los adultos acompañantes deben tener al menos 12 años
-        if ($edad < 12) {
-            return "Uno de los pasajeros cargados como adulto tiene menos de 12 años.";
+// Validar todos los campos de todos los pasajeros sin perder los errores anteriores.
+function validarPasajeros($nombres, $apellidos, $emails, $fechas, $cantidad, bool $adultos): string {
+    if (!esEnteroEnRango($cantidad, $adultos ? 1 : 0, 10)) return 'Cantidad de pasajeros inválida.';
+    foreach ([$nombres, $apellidos, $emails, $fechas] as $lista) {
+        if (!is_array($lista) || !array_is_list($lista) || count($lista) !== (int) $cantidad) {
+            return 'Los datos deben coincidir con la cantidad de pasajeros.';
         }
     }
-
-    return "";
+    $errores = [];
+    for ($i = 0; $i < $cantidad; $i++) {
+        $nombre = obtenerTexto($nombres[$i]);
+        $apellido = obtenerTexto($apellidos[$i]);
+        $email = obtenerTexto($emails[$i]);
+        $fecha = obtenerTexto($fechas[$i]);
+        $edad = calcularEdad($fecha);
+        $errorEdad = '';
+        if ($edad === false) $errorEdad = 'Ingrese una fecha de nacimiento real, no futura, de hasta 115 años.';
+        elseif ($adultos && $edad < ($i === 0 ? 18 : 12)) $errorEdad = $i === 0 ? 'El titular debe tener al menos 18 años.' : 'El acompañante adulto debe tener al menos 12 años.';
+        elseif (!$adultos && $edad >= 12) $errorEdad = 'El menor debe tener menos de 12 años.';
+        $errores[($adultos ? 'Adulto ' : 'Menor ') . ($i + 1)] = erroresCampos([
+            'Nombre' => validarNombrePasajero($nombre),
+            'Apellido' => validarNombrePasajero($apellido),
+            'Correo' => validarEmail($email, 254),
+            'Nacimiento' => $errorEdad
+        ]);
+    }
+    return erroresCampos($errores);
 }
 
+function validarAdultos($nombres, $apellidos, $emails, $fechas, $cantidad) {
+    return validarPasajeros($nombres, $apellidos, $emails, $fechas, $cantidad, true);
+}
 
-// 3. VALIDAR MENORES
-function validarMenores(
-    $nombres,
-    $apellidos,
-    $emails,
-    $fechas,
-    $cantidad
-) {
-    for ($i = 0; $i < $cantidad; $i++) {
-        $nombre   = trim($nombres[$i] ?? "");
-        $apellido = trim($apellidos[$i] ?? "");
-        $email    = trim($emails[$i] ?? "");
-        $fecha    = trim($fechas[$i] ?? "");
-
-        // Campos vacíos
-        if ($nombre === "" || $apellido === "" || $email === "" || $fecha === "") {
-            return "Completá todos los datos de los pasajeros menores.";
-        }
-
-        // Email
-        if (validarEmail($email, 254) !== "") {
-            return "Ingresá un correo electrónico válido.";
-        }
-
-        if (validarNombre($nombre . " " . $apellido, 200) !== "" || mb_strlen($nombre) > 100 || mb_strlen($apellido) > 100) {
-            return "Ingresá nombres y apellidos válidos.";
-        }
-
-        // Validación de fecha y edad
-        $edad = calcularEdad($fecha);
-
-        if ($edad === false) {
-            return "La fecha de nacimiento de uno de los menores no es válida o es una fecha futura.";
-        }
-
-        // Menor de 12 años
-        if ($edad >= 12) {
-            return "Uno de los pasajeros cargados como menor tiene 12 años o más (debe cargarse como adulto).";
-        }
-    }
-
-    return "";
+function validarMenores($nombres, $apellidos, $emails, $fechas, $cantidad) {
+    return validarPasajeros($nombres, $apellidos, $emails, $fechas, $cantidad, false);
 }
 
 // Validar antes de convertir: no aceptar decimales, exponentes, signos, arrays o booleanos.
 function esEnteroReserva($valor, int $minimo, int $maximo): bool
 {
-    return (is_int($valor) || is_string($valor))
-        && preg_match('/^(?:0|[1-9][0-9]*)$/D', (string) $valor)
-        && filter_var($valor, FILTER_VALIDATE_INT, [
-            'options' => ['min_range' => $minimo, 'max_range' => $maximo]
-        ]) !== false;
+    return esEnteroEnRango($valor, $minimo, $maximo);
 }
 
 function validarCantidadesReserva($adultos, $menores): string
@@ -179,11 +118,12 @@ function validarDatosReserva($datos): string
             }
         }
     }
-    $error = validarAdultos($datos['nombreAdulto'], $datos['apellidoAdulto'],
-        $datos['emailAdulto'], $datos['fechaAdulto'], (int) $datos['adultos']);
-    if ($error !== '') return $error;
-    $error = validarMenores($datos['nombreMenor'] ?? [], $datos['apellidoMenor'] ?? [],
-        $datos['emailMenor'] ?? [], $datos['fechaMenor'] ?? [], (int) $datos['menores']);
+    $error = erroresCampos([
+        'Adultos' => validarAdultos($datos['nombreAdulto'], $datos['apellidoAdulto'],
+            $datos['emailAdulto'], $datos['fechaAdulto'], (int) $datos['adultos']),
+        'Menores' => validarMenores($datos['nombreMenor'] ?? [], $datos['apellidoMenor'] ?? [],
+            $datos['emailMenor'] ?? [], $datos['fechaMenor'] ?? [], (int) $datos['menores'])
+    ]);
     if ($error !== '') return $error;
 
     $tipoViaje = $datos['tipoViaje'] ?? 'soloIda';
@@ -199,7 +139,7 @@ function validarDatosReserva($datos): string
         if (!is_string($valor) || mb_strlen($valor) > 200 || strpos($valor, "\0") !== false) {
             return 'Los datos del viaje no son válidos.';
         }
-        if (str_starts_with($campo, 'fecha') && $valor !== '' && validarFecha($valor) !== '') {
+        if (str_starts_with($campo, 'fecha') && $valor !== '' && (validarFecha($valor) !== '' || $valor < date('Y-m-d'))) {
             return 'Las fechas del viaje no son válidas.';
         }
     }
@@ -253,7 +193,7 @@ function guardarReservaTemporal($conexion, array $datos): string
     }
     foreach (['nombreAdulto', 'apellidoAdulto', 'emailAdulto', 'fechaAdulto',
               'nombreMenor', 'apellidoMenor', 'emailMenor', 'fechaMenor'] as $campo) {
-        $reserva[$campo] = $datos[$campo] ?? [];
+        $reserva[$campo] = array_map('trim', $datos[$campo] ?? []);
     }
     $_SESSION['reservaTemporal'] = $reserva;
     return '';

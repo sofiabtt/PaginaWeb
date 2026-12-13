@@ -17,6 +17,10 @@ if (!$id) {
 $origen = $_GET["origen"] ?? "";
 
 $novedad = obtenerNovedad($conexion, $id);
+if (!$novedad) {
+    require_once __DIR__ . '/../../php/mensajes.php';
+    redirigirConMensaje('error', 'Registro no disponible', 'El registro solicitado no existe.', 'index.php', 404);
+}
 
 ?>
 
@@ -127,4 +131,3 @@ $novedad = obtenerNovedad($conexion, $id);
 </body>
 
 </html>
-

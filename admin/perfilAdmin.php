@@ -4,6 +4,8 @@ controlarEnvioFormulario();
 
 require_once __DIR__ . "/../php/validaciones.php";
 validarEstructuraSolicitud();
+require_once __DIR__ . '/../php/formularios.php';
+prepararFormulario('admin/perfilAdmin.php');
 
 require_once __DIR__ . '/../includes/verificarRol.php';
 verificarRol('administrador');
@@ -22,9 +24,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $telefono = obtenerTexto(($_POST["telefonoUsuario"] ?? ""));
 
     //Verificar que el mail ingresado no esté en uso por otra cuenta
-    $existente = obtenerUsuarioPorEmail($conexion, $email);
+    $existente = validarEmail($email) === "" ? obtenerUsuarioPorEmail($conexion, $email) : null;
 
-    if (($mensaje = primerError(validarNombre(trim($nombre)), validarEmail(trim($email)), validarTelefono(trim($telefono)))) !== "") {
+    if (($mensaje = erroresCampos(["Nombre" => validarNombre($nombre), "Correo" => validarEmail($email), "Teléfono" => validarTelefono($telefono)])) !== "") {
         $error = true;
     } elseif ($existente && (int) $existente["codUsuario"] !== $codAdmin) {
         
@@ -52,6 +54,19 @@ if (isset($_GET["actualizado"])) {
 
 // BUSCAR LOS DATOS DEL ADMIN
 $admin = obtenerUsuario($conexion, $codAdmin);
+
+// PRG: recuperar sólo presentación y valores no sensibles.
+extract(terminarFormulario('admin/perfilAdmin.php', [
+    'mensaje' => $mensaje ?? '',
+    'error' => $error ?? ''
+], ['nombreUsuario', 'emailUsuario', 'telefonoUsuario']), EXTR_OVERWRITE);
+
+
+if ($admin) {
+    foreach (['nombreUsuario', 'emailUsuario', 'telefonoUsuario'] as $campo) {
+        if (isset($_POST[$campo])) $admin[$campo] = $_POST[$campo];
+    }
+}
 
 ?>
 
@@ -92,7 +107,7 @@ $admin = obtenerUsuario($conexion, $codAdmin);
         <?php if (!empty($mensaje)) { ?>
 
             <div class="alert <?php echo isset($error) ? 'alert-danger' : 'alert-success'; ?>" role="alert">
-                <?php echo $mensaje; ?>
+                <?php echo htmlspecialchars((string) $mensaje, ENT_QUOTES, 'UTF-8'); ?>
             </div>
 
         <?php } ?>
@@ -189,7 +204,7 @@ $admin = obtenerUsuario($conexion, $codAdmin);
                                         <i class="bi bi-telephone"></i>
                                     </span>
 
-                                    <input maxlength="20"
+                                    <input minlength="6" pattern="\+?[1-9][0-9]{5,14}" maxlength="16"
                                         type="tel"
                                         class="form-control"
                                         id="telefonoUsuario"

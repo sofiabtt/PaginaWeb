@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/validaciones.php";
 $parametroPaginacion = $parametroPaginacion ?? "pagina";
 $anclaPaginacion = $anclaPaginacion ?? "";
 
@@ -16,7 +17,7 @@ if ($totalPaginas > 1) {
             <?php if ($pagina > 1) { ?>
 
                 <?php
-                $parametros = $_GET;
+                $parametros = parametrosNavegacion();
                 unset($parametros["pag"]);
                 $parametros[$parametroPaginacion] = $pagina - 1;
                 ?>
@@ -34,7 +35,7 @@ if ($totalPaginas > 1) {
             <?php if ($pagina < $totalPaginas) { ?>
 
                 <?php
-                $parametros = $_GET;
+                $parametros = parametrosNavegacion();
                 unset($parametros["pag"]);
                 $parametros[$parametroPaginacion] = $pagina + 1;
                 ?>

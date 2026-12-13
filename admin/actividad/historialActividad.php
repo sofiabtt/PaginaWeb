@@ -14,11 +14,11 @@ $busqueda = trim($_GET['buscar'] ?? '');
 $fechaDesde = $_GET['desde'] ?? '';
 $fechaHasta = $_GET['hasta'] ?? '';
 
-if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaDesde)) {
+if (!(validarFecha($fechaDesde) === '')) {
     $fechaDesde = '';
 }
 
-if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $fechaHasta)) {
+if (!(validarFecha($fechaHasta) === '')) {
     $fechaHasta = '';
 }
 
@@ -111,7 +111,7 @@ $resultadoActividad = obtenerHistorialActividades(
                             Usuario
                         </label>
 
-                        <input
+                        <input maxlength="200"
                             type="search"
                             id="buscar"
                             name="buscar"

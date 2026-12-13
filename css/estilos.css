@@ -1570,7 +1570,6 @@ body:where(.nuvia-usuario) {
 html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
     width: 100%;
     max-width: 100%;
-    overflow-x: clip;
 }
 
 :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) {
@@ -1582,7 +1581,6 @@ html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
     display: flex;
     flex-direction: column;
     font-family: "Montserrat", sans-serif;
-    overflow-x: clip;
 }
 
 
@@ -7604,4 +7602,34 @@ body.nuvia-pago .pago-opcion > i { font-size: 22px !important; }
     .nuvia-ingreso .acciones-ingreso,
     .nuvia-ingreso .acciones-ingreso > div { width: 100%; }
     .nuvia-ingreso .acciones-ingreso .btn { width: 100%; }
+}
+
+/* Los datos largos se ajustan a su componente sin recortar la página. */
+main, main > *, form, fieldset, .card, .card-body, .row > *,
+.rectangulo-formulario, .grupo-contrasena, .input-group, .pago-fila > * {
+    min-width: 0;
+}
+input, select, textarea, .form-control, .form-select {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+textarea { resize: vertical; }
+.alert, .text-danger, .alerta-en-rojo, .estado-error, .estado-exito,
+.card, .pasajero-card, td, th, label, .footer, .rectangulo-formulario {
+    overflow-wrap: anywhere;
+}
+.table-responsive, .tabla-contenedor {
+    max-width: 100%;
+    overflow-x: auto;
+}
+@media (max-width: 480px) {
+    .acciones-ingreso, .rectangulo-formulario form .d-flex {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+    .nuvia-ingreso .alert.position-fixed {
+        width: calc(100% - 24px);
+        max-width: 450px;
+    }
 }

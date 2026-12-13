@@ -27,7 +27,7 @@ function ejecutarConsultaReporte($conexion, $sql, $tipos, $parametros) {
 }
 
 function enlacePaginaVuelos($pagina) {
-    $parametros = $_GET;
+    $parametros = parametrosNavegacion();
     $parametros['pagina'] = $pagina;
 
     return '?' . http_build_query($parametros);
@@ -236,7 +236,7 @@ $stmtImpresion->close();
                         Buscar vuelo
                     </label>
 
-                    <input type="search"
+                    <input maxlength="200" type="search"
                         id="busqueda"
                         name="busqueda"
                         class="form-control"

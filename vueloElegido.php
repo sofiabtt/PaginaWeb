@@ -4,6 +4,8 @@ controlarEnvioFormulario();
 
 require_once __DIR__ . "/php/validaciones.php";
 validarEstructuraSolicitud();
+require_once __DIR__ . '/php/formularios.php';
+prepararFormulario('vueloElegido.php');
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -67,6 +69,7 @@ $tramo = $_GET["tramo"]
 $reservaIda = (int) (
     $_GET["reservaIda"]
     ?? $_POST["reservaIda"]
+    ?? $_SESSION["reservaTemporal"]["reservaIda"]
     ?? 0
 );
 
@@ -135,7 +138,7 @@ function campoPasajeroVuelo($nombre, $indice, $tipo = "text")
     $valores = $_POST[$nombre] ?? [];
     $valor = $valores[$indice] ?? "";
 
-    $atributos = "";
+    $atributos = $tipo === 'email' ? ' maxlength="254"' : ' maxlength="100"';
 
     if ($tipo === "date") {
         $atributos = ' class="form-control"';
@@ -344,30 +347,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             "fechaMenor" => $fechasMenores
         ];
 
-        // VALIDAR ADULTOS
-
-        $error = validarAdultos(
-            $nombresAdultos,
-            $apellidosAdultos,
-            $emailsAdultos,
-            $fechasAdultos,
-            $adultos
-        );
-
-
-        // VALIDAR MENORES
-
-        if ($error === "") {
-
-            $error = validarMenores(
-                $nombresMenores,
-                $apellidosMenores,
-                $emailsMenores,
-                $fechasMenores,
-                $menores
-            );
-        }
-
+        // La validación común incluye cantidades, todos los pasajeros y contexto.
+        $error = '';
 
         if ($error === "") {
             $error = validarDatosReserva(array_merge($_POST, $datosGuardados, ['codVuelo' => $codVuelo]));
@@ -376,6 +357,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $error = validarDisponibilidadReserva($conexion, array_merge($_POST, ['codVuelo' => $codVuelo]));
         }
         if ($error === "") {
+            foreach ($datosGuardados as $campo => $valores) {
+                $datosGuardados[$campo] = array_map('trim', $valores);
+                $_POST[$campo] = $datosGuardados[$campo];
+            }
             $_SESSION["datosPasajerosVuelo"][$claveDatosVuelo] = $datosGuardados;
             $pasoFormulario = 3;
         } else {
@@ -449,6 +434,22 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 
 // =========================
+
+// PRG: recuperar sólo presentación y valores no sensibles.
+extract(terminarFormulario('vueloElegido.php', [
+    'error' => $error ?? '',
+    'pasoFormulario' => $pasoFormulario ?? '',
+    'adultos' => $adultos ?? '',
+    'menores' => $menores ?? '',
+    'tipoViaje' => $tipoViaje ?? '',
+    'origen' => $origen ?? '',
+    'destino' => $destino ?? '',
+    'fechaIda' => $fechaIda ?? '',
+    'fechaVuelta' => $fechaVuelta ?? '',
+    'tramo' => $tramo ?? '',
+    'reservaIda' => $reservaIda ?? ''
+], ['nombreAdulto', 'apellidoAdulto', 'emailAdulto', 'fechaAdulto', 'nombreMenor', 'apellidoMenor', 'emailMenor', 'fechaMenor', 'tipoViaje', 'origen', 'destino', 'fechaIda', 'fechaVuelta', 'tramo', 'reservaIda'], ['codVuelo' => $codVuelo]), EXTR_OVERWRITE);
+
 // PRECIO
 // =========================
 
@@ -1340,12 +1341,12 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                                                 );
                                             ?>"
 
-                                            max="<?php echo date('Y-m-d'); ?>"
+                                            max="<?= date('Y-m-d', strtotime($i === 0 ? '-18 years' : '-12 years')) ?>"
 
                                             min="<?php
                                                 echo date(
                                                     'Y-m-d',
-                                                    strtotime('-115 years')
+                                                    strtotime('-116 years +1 day')
                                                 );
                                             ?>"
 
@@ -1444,7 +1445,7 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                                             min="<?php
                                                 echo date(
                                                     'Y-m-d',
-                                                    strtotime('-12 years')
+                                                    strtotime('-12 years +1 day')
                                                 );
                                             ?>"
 

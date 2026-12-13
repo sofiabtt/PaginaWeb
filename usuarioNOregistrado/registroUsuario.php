@@ -2,6 +2,7 @@
 
 require_once __DIR__ . "/../php/controlEnvios.php";
 
+exigirPostCsrf();
 controlarEnvioFormulario();
 
 require_once __DIR__ . "/../php/validaciones.php";
@@ -53,71 +54,41 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $contrasena = $_POST["contrasena"] ?? "";
 
 
-    /* =========================
-       VALIDACIONES
-    ========================= */
+    // =========================
+    // VALIDACIONES
+    // =========================
 
-    $errorNombre = false;
-    $errorTelefono = false;
-    $errorContrasena = false;
+    $errorNombre = validarNombre($nombreApellido);
 
+    $errorTelefono = validarTelefonoInternacional(
+        $prefijo,
+        $telefono
+    );
 
-    // NOMBRE Y APELLIDO
-
-    if (validarNombre($nombreApellido) !== "") {
-
-        $errorNombre = true;
-
-    }
+    $errorContrasena = validarContrasena($contrasena);
 
 
-    // TELÉFONO Y PREFIJO INTERNACIONAL
+    // =========================
+    // SI HAY ERRORES
+    // =========================
 
     if (
-        !preg_match('/^\+[1-9][0-9]{0,2}$/', $prefijo)
-        || !preg_match('/^[0-9]{6,14}$/', $telefono)
-        || strlen($prefijo . $telefono) - 1 > 15
+        $errorNombre !== ""
+        || $errorTelefono !== ""
+        || $errorContrasena !== ""
     ) {
-
-        $errorTelefono = true;
-
-    }
-
-
-    // CONTRASEÑA
-
-    if (
-        validarContrasena($contrasena) !== ""
-        || !preg_match('/[A-Z]/', $contrasena)
-        || !preg_match('/[0-9]/', $contrasena)
-    ) {
-
-        $errorContrasena = true;
-
-    }
-
-
-    /* =========================
-       SI HAY ERRORES
-    ========================= */
-
-    if (
-        $errorNombre
-        || $errorTelefono
-        || $errorContrasena
-    ) {
-
-        // CONSERVAR DATOS Y ERRORES EN LA SESIÓN
 
         $_SESSION["datosRegistro"] = [
 
-            "prefijo" => $prefijo,
-
-            "nombre" => !$errorNombre
+            "nombre" => mb_strlen($nombreApellido, "UTF-8") <= 100
                 ? $nombreApellido
                 : "",
 
-            "telefono" => !$errorTelefono
+            "prefijo" => mb_strlen($prefijo, "UTF-8") <= 4
+                ? $prefijo
+                : "",
+
+            "telefono" => mb_strlen($telefono, "UTF-8") <= 14
                 ? $telefono
                 : "",
 
@@ -129,10 +100,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
         ];
 
-
-        // REDIRECCIONAR SIN DATOS EN LA URL
-
-        header("Location: ../registroDatosPersonales.php");
+        header(
+            "Location: ../registroDatosPersonales.php",
+            true,
+            303
+        );
 
         exit();
 
@@ -167,6 +139,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     require_once __DIR__ . '/../php/conexionBD.php';
 
+
+    // Revalidar el correo al finalizar: el primer paso puede haber ocurrido hace tiempo.
+    $duplicado = $conexion->prepare('SELECT codUsuario FROM usuarios WHERE emailUsuario = ?');
+    $duplicado->bind_param('s', $gmail);
+    $duplicado->execute();
+    $existe = $duplicado->get_result()->num_rows > 0;
+    $duplicado->close();
+    if ($existe) {
+        redirigirConMensaje('error', 'Correo no disponible', 'Ese correo ya está registrado.', 'registro.php', 400);
+    }
 
     /* =========================
        PREPARAR DATOS
@@ -241,7 +223,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
        REGISTRAR USUARIO
     ========================= */
 
-    if ($consulta->execute()) {
+    try {
+        $registrado = $consulta->execute();
+    } catch (mysqli_sql_exception $e) {
+        if ($e->getCode() !== 1062) throw $e;
+        redirigirConMensaje('error', 'Correo no disponible', 'Ese correo ya está registrado.', 'registro.php', 400);
+    }
+    if ($registrado) {
 
         $mail = new PHPMailer(true);
 
