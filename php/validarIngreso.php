@@ -227,7 +227,7 @@ if (!comprobarCredenciales($usuario, $gmail, $contrasena, $inicio)) {
 
         $destino = urlApp(
             "vueloElegido.php?" . http_build_query($parametros)
-        );
+        ) . "#resumen-reserva";
 
     }
 
