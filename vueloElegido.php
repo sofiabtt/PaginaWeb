@@ -598,6 +598,17 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
         }
 
+
+        #datos-pasajeros .error-campo {
+            display: block;
+            color: #b00020;
+            font-size: 13px;
+            margin-top: 6px;
+        }
+        #datos-pasajeros input.campo-invalido {
+            border-color: #b00020 !important;
+        }
+
     </style>
 
 </head>
@@ -1865,6 +1876,80 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 <?php include "includes/footer.php"; ?>
 
 <script src="js/bootstrap.bundle.min.js"></script>
+
+<script>
+(() => {
+    const formulario = document.querySelector('#datos-pasajeros form');
+    if (!formulario) return;
+
+    const campos = [...formulario.querySelectorAll('.grid-datos input')];
+    const principal = formulario.querySelector('input[name="fechaAdulto[]"]');
+
+    function validarCampo(campo) {
+        let error = '';
+        const valor = campo.value.trim();
+        const estado = campo.validity;
+
+        if (estado.badInput) {
+            error = 'Fecha de nacimiento inválida.';
+        } else if (!valor) {
+            error = 'Este campo es obligatorio.';
+        } else if (campo.type === 'email' &&
+                   (estado.typeMismatch || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor))) {
+            error = 'Correo electrónico inválido.';
+        } else if (campo.type === 'date') {
+            if (valor > '<?= date('Y-m-d') ?>') {
+                error = 'La fecha no puede ser futura.';
+            } else if (estado.rangeOverflow) {
+                error = campo === principal
+                    ? 'El pasajero principal debe tener al menos 18 años.'
+                    : 'El pasajero adulto debe tener al menos 12 años.';
+            } else if (estado.rangeUnderflow) {
+                error = campo.name === 'fechaMenor[]'
+                    ? 'El pasajero menor debe tener menos de 12 años.'
+                    : 'Fecha de nacimiento fuera del rango permitido.';
+            }
+        }
+        if (!error && !estado.valid) error = 'Dato inválido.';
+
+        const mensaje = document.getElementById(campo.id + '-error');
+        mensaje.textContent = error ? '* ' + error : '';
+        campo.classList.toggle('campo-invalido', Boolean(error));
+        campo.setAttribute('aria-invalid', String(Boolean(error)));
+        return !error;
+    }
+
+    campos.forEach((campo, indice) => {
+        campo.id = 'pasajero-campo-' + indice;
+        const etiqueta = campo.parentElement.querySelector('label');
+        if (etiqueta) etiqueta.htmlFor = campo.id;
+        const mensaje = document.createElement('span');
+        mensaje.id = campo.id + '-error';
+        mensaje.className = 'error-campo';
+        mensaje.setAttribute('aria-live', 'polite');
+        campo.after(mensaje);
+        campo.setAttribute('aria-describedby', mensaje.id);
+
+        if (campo.type === 'email' || campo.type === 'date') {
+            campo.addEventListener('blur', () => validarCampo(campo));
+        }
+        campo.addEventListener('input', () => {
+            if (campo.classList.contains('campo-invalido')) validarCampo(campo);
+        });
+    });
+
+    formulario.addEventListener('submit', evento => {
+        const invalidos = campos.filter(campo => !validarCampo(campo));
+        if (invalidos.length) {
+            evento.preventDefault();
+            invalidos[0].focus();
+        }
+    });
+
+    // Desactivar los avisos nativos solo cuando la validación propia está lista.
+    formulario.noValidate = true;
+})();
+</script>
 
 </body>
 </html>
