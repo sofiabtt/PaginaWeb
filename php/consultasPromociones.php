@@ -477,13 +477,21 @@ function obtenerDescuentoAprobado($conexion, $codAerolinea)
         $codAerolinea
     );
 
-    $consulta->execute();
+    try {
 
-    $resultado = $consulta->get_result();
+        $consulta->execute();
 
-    $fila = $resultado->fetch_assoc();
+        $resultado = $consulta->get_result();
 
-    return (float) $fila["descuento"];
+        $fila = $resultado->fetch_assoc();
+
+        return (float) $fila["descuento"];
+
+    } finally {
+
+        $consulta->close();
+
+    }
 }
 
 // Mismo redondeo por pasajero para el detalle, el resumen y el importe persistido.

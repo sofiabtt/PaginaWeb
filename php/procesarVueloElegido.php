@@ -44,33 +44,132 @@ function valorArray($array, $indice)
 }
 
 
-// Validar todos los campos de todos los pasajeros sin perder los errores anteriores.
-function validarPasajeros($nombres, $apellidos, $emails, $fechas, $cantidad, bool $adultos): string {
-    if (!esEnteroEnRango($cantidad, $adultos ? 1 : 0, 10)) return 'Cantidad de pasajeros inválida.';
+// OBTENER ERRORES INDIVIDUALES DE LOS PASAJEROS
+
+function obtenerErroresPasajeros(
+    $nombres,
+    $apellidos,
+    $emails,
+    $fechas,
+    $cantidad,
+    bool $adultos
+): array {
+
+    $errores = [];
+
+    if (!esEnteroEnRango($cantidad, $adultos ? 1 : 0, 10)) {
+        return [
+            "general" => "Cantidad de pasajeros inválida."
+        ];
+    }
+
     foreach ([$nombres, $apellidos, $emails, $fechas] as $lista) {
-        if (!is_array($lista) || !array_is_list($lista) || count($lista) !== (int) $cantidad) {
-            return 'Los datos deben coincidir con la cantidad de pasajeros.';
+
+        if (
+            !is_array($lista)
+            || !array_is_list($lista)
+            || count($lista) !== (int) $cantidad
+        ) {
+            return [
+                "general" => "Los datos deben coincidir con la cantidad de pasajeros."
+            ];
         }
     }
-    $errores = [];
-    for ($i = 0; $i < $cantidad; $i++) {
+
+    for ($i = 0; $i < (int) $cantidad; $i++) {
+
         $nombre = obtenerTexto($nombres[$i]);
         $apellido = obtenerTexto($apellidos[$i]);
         $email = obtenerTexto($emails[$i]);
         $fecha = obtenerTexto($fechas[$i]);
+
         $edad = calcularEdad($fecha);
-        $errorEdad = '';
-        if ($edad === false) $errorEdad = 'Ingrese una fecha de nacimiento real, no futura, de hasta 115 años.';
-        elseif ($adultos && $edad < ($i === 0 ? 18 : 12)) $errorEdad = $i === 0 ? 'El titular debe tener al menos 18 años.' : 'El acompañante adulto debe tener al menos 12 años.';
-        elseif (!$adultos && $edad >= 12) $errorEdad = 'El menor debe tener menos de 12 años.';
-        $errores[($adultos ? 'Adulto ' : 'Menor ') . ($i + 1)] = erroresCampos([
-            'Nombre' => validarNombrePasajero($nombre),
-            'Apellido' => validarNombrePasajero($apellido),
-            'Correo' => validarEmail($email, 254),
-            'Nacimiento' => $errorEdad
-        ]);
+
+        $errorEdad = "";
+
+        if ($edad === false) {
+
+            $errorEdad = "Fecha de nacimiento inválida.";
+
+        } elseif ($adultos && $edad < ($i === 0 ? 18 : 12)) {
+
+            $errorEdad = $i === 0
+                ? "El titular debe tener al menos 18 años."
+                : "El acompañante adulto debe tener al menos 12 años.";
+
+        } elseif (!$adultos && $edad >= 12) {
+
+            $errorEdad = "El menor debe tener menos de 12 años.";
+
+        }
+
+        $errores[$i] = [
+            "nombre" => $nombre === ""
+                ? "Ingrese el nombre."
+                : (validarNombrePasajero($nombre) !== ""
+                    ? "Nombre inválido." : ""),
+
+            "apellido" => $apellido === ""
+                ? "Ingrese el apellido."
+                : (validarNombrePasajero($apellido) !== ""
+                    ? "Apellido inválido." : ""),
+
+            "email" => $email === ""
+                ? "Ingrese el correo."
+                : (validarEmail($email, 254) !== ""
+                    ? "Correo inválido." : ""),
+
+            "fecha" => $fecha === ""
+                ? "Ingrese la fecha de nacimiento."
+                : $errorEdad
+        ];
+
     }
-    return erroresCampos($errores);
+
+    return $errores;
+}
+
+
+// VALIDAR TODOS LOS PASAJEROS
+
+function validarPasajeros(
+    $nombres,
+    $apellidos,
+    $emails,
+    $fechas,
+    $cantidad,
+    bool $adultos
+): string {
+
+    $errores = obtenerErroresPasajeros(
+        $nombres,
+        $apellidos,
+        $emails,
+        $fechas,
+        $cantidad,
+        $adultos
+    );
+
+    if (isset($errores["general"])) {
+        return $errores["general"];
+    }
+
+    $mensajes = [];
+
+    foreach ($errores as $i => $campos) {
+
+        $etiqueta = ($adultos ? "Adulto " : "Menor ") . ($i + 1);
+
+        $mensajes[$etiqueta] = erroresCampos([
+            "Nombre" => $campos["nombre"],
+            "Apellido" => $campos["apellido"],
+            "Correo" => $campos["email"],
+            "Nacimiento" => $campos["fecha"]
+        ]);
+
+    }
+
+    return erroresCampos($mensajes);
 }
 
 function validarAdultos($nombres, $apellidos, $emails, $fechas, $cantidad) {

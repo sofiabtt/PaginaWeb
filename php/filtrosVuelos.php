@@ -1,11 +1,12 @@
 <?php
 
+require_once __DIR__ . "/paginacion.php";
 
 // =====================================================
 // DATOS RECIBIDOS DEL BUSCADOR
 // =====================================================
 
-$tipoViaje = $_GET["tipoViaje"] ?? $_SESSION["tipoViajeReserva"] ?? "soloIda";
+$tipoViaje = $_GET["tipoViaje"] ?? "soloIda";
 
 $origen = $_GET["origen"] ?? "";
 
@@ -61,11 +62,8 @@ if (
 
 $vuelosPorPagina = 4;
 
-$paginaIda = max(1, (int) ($_GET["paginaIda"] ?? 1));
-$paginaVuelta = max(1, (int) ($_GET["paginaVuelta"] ?? 1));
-
-$offsetIda = ($paginaIda - 1) * $vuelosPorPagina;
-$offsetVuelta = ($paginaVuelta - 1) * $vuelosPorPagina;
+$paginaIda = 1;
+$paginaVuelta = 1;
 
 
 // =====================================================
@@ -123,7 +121,7 @@ function obtenerVuelos(
     $limite,
     $fechaMinima = "", 
     $buscarFechasCercanas = false,
-    $pagina = 1
+    $parametroPaginacion = "paginaIda"
 ) {
 
 
@@ -360,34 +358,45 @@ function obtenerVuelos(
 
         $condiciones .= "
 
-            AND V.horaSalidaVuelo >= '18:00'
-
-            AND V.horaSalidaVuelo <= '23:59'
+            AND (
+                V.horaSalidaVuelo >= '18:00:00'
+                OR V.horaSalidaVuelo < '06:00:00'
+            )
 
         ";
 
     }
 
 
-    // =================================================
     // ORDENAR VUELOS
-    // =================================================
 
     if ($orden === "precio_asc") {
 
-        $ordenSQL = "precioConDescuento ASC";
+        $ordenSQL = "
+            precioConDescuento ASC,
+            V.fechaSalidaVuelo ASC,
+            V.horaSalidaVuelo ASC,
+            V.codVuelo ASC
+        ";
 
     } elseif ($orden === "precio_desc") {
 
-        $ordenSQL = "precioConDescuento DESC";
+        $ordenSQL = "
+            precioConDescuento DESC,
+            V.fechaSalidaVuelo ASC,
+            V.horaSalidaVuelo ASC,
+            V.codVuelo ASC
+        ";
 
     } else {
 
-        $ordenSQL =
-            "V.fechaSalidaVuelo ASC, V.horaSalidaVuelo ASC";
+        $ordenSQL = "
+            V.fechaSalidaVuelo ASC,
+            V.horaSalidaVuelo ASC,
+            V.codVuelo ASC
+        ";
 
     }
-
 
     // =================================================
     // CONTAR VUELOS
@@ -465,12 +474,12 @@ function obtenerVuelos(
 
     $consultaCantidadPreparada->close();
 
-    $totalPaginas = max(1, (int) ceil($cantidad / $limite));
+    $paginacion = configurarPaginacion($cantidad, $limite, $parametroPaginacion);
 
-    // Evita solicitar una página que ya no existe.
-    $pagina = min(max(1, (int) $pagina), $totalPaginas);
-
-    $offset = ($pagina - 1) * $limite;
+    $pagina = $paginacion["pagina"];
+    $totalPaginas = $paginacion["totalPaginas"];
+    $limite = $paginacion["porPagina"];
+    $offset = $paginacion["offset"];
 
 
     // =================================================
@@ -657,7 +666,7 @@ $resultadoIda = obtenerVuelos(
 
     false,
 
-    $paginaIda
+    "paginaIda"
 
 );
 
@@ -688,7 +697,7 @@ if ($fechaIda !== "" && $cantidadIda === 0) {
         $vuelosPorPagina,
         "",
         true,
-        $paginaIda
+        "paginaIda"
     );
 
     $vuelosIda = $resultadoIda["vuelos"];
@@ -821,7 +830,7 @@ if ($tipoViaje === "idaVuelta") {
             $vuelosPorPagina,
             $fechaMinimaVuelta, 
             false,
-            $paginaVuelta
+            "paginaVuelta"
         );
 
         $vuelosVuelta =
@@ -851,7 +860,7 @@ if ($tipoViaje === "idaVuelta") {
                 $vuelosPorPagina,
                 $fechaMinimaVuelta,
                 true,
-                $paginaVuelta
+                "paginaVuelta"
             );
 
             $vuelosVuelta = $resultadoVuelta["vuelos"];

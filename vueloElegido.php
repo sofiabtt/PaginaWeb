@@ -135,13 +135,40 @@ function camposContextoVuelo(
 
 function campoPasajeroVuelo($nombre, $indice, $tipo = "text")
 {
+    global $erroresAdultos, $erroresMenores;
+
     $valores = $_POST[$nombre] ?? [];
+
     $valor = $valores[$indice] ?? "";
 
-    $atributos = $tipo === 'email' ? ' maxlength="254"' : ' maxlength="100"';
+    if (!is_string($valor)) {
+        $valor = "";
+    }
 
-    if ($tipo === "date") {
-        $atributos = ' class="form-control"';
+    $esAdulto = str_ends_with($nombre, "Adulto");
+
+    $errores = $esAdulto
+        ? $erroresAdultos
+        : $erroresMenores;
+
+    $campo = str_replace(
+        ["Adulto", "Menor"],
+        "",
+        $nombre
+    );
+
+    $errorCampo = $errores[$indice][$campo] ?? "";
+
+    $atributos = $tipo === "email"
+        ? ' maxlength="254"'
+        : ' maxlength="100"';
+
+    $clases = $tipo === "date"
+        ? "form-control"
+        : "";
+
+    if ($errorCampo !== "") {
+        $clases .= " campo-invalido";
     }
 
     echo '<input type="'
@@ -150,9 +177,20 @@ function campoPasajeroVuelo($nombre, $indice, $tipo = "text")
         . escaparVuelo($nombre)
         . '[]" value="'
         . escaparVuelo($valor)
+        . '" class="'
+        . escaparVuelo(trim($clases))
         . '"'
         . $atributos
+        . ($errorCampo !== "" ? ' aria-invalid="true"' : '')
         . ' required>';
+
+    if ($errorCampo !== "") {
+
+        echo '<span class="error-campo">'
+            . escaparVuelo($errorCampo)
+            . '</span>';
+
+    }
 }
 
 
@@ -166,6 +204,8 @@ $adultos = 1;
 $menores = 0;
 
 $error = "";
+$erroresAdultos = [];
+$erroresMenores = [];
 
 $reservaCreada = false;
 $codReservaCreada = 0;
@@ -333,6 +373,24 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $emailsMenores = $_POST["emailMenor"] ?? [];
         $fechasMenores = $_POST["fechaMenor"] ?? [];
 
+        $erroresAdultos = obtenerErroresPasajeros(
+            $nombresAdultos,
+            $apellidosAdultos,
+            $emailsAdultos,
+            $fechasAdultos,
+            $adultos,
+            true
+        );
+
+        $erroresMenores = obtenerErroresPasajeros(
+            $nombresMenores,
+            $apellidosMenores,
+            $emailsMenores,
+            $fechasMenores,
+            $menores,
+            false
+        );
+
 
         // CONSERVAR LOS DATOS INGRESADOS
 
@@ -438,6 +496,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 // PRG: recuperar sólo presentación y valores no sensibles.
 extract(terminarFormulario('vueloElegido.php', [
     'error' => $error ?? '',
+    'erroresAdultos' => $erroresAdultos,
+    'erroresMenores' => $erroresMenores,
     'pasoFormulario' => $pasoFormulario ?? '',
     'adultos' => $adultos ?? '',
     'menores' => $menores ?? '',
@@ -494,126 +554,10 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
     <!-- AJUSTES DE LOS BOTONES VOLVER Y REGISTRO -->
 
-    <style>
-
-        .reporte-volver {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-
-            padding: 0;
-            margin-bottom: 0;
-
-            background: transparent;
-            border: none;
-
-            color: #555;
-            text-decoration: none;
-
-            font-family: inherit;
-            font-size: 14px;
-
-            cursor: pointer;
-
-            transition:
-                color 0.2s ease,
-                transform 0.2s ease;
-        }
-
-        .reporte-volver:hover {
-            color: #684028;
-            transform: translateX(-4px);
-        }
-
-        .reporte-volver:focus-visible {
-            outline: 2px solid #835a40;
-            outline-offset: 4px;
-            border-radius: 3px;
-        }
-
-        #cantidad-pasajeros,
-        #datos-pasajeros,
-        #resumen-reserva,
-        #necesitas-registrarte {
-            scroll-margin-top: 90px;
-        }
-
-        .form-volver-registro {
-            margin-bottom: 18px;
-        }
-
-        .icono-registro {
-            color: #835a40;
-            font-size: 32px;
-            line-height: 1;
-            margin-bottom: 12px;
-        }
-
-        .tarjeta-registro h2 {
-            margin-bottom: 20px;
-        }
-
-        .tarjeta-registro p {
-            margin-bottom: 18px;
-        }
-
-        .tarjeta-registro .modal-botones a {
-            text-align: center;
-            text-decoration: none;
-        }
-
-        @media (max-width: 768px) {
-
-            .tarjeta-registro {
-                padding: 22px;
-            }
-
-            .icono-registro {
-                font-size: 28px;
-                margin-bottom: 10px;
-            }
-
-            .tarjeta-registro h2 {
-                font-size: 23px;
-                margin-bottom: 18px;
-            }
-
-            .tarjeta-registro p {
-                font-size: 14px;
-                line-height: 1.6;
-                margin-bottom: 15px;
-            }
-
-            .tarjeta-registro .modal-botones {
-                display: flex;
-                flex-direction: column;
-                align-items: stretch;
-                gap: 12px;
-            }
-
-            .tarjeta-registro .modal-botones a {
-                display: block;
-                width: 100%;
-            }
-
-        }
-
-
-        #datos-pasajeros .error-campo {
-            display: block;
-            color: #b00020;
-            font-size: 13px;
-            margin-top: 6px;
-        }
-        #datos-pasajeros input.campo-invalido {
-            border-color: #b00020 !important;
-        }
-
-    </style>
 
 </head>
 
-<body class="nuvia-vuelos nuvia-navbar">
+<body class="nuvia-vuelos nuvia-navbar nuvia-vuelo-elegido">
 
 <?php include "includes/navbar.php"; ?>
 
@@ -1227,10 +1171,26 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                     <h2>Datos de los pasajeros</h2>
 
-                    <?php if ($error !== "") { ?>
+                    <?php
+                    $hayErroresIndividuales = false;
+
+                    foreach ([$erroresAdultos, $erroresMenores] as $grupo) {
+                        foreach ($grupo as $campos) {
+                            if (is_array($campos)) {
+                                foreach ($campos as $mensaje) {
+                                    if ($mensaje !== "") {
+                                        $hayErroresIndividuales = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    ?>
+
+                    <?php if ($error !== "" && !$hayErroresIndividuales) { ?>
 
                         <p class="mensaje-error">
-                            <?php echo escaparVuelo($error); ?>
+                            <?= escaparVuelo($error) ?>
                         </p>
 
                     <?php } ?>
@@ -1239,6 +1199,7 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                     <form
                         method="POST"
                         action="#resumen-reserva"
+                        novalidate
                     >
                         <?= campoTokenFormulario() ?>
 
@@ -1344,7 +1305,7 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                                         <input
                                             type="date"
                                             name="fechaAdulto[]"
-                                            class="form-control"
+                                            class="form-control <?= !empty($erroresAdultos[$i]['fecha']) ? 'campo-invalido' : '' ?>"
 
                                             value="<?php
                                                 echo escaparVuelo(
@@ -1363,6 +1324,14 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                                             required
                                         >
+
+                                        <?php if (!empty($erroresAdultos[$i]["fecha"])) { ?>
+
+                                            <span class="error-campo">
+                                                <?= escaparVuelo($erroresAdultos[$i]["fecha"]) ?>
+                                            </span>
+
+                                        <?php } ?>
 
                                     </div>
 
@@ -1443,7 +1412,7 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                                         <input
                                             type="date"
                                             name="fechaMenor[]"
-                                            class="form-control"
+                                            class="form-control <?= !empty($erroresMenores[$i]['fecha']) ? 'campo-invalido' : '' ?>"
 
                                             value="<?php
                                                 echo escaparVuelo(
@@ -1462,6 +1431,13 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                                             required
                                         >
+                                        <?php if (!empty($erroresMenores[$i]["fecha"])) { ?>
+
+                                            <span class="error-campo">
+                                                <?= escaparVuelo($erroresMenores[$i]["fecha"]) ?>
+                                            </span>
+
+                                        <?php } ?>
 
                                     </div>
 
@@ -1876,80 +1852,6 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 <?php include "includes/footer.php"; ?>
 
 <script src="js/bootstrap.bundle.min.js"></script>
-
-<script>
-(() => {
-    const formulario = document.querySelector('#datos-pasajeros form');
-    if (!formulario) return;
-
-    const campos = [...formulario.querySelectorAll('.grid-datos input')];
-    const principal = formulario.querySelector('input[name="fechaAdulto[]"]');
-
-    function validarCampo(campo) {
-        let error = '';
-        const valor = campo.value.trim();
-        const estado = campo.validity;
-
-        if (estado.badInput) {
-            error = 'Fecha de nacimiento inválida.';
-        } else if (!valor) {
-            error = 'Este campo es obligatorio.';
-        } else if (campo.type === 'email' &&
-                   (estado.typeMismatch || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor))) {
-            error = 'Correo electrónico inválido.';
-        } else if (campo.type === 'date') {
-            if (valor > '<?= date('Y-m-d') ?>') {
-                error = 'La fecha no puede ser futura.';
-            } else if (estado.rangeOverflow) {
-                error = campo === principal
-                    ? 'El pasajero principal debe tener al menos 18 años.'
-                    : 'El pasajero adulto debe tener al menos 12 años.';
-            } else if (estado.rangeUnderflow) {
-                error = campo.name === 'fechaMenor[]'
-                    ? 'El pasajero menor debe tener menos de 12 años.'
-                    : 'Fecha de nacimiento fuera del rango permitido.';
-            }
-        }
-        if (!error && !estado.valid) error = 'Dato inválido.';
-
-        const mensaje = document.getElementById(campo.id + '-error');
-        mensaje.textContent = error ? '* ' + error : '';
-        campo.classList.toggle('campo-invalido', Boolean(error));
-        campo.setAttribute('aria-invalid', String(Boolean(error)));
-        return !error;
-    }
-
-    campos.forEach((campo, indice) => {
-        campo.id = 'pasajero-campo-' + indice;
-        const etiqueta = campo.parentElement.querySelector('label');
-        if (etiqueta) etiqueta.htmlFor = campo.id;
-        const mensaje = document.createElement('span');
-        mensaje.id = campo.id + '-error';
-        mensaje.className = 'error-campo';
-        mensaje.setAttribute('aria-live', 'polite');
-        campo.after(mensaje);
-        campo.setAttribute('aria-describedby', mensaje.id);
-
-        if (campo.type === 'email' || campo.type === 'date') {
-            campo.addEventListener('blur', () => validarCampo(campo));
-        }
-        campo.addEventListener('input', () => {
-            if (campo.classList.contains('campo-invalido')) validarCampo(campo);
-        });
-    });
-
-    formulario.addEventListener('submit', evento => {
-        const invalidos = campos.filter(campo => !validarCampo(campo));
-        if (invalidos.length) {
-            evento.preventDefault();
-            invalidos[0].focus();
-        }
-    });
-
-    // Desactivar los avisos nativos solo cuando la validación propia está lista.
-    formulario.noValidate = true;
-})();
-</script>
 
 </body>
 </html>

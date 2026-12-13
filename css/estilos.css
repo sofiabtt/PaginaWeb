@@ -7633,3 +7633,237 @@ textarea { resize: vertical; }
         max-width: 450px;
     }
 }
+
+/* =========================================
+   VUELO ELEGIDO - PROCESO DE RESERVA
+========================================= */
+
+.reporte-volver {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 0;
+    margin-bottom: 0;
+
+    background: transparent;
+    border: none;
+
+    color: #555;
+    text-decoration: none;
+
+    font-family: inherit;
+    font-size: 14px;
+
+    cursor: pointer;
+
+    transition:
+        color 0.2s ease,
+        transform 0.2s ease;
+}
+
+.reporte-volver:hover {
+    color: #684028;
+    transform: translateX(-4px);
+}
+
+.reporte-volver:focus-visible {
+    outline: 2px solid #835a40;
+    outline-offset: 4px;
+    border-radius: 3px;
+}
+
+#cantidad-pasajeros,
+#datos-pasajeros,
+#resumen-reserva,
+#necesitas-registrarte {
+    scroll-margin-top: 90px;
+}
+
+.form-volver-registro {
+    margin-bottom: 18px;
+}
+
+.icono-registro {
+    color: #835a40;
+    font-size: 32px;
+    line-height: 1;
+    margin-bottom: 12px;
+}
+
+.tarjeta-registro h2 {
+    margin-bottom: 20px;
+}
+
+.tarjeta-registro p {
+    margin-bottom: 18px;
+}
+
+.tarjeta-registro .modal-botones a {
+    text-align: center;
+    text-decoration: none;
+}
+
+@media (max-width: 768px) {
+
+    .tarjeta-registro {
+        padding: 22px;
+    }
+
+    .icono-registro {
+        font-size: 28px;
+        margin-bottom: 10px;
+    }
+
+    .tarjeta-registro h2 {
+        font-size: 23px;
+        margin-bottom: 18px;
+    }
+
+    .tarjeta-registro p {
+        font-size: 14px;
+        line-height: 1.6;
+        margin-bottom: 15px;
+    }
+
+    .tarjeta-registro .modal-botones {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+
+    .tarjeta-registro .modal-botones a {
+        display: block;
+        width: 100%;
+    }
+
+}
+
+/* VALIDACIONES DE PASAJEROS */
+
+#datos-pasajeros .error-campo {
+    display: block;
+    width: 100%;
+    color: #dc3545;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.4;
+    margin-top: 5px;
+    text-align: left;
+    overflow-wrap: break-word;
+}
+
+#datos-pasajeros input.campo-invalido {
+    border-color: #dc3545 !important;
+}
+
+/* =========================================
+   FORMULARIO DE PASAJEROS
+========================================= */
+
+#datos-pasajeros h2 {
+    font-size: 24px;
+    font-weight: 600;
+    color: #684028;
+    margin-bottom: 30px;
+}
+
+#datos-pasajeros .pasajero-card {
+    padding: 25px 0;
+    border-bottom: 1px solid #e5e5e5;
+    margin-bottom: 10px;
+}
+
+#datos-pasajeros .pasajero-card h3 {
+    color: #684028;
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 20px;
+}
+
+#datos-pasajeros .grid-datos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 20px 25px;
+}
+
+#datos-pasajeros .grid-datos > div {
+    min-width: 0;
+}
+
+#datos-pasajeros label {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    margin-bottom: 8px;
+    color: #444;
+}
+
+#datos-pasajeros .grid-datos input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    min-height: 46px;
+    max-height: 46px;
+    padding: 10px 14px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 14px;
+    box-sizing: border-box;
+}
+
+#datos-pasajeros .grid-datos input:focus {
+    border-color: #835a40;
+    box-shadow: none;
+}
+
+#datos-pasajeros button[type="submit"] {
+    display: block;
+    margin: 25px 0 0 auto;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 767px) {
+
+    #datos-pasajeros {
+        padding: 22px;
+        margin: 20px auto;
+    }
+
+    #datos-pasajeros h2 {
+        font-size: 21px;
+    }
+
+    #datos-pasajeros .grid-datos {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+
+    #datos-pasajeros button[type="submit"] {
+        width: 100%;
+    }
+
+}
+
+/* =========================================
+   ANCHO UNIFICADO - PROCESO DE RESERVA
+========================================= */
+
+.contenedor-vuelo-elegido .contenedor-reserva {
+    width: 100%;
+    max-width: none;
+    margin: 30px 0;
+    padding: 0;
+}
+
+.contenedor-vuelo-elegido .tarjeta-reserva {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    box-sizing: border-box;
+}

@@ -584,100 +584,242 @@ function obtenerProximosVuelos(
 }
 
 
-// BUSCAR VUELOS DISPONIBLES PARA USUARIO
+// FILTROS DE BÚSQUEDA DE VUELOS DISPONIBLES
 
-function buscarVuelosUsuario($conexion, $origen, $destino, $fecha)
+function filtrosVuelosUsuario($origen, $destino, $fecha)
 {
-    $sql = "SELECT
-                v.codVuelo,
-                v.codAerolinea,
-                v.origenVuelo,
-                v.destinoVuelo,
-                v.fechaSalidaVuelo,
-                v.horaSalidaVuelo,
-                v.precioVuelo,
-                v.asientosDisponibles,
-                a.nombreAerolinea,
+    $condiciones = [
 
-                COALESCE(p.descuentoPromocion, 0)
-                    AS descuentoPromocion,
+        "v.activoVuelo = 1",
 
-                ROUND(
-                    v.precioVuelo *
-                    (1 - COALESCE(p.descuentoPromocion, 0) / 100),
-                    2
-                ) AS precioConDescuento
+        "a.activoAerolinea = 1",
 
-            FROM vuelos v
+        "v.asientosDisponibles > 0",
 
-            INNER JOIN aerolineas a
-                ON a.codAerolinea = v.codAerolinea
+        "TIMESTAMP(
+            v.fechaSalidaVuelo,
+            v.horaSalidaVuelo
+        ) > NOW()"
 
-            LEFT JOIN (
-                SELECT
-                    codAerolinea,
-                    MAX(descuentoPromocion) AS descuentoPromocion
-
-                FROM promociones
-
-                WHERE estadoPromocion = 'Aprobada'
-                  AND activoPromocion = 1
-
-                GROUP BY codAerolinea
-
-            ) p ON p.codAerolinea = v.codAerolinea
-
-            WHERE v.activoVuelo = 1
-              AND a.activoAerolinea = 1
-              AND v.asientosDisponibles > 0
-              AND TIMESTAMP(v.fechaSalidaVuelo, v.horaSalidaVuelo) > NOW()";
+    ];
 
     $tipos = "";
+
     $valores = [];
 
 
     if ($origen !== "") {
 
-        $sql .= " AND v.origenVuelo LIKE ?";
+        $condiciones[] = "v.origenVuelo LIKE ?";
+
         $tipos .= "s";
+
         $valores[] = "%" . $origen . "%";
+
     }
 
 
     if ($destino !== "") {
 
-        $sql .= " AND v.destinoVuelo LIKE ?";
+        $condiciones[] = "v.destinoVuelo LIKE ?";
+
         $tipos .= "s";
+
         $valores[] = "%" . $destino . "%";
+
     }
 
 
     if ($fecha !== "") {
 
-        $sql .= " AND v.fechaSalidaVuelo = ?";
+        $condiciones[] = "v.fechaSalidaVuelo = ?";
+
         $tipos .= "s";
+
         $valores[] = $fecha;
+
     }
 
 
-    $sql .= " ORDER BY v.fechaSalidaVuelo, v.horaSalidaVuelo";
+    return [
+
+        "where" => implode(" AND ", $condiciones),
+
+        "tipos" => $tipos,
+
+        "valores" => $valores
+
+    ];
+}
+
+
+// CONTAR VUELOS DISPONIBLES SEGÚN LOS FILTROS
+
+function contarVuelosUsuario(
+    $conexion,
+    $origen,
+    $destino,
+    $fecha
+)
+{
+    $filtros = filtrosVuelosUsuario(
+        $origen,
+        $destino,
+        $fecha
+    );
+
+    $where = $filtros["where"];
+
+    $tipos = $filtros["tipos"];
+
+    $valores = $filtros["valores"];
+
+
+    $consulta = $conexion->prepare("
+        SELECT COUNT(*) AS total
+
+        FROM vuelos v
+
+        INNER JOIN aerolineas a
+            ON a.codAerolinea = v.codAerolinea
+
+        WHERE $where
+    ");
+
+    try {
+
+        if ($tipos !== "") {
+
+            $consulta->bind_param(
+                $tipos,
+                ...$valores
+            );
+
+        }
+
+        $consulta->execute();
+
+        $resultado = $consulta->get_result();
+
+        return (int) $resultado->fetch_assoc()["total"];
+
+    } finally {
+
+        $consulta->close();
+
+    }
+}
+
+
+// BUSCAR VUELOS DISPONIBLES PARA USUARIO
+
+function buscarVuelosUsuario(
+    $conexion,
+    $origen,
+    $destino,
+    $fecha,
+    $limite = null,
+    $offset = 0
+)
+{
+    $filtros = filtrosVuelosUsuario(
+        $origen,
+        $destino,
+        $fecha
+    );
+
+    $where = $filtros["where"];
+
+    $tipos = $filtros["tipos"];
+
+    $valores = $filtros["valores"];
+
+
+    $sql = "
+        SELECT
+            v.codVuelo,
+            v.codAerolinea,
+            v.origenVuelo,
+            v.destinoVuelo,
+            v.fechaSalidaVuelo,
+            v.horaSalidaVuelo,
+            v.precioVuelo,
+            v.asientosDisponibles,
+            a.nombreAerolinea,
+
+            COALESCE(p.descuentoPromocion, 0)
+                AS descuentoPromocion,
+
+            ROUND(
+                v.precioVuelo *
+                (1 - COALESCE(p.descuentoPromocion, 0) / 100),
+                2
+            ) AS precioConDescuento
+
+        FROM vuelos v
+
+        INNER JOIN aerolineas a
+            ON a.codAerolinea = v.codAerolinea
+
+        LEFT JOIN (
+
+            SELECT
+                codAerolinea,
+                MAX(descuentoPromocion) AS descuentoPromocion
+
+            FROM promociones
+
+            WHERE estadoPromocion = 'Aprobada'
+              AND activoPromocion = 1
+
+            GROUP BY codAerolinea
+
+        ) p ON p.codAerolinea = v.codAerolinea
+
+        WHERE $where
+
+        ORDER BY
+            v.fechaSalidaVuelo ASC,
+            v.horaSalidaVuelo ASC,
+            v.codVuelo ASC
+    ";
+
+
+    if ($limite !== null) {
+
+        $sql .= " LIMIT ? OFFSET ?";
+
+        $tipos .= "ii";
+
+        $valores[] = max(1, (int) $limite);
+
+        $valores[] = max(0, (int) $offset);
+
+    }
 
 
     $consulta = $conexion->prepare($sql);
 
+    try {
 
-    if ($tipos !== "") {
+        if ($tipos !== "") {
 
-        $consulta->bind_param(
-            $tipos,
-            ...$valores
-        );
+            $consulta->bind_param(
+                $tipos,
+                ...$valores
+            );
+
+        }
+
+        $consulta->execute();
+
+        return $consulta->get_result();
+
+    } finally {
+
+        $consulta->close();
+
     }
-
-
-    $consulta->execute();
-
-    return $consulta->get_result();
 }
 
 
@@ -736,11 +878,19 @@ function obtenerVueloUsuario($conexion, $codVuelo)
         $codVuelo
     );
 
-    $consulta->execute();
+    try {
 
-    return $consulta
-        ->get_result()
-        ->fetch_assoc();
+        $consulta->execute();
+
+        return $consulta
+            ->get_result()
+            ->fetch_assoc();
+
+    } finally {
+
+        $consulta->close();
+
+    }
 }
 
 
