@@ -244,6 +244,9 @@ $seleccionandoVuelta =
 
             </h1>
 
+            <p class="cantidad-resultados"><i class="bi bi-people" aria-hidden="true"></i>
+                <?= $cantidadPasajeros ?> <?= $cantidadPasajeros === 1 ? 'pasajero' : 'pasajeros' ?>
+            </p>
             <?php if ($origen !== "" || $destino !== ""): ?>
             <div class="resumen-vuelo">
 
@@ -398,6 +401,8 @@ $seleccionandoVuelta =
                             method="GET"
                         >
 
+
+                            <input type="hidden" name="cantidadPasajeros" value="<?= $cantidadPasajeros ?>">
 
                             <!-- TIPO DE VIAJE -->
 
@@ -1289,7 +1294,7 @@ $seleccionandoVuelta =
 
 
                                                 <a
-                                                    href="vueloElegido.php?codVuelo=<?php echo $vuelo['codVuelo']; ?>&tramo=ida&tipoViaje=<?php echo urlencode($tipoViaje); ?>&origen=<?php echo urlencode($origen); ?>&destino=<?php echo urlencode($destino); ?>&fechaIda=<?php echo urlencode($fechaIda); ?>&fechaVuelta=<?php echo urlencode($fechaVuelta); ?>"
+                                                    href="vueloElegido.php?cantidadPasajeros=<?= $cantidadPasajeros ?>&amp;codVuelo=<?php echo $vuelo['codVuelo']; ?>&tramo=ida&tipoViaje=<?php echo urlencode($tipoViaje); ?>&origen=<?php echo urlencode($origen); ?>&destino=<?php echo urlencode($destino); ?>&fechaIda=<?php echo urlencode($fechaIda); ?>&fechaVuelta=<?php echo urlencode($fechaVuelta); ?>"
                                                     class="btn btn-nuvia"
                                                 >
                                                     Elegir vuelo
@@ -1737,7 +1742,7 @@ $seleccionandoVuelta =
 
 
                                                     <a
-                                                        href="vueloElegido.php?codVuelo=<?php echo $vuelo['codVuelo']; ?>&tramo=vuelta&tipoViaje=<?php echo urlencode($tipoViaje); ?>&origen=<?php echo urlencode($origen); ?>&destino=<?php echo urlencode($destino); ?>&fechaIda=<?php echo urlencode($fechaIda); ?>&fechaVuelta=<?php echo urlencode($fechaVuelta); ?>&etapa=vuelta&reservaIda=<?php echo $reservaIda; ?>"
+                                                        href="vueloElegido.php?cantidadPasajeros=<?= $cantidadPasajeros ?>&amp;codVuelo=<?php echo $vuelo['codVuelo']; ?>&tramo=vuelta&tipoViaje=<?php echo urlencode($tipoViaje); ?>&origen=<?php echo urlencode($origen); ?>&destino=<?php echo urlencode($destino); ?>&fechaIda=<?php echo urlencode($fechaIda); ?>&fechaVuelta=<?php echo urlencode($fechaVuelta); ?>&etapa=vuelta&reservaIda=<?php echo $reservaIda; ?>"
                                                         class="btn btn-nuvia"
                                                     >
                                                         Elegir vuelo

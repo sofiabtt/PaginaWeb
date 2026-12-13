@@ -73,6 +73,26 @@ $reservaIda = (int) (
     ?? 0
 );
 
+// La cantidad del buscador no sustituye la clasificación de pasajeros.
+$cantidadBuscada = $_GET['cantidadPasajeros'] ?? $_POST['cantidadPasajeros'] ?? null;
+if ($cantidadBuscada !== null) {
+    $cantidadBuscada = (int) $cantidadBuscada;
+}
+$cantidadObligatoria = null;
+// Al elegir regreso, la cantidad real de la reserva de ida prevalece.
+if ($tipoViaje === 'idaVuelta' && $tramo === 'vuelta' && $reservaIda > 0 && isset($_SESSION['codUsuario'])) {
+    $consultaCantidadIda = $conexion->prepare("SELECT cantidadPasajerosReserva FROM reservas WHERE codReserva = ? AND codUsuario = ?");
+    $usuarioCantidadIda = (int) $_SESSION['codUsuario'];
+    $consultaCantidadIda->bind_param('ii', $reservaIda, $usuarioCantidadIda);
+    $consultaCantidadIda->execute();
+    $cantidadIdaBD = $consultaCantidadIda->get_result()->fetch_assoc();
+    $consultaCantidadIda->close();
+    if ($cantidadIdaBD) {
+        $cantidadBuscada = (int) $cantidadIdaBD['cantidadPasajerosReserva'];
+        $cantidadObligatoria = $cantidadBuscada;
+    }
+}
+
 $codVuelo = (int) (
     $_GET["codVuelo"]
     ?? $_POST["codVuelo"]
@@ -113,6 +133,7 @@ function camposContextoVuelo(
     $tramo,
     $reservaIda
 ) {
+    global $cantidadBuscada;
     $campos = [
         "codVuelo" => $codVuelo,
         "tipoViaje" => $tipoViaje,
@@ -124,6 +145,9 @@ function camposContextoVuelo(
         "reservaIda" => $reservaIda
     ];
 
+    if ($cantidadBuscada !== null) {
+        $campos['cantidadPasajeros'] = $cantidadBuscada;
+    }
     foreach ($campos as $nombre => $valor) {
         echo '<input type="hidden" name="'
             . escaparVuelo($nombre)
@@ -200,7 +224,8 @@ function campoPasajeroVuelo($nombre, $indice, $tipo = "text")
 
 $pasoFormulario = 1;
 
-$adultos = 1;
+$limitePasajeros = min(10, (int) $vuelo['asientosDisponibles'], $cantidadObligatoria ?? 10);
+$adultos = max(1, min($cantidadBuscada ?? 1, $limitePasajeros));
 $menores = 0;
 
 $error = "";
@@ -242,6 +267,7 @@ if (
 
         $adultos = (int) ($reservaTemporal["adultos"] ?? 1);
         $menores = (int) ($reservaTemporal["menores"] ?? 0);
+        $cantidadBuscada = $adultos + $menores;
 
         $datosGuardados = [
             "nombreAdulto" => $reservaTemporal["nombreAdulto"] ?? [],
@@ -344,6 +370,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $error = "La cantidad de menores no es válida.";
             $pasoFormulario = 1;
 
+        } elseif ($cantidadObligatoria !== null && $totalPasajeros !== $cantidadObligatoria) {
+
+            $error = "La suma de adultos y menores debe ser de " . $cantidadObligatoria . " pasajeros.";
+            $pasoFormulario = 1;
+
+        } elseif ($totalPasajeros > (int) $vuelo['asientosDisponibles']) {
+
+            $error = "No hay suficientes asientos disponibles.";
+            $pasoFormulario = 1;
+
         } elseif ($totalPasajeros > 10) {
 
             $error = "La reserva puede tener como máximo 10 pasajeros.";
@@ -409,7 +445,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $error = '';
 
         if ($error === "") {
-            $error = validarDatosReserva(array_merge($_POST, $datosGuardados, ['codVuelo' => $codVuelo]));
+            $error = validarDatosReserva(array_merge($_POST, $datosGuardados, ['codVuelo' => $codVuelo, 'cantidadPasajeros' => $cantidadObligatoria]));
         }
         if ($error === "") {
             $error = validarDisponibilidadReserva($conexion, array_merge($_POST, ['codVuelo' => $codVuelo]));
@@ -442,6 +478,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $conexion,
             array_merge($_POST, [
                 'codVuelo' => $codVuelo,
+                'cantidadPasajeros' => $cantidadObligatoria,
                 'adultos' => $_POST['adultos'] ?? null,
                 'menores' => $_POST['menores'] ?? null,
                 'tipoViaje' => $tipoViaje,
@@ -496,6 +533,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 // PRG: recuperar sólo presentación y valores no sensibles.
 extract(terminarFormulario('vueloElegido.php', [
     'error' => $error ?? '',
+    'cantidadBuscada' => $cantidadBuscada,
     'erroresAdultos' => $erroresAdultos,
     'erroresMenores' => $erroresMenores,
     'pasoFormulario' => $pasoFormulario ?? '',
@@ -508,7 +546,7 @@ extract(terminarFormulario('vueloElegido.php', [
     'fechaVuelta' => $fechaVuelta ?? '',
     'tramo' => $tramo ?? '',
     'reservaIda' => $reservaIda ?? ''
-], ['nombreAdulto', 'apellidoAdulto', 'emailAdulto', 'fechaAdulto', 'nombreMenor', 'apellidoMenor', 'emailMenor', 'fechaMenor', 'tipoViaje', 'origen', 'destino', 'fechaIda', 'fechaVuelta', 'tramo', 'reservaIda'], ['codVuelo' => $codVuelo]), EXTR_OVERWRITE);
+], ['nombreAdulto', 'apellidoAdulto', 'emailAdulto', 'fechaAdulto', 'nombreMenor', 'apellidoMenor', 'emailMenor', 'fechaMenor', 'tipoViaje', 'origen', 'destino', 'fechaIda', 'fechaVuelta', 'tramo', 'reservaIda', 'cantidadPasajeros'], ['codVuelo' => $codVuelo]), EXTR_OVERWRITE);
 
 // PRECIO
 // =========================
@@ -1070,6 +1108,10 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                 >
 
                     <h2>Pasajeros</h2>
+                    <p>Seleccioná cuántos adultos y menores viajan.</p>
+                    <?php if ($cantidadObligatoria !== null) { ?>
+                        <p>Para el regreso, deben viajar los mismos <?= $cantidadObligatoria ?> pasajeros de la ida.</p>
+                    <?php } ?>
 
                     <?php if ($error !== "") { ?>
 
@@ -1119,13 +1161,13 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                                     id="adultos"
                                     name="adultos"
                                     min="1"
-                                    max="10"
+                                    max="<?= max(1, $limitePasajeros - $menores) ?>"
                                     value="<?php echo $adultos; ?>"
                                     required
                                 >
 
                                 <small>
-                                    Mayores de 12 años
+                                    12 años o más
                                 </small>
 
                             </div>
@@ -1142,7 +1184,7 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                                     id="menores"
                                     name="menores"
                                     min="0"
-                                    max="9"
+                                    max="<?= max(0, $limitePasajeros - $adultos) ?>"
                                     value="<?php echo $menores; ?>"
                                     required
                                 >
@@ -1155,6 +1197,14 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                         </div>
 
+
+                        <p class="mt-3 mb-2" aria-live="polite">
+                            <i class="bi bi-person"></i>
+                            Asientos restantes después de tu selección:
+                            <strong id="asientos-restantes"><?= max(0, (int) $vuelo['asientosDisponibles'] - $adultos - $menores) ?></strong>
+                        </p>
+                        <p id="aviso-cantidad" class="mensaje-error" aria-live="polite" hidden></p>
+                        <small class="d-block mb-3">Máximo 10 pasajeros por reserva.</small>
 
                         <button
                             type="submit"
@@ -1950,6 +2000,59 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
     // Desactivar los avisos nativos solo cuando la validación propia está lista.
     formulario.noValidate = true;
+})();
+</script>
+
+<script>
+(() => {
+    const adultos = document.getElementById('adultos');
+    const menores = document.getElementById('menores');
+    if (!adultos || !menores) return;
+    const formulario = adultos.form;
+    const restantes = document.getElementById('asientos-restantes');
+    const aviso = document.getElementById('aviso-cantidad');
+    const disponibles = <?= (int) $vuelo['asientosDisponibles'] ?>;
+    const obligatorio = <?= json_encode($cantidadObligatoria) ?>;
+    const limite = Math.min(10, disponibles, obligatorio ?? 10);
+    const boton = formulario.querySelector('button[type="submit"]');
+
+    function actualizar(campo) {
+        const otro = campo === adultos ? menores : adultos;
+        const minimo = campo === adultos ? 1 : 0;
+        const minimoOtro = otro === adultos ? 1 : 0;
+        if (campo && campo.value !== '' && Number.isInteger(campo.valueAsNumber)) {
+            const maximo = Math.max(minimo, limite - Math.max(minimoOtro, Number(otro.value) || 0));
+            campo.value = Math.max(minimo, Math.min(maximo, campo.valueAsNumber));
+        }
+        const a = adultos.valueAsNumber;
+        const m = menores.valueAsNumber;
+        adultos.max = Math.max(1, limite - (Number.isInteger(m) ? m : 0));
+        menores.max = Math.max(0, limite - (Number.isInteger(a) ? a : 1));
+        const total = (Number.isInteger(a) ? a : 0) + (Number.isInteger(m) ? m : 0);
+        restantes.textContent = Math.max(0, disponibles - total);
+        let error = '';
+        if (!Number.isInteger(a) || !Number.isInteger(m) || a < 1 || m < 0) {
+            error = 'Ingresá cantidades válidas. Debe viajar al menos un adulto.';
+        } else if (total > disponibles) {
+            error = 'No hay suficientes asientos disponibles.';
+        } else if (total > 10) {
+            error = 'La reserva admite como máximo 10 pasajeros.';
+        } else if (obligatorio !== null && total !== obligatorio) {
+            error = 'La cantidad debe coincidir con la reserva de ida.';
+        }
+        aviso.textContent = error || (total === limite ? (total === disponibles ? 'No quedan más asientos para agregar.' : 'Alcanzaste el máximo de pasajeros permitido.') : '');
+        aviso.hidden = !aviso.textContent;
+        boton.disabled = Boolean(error);
+        return !error;
+    }
+    [adultos, menores].forEach(campo => {
+        campo.addEventListener('input', () => actualizar(campo));
+        campo.addEventListener('change', () => actualizar(campo));
+    });
+    formulario.addEventListener('submit', evento => {
+        if (!actualizar(null)) evento.preventDefault();
+    });
+    actualizar(null);
 })();
 </script>
 

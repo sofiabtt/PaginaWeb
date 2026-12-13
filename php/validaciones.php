@@ -247,6 +247,11 @@ function validarEstructuraSolicitud() {
     foreach ([$_GET, $_POST] as $indice => $datos) {
         foreach ($datos as $campo => $valor) {
 
+            if ($campo === 'cantidadPasajeros' && !esEnteroEnRango($valor, 1, 10)) {
+                require_once __DIR__ . '/mensajes.php';
+                redirigirConMensaje('error', 'Cantidad inválida', 'Seleccione entre 1 y 10 pasajeros.', 'index.php', 400);
+            }
+
             //valida identificadores
             if ((in_array($campo, ['id', 'codVuelo', 'codNovedad', 'codPromocion', 'codUsuario', 'reserva', 'reservaIda', 'pagina', 'pag', 'paginaIda', 'paginaVuelta', 'paginaReservas', 'paginaVuelos'], true))
                 && !esEnteroEnRango($valor, in_array($campo, ['reserva', 'reservaIda'], true) ? 0 : 1, 2147483647)) {
@@ -403,6 +408,7 @@ function parametrosNavegacion(): array
         'reserva',
         'reservaIda',
         'desdeReserva',
+        'cantidadPasajeros',
         'tipoViaje',
         'tramo',
         'etapa',

@@ -51,7 +51,7 @@ $consultaOrigenes = $conexion->query("
 
     <link rel="stylesheet" href="css/bootstrap-icons.css">
 
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261209">
+    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261213pasajeros">
 
     <link
         rel="stylesheet"
@@ -163,7 +163,7 @@ $consultaOrigenes = $conexion->query("
 
                     <!-- FECHAS -->
 
-                    <div class="col-md-4">
+                    <div class="col-md-3">
 
                         <div class="campo-fecha-buscador">
 
@@ -204,9 +204,18 @@ $consultaOrigenes = $conexion->query("
                     </div>
 
 
+                    <!-- CANTIDAD DE PASAJEROS -->
+                    <div class="col-md-2 campo-cantidad-buscador">
+                        <select name="cantidadPasajeros" class="form-select" aria-label="Cantidad de pasajeros" required>
+                            <?php for ($i = 1; $i <= 10; $i++) { ?>
+                                <option value="<?= $i ?>"><?= $i ?> <?= $i === 1 ? 'pasajero' : 'pasajeros' ?></option>
+                            <?php } ?>
+                        </select>
+                    </div>
+
                     <!-- BOTÓN BUSCAR -->
 
-                    <div class="col-md-2">
+                    <div class="col-md-1 campo-boton-buscar">
 
                         <button
                             type="submit"
@@ -555,6 +564,15 @@ $consultaOrigenes = $conexion->query("
 
             </div>
 
+
+            <div class="campo-oferta">
+                <label for="cantidadOferta">Cantidad de pasajeros</label>
+                <select name="cantidadPasajeros" id="cantidadOferta" required>
+                    <?php for ($i = 1; $i <= 10; $i++) { ?>
+                        <option value="<?= $i ?>"><?= $i ?> <?= $i === 1 ? 'pasajero' : 'pasajeros' ?></option>
+                    <?php } ?>
+                </select>
+            </div>
 
             <!-- BUSCAR -->
 

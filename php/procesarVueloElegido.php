@@ -202,6 +202,12 @@ function validarDatosReserva($datos): string
     }
     $error = validarCantidadesReserva($datos['adultos'] ?? null, $datos['menores'] ?? null);
     if ($error !== '') return $error;
+    if (isset($datos['cantidadPasajeros']) && (
+        !esEnteroEnRango($datos['cantidadPasajeros'], 1, 10)
+        || (int) $datos['adultos'] + (int) $datos['menores'] !== (int) $datos['cantidadPasajeros']
+    )) {
+        return 'La suma de adultos y menores debe coincidir con la cantidad de pasajeros seleccionada.';
+    }
 
     foreach (['Adulto' => (int) $datos['adultos'], 'Menor' => (int) $datos['menores']] as $tipo => $cantidad) {
         foreach (['nombre', 'apellido', 'email', 'fecha'] as $campo) {

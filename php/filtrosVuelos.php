@@ -7,6 +7,7 @@ require_once __DIR__ . "/paginacion.php";
 // =====================================================
 
 $tipoViaje = $_GET["tipoViaje"] ?? "soloIda";
+$cantidadPasajeros = (int) ($_GET["cantidadPasajeros"] ?? 1);
 
 $origen = $_GET["origen"] ?? "";
 
@@ -121,7 +122,8 @@ function obtenerVuelos(
     $limite,
     $fechaMinima = "", 
     $buscarFechasCercanas = false,
-    $parametroPaginacion = "paginaIda"
+    $parametroPaginacion = "paginaIda",
+    $cantidadPasajeros = 1
 ) {
 
 
@@ -174,16 +176,16 @@ function obtenerVuelos(
 
         AND A.activoAerolinea = 1
 
-        AND V.asientosDisponibles > 0
+        AND V.asientosDisponibles >= ?
 
         AND TIMESTAMP(V.fechaSalidaVuelo, V.horaSalidaVuelo) > NOW()
 
     ";
 
 
-    $tipos = "";
+    $tipos = "i";
 
-    $parametros = [];
+    $parametros = [$cantidadPasajeros];
 
 
     // =================================================
@@ -666,7 +668,8 @@ $resultadoIda = obtenerVuelos(
 
     false,
 
-    "paginaIda"
+    "paginaIda",
+        $cantidadPasajeros
 
 );
 
@@ -697,7 +700,8 @@ if ($fechaIda !== "" && $cantidadIda === 0) {
         $vuelosPorPagina,
         "",
         true,
-        "paginaIda"
+        "paginaIda",
+        $cantidadPasajeros
     );
 
     $vuelosIda = $resultadoIda["vuelos"];
@@ -759,7 +763,8 @@ if ($tipoViaje === "idaVuelta") {
                 SELECT
                     V.origenVuelo,
                     V.destinoVuelo,
-                    V.fechaSalidaVuelo
+                    V.fechaSalidaVuelo,
+                    R.cantidadPasajerosReserva
 
                 FROM reservas R
 
@@ -794,6 +799,8 @@ if ($tipoViaje === "idaVuelta") {
 
 
             if ($vueloIda) {
+                $cantidadPasajeros = (int) $vueloIda['cantidadPasajerosReserva'];
+                $_GET['cantidadPasajeros'] = (string) $cantidadPasajeros;
 
                 $origenVuelta =
                     $vueloIda["destinoVuelo"];
@@ -830,7 +837,8 @@ if ($tipoViaje === "idaVuelta") {
             $vuelosPorPagina,
             $fechaMinimaVuelta, 
             false,
-            "paginaVuelta"
+            "paginaVuelta",
+        $cantidadPasajeros
         );
 
         $vuelosVuelta =
@@ -860,7 +868,8 @@ if ($tipoViaje === "idaVuelta") {
                 $vuelosPorPagina,
                 $fechaMinimaVuelta,
                 true,
-                "paginaVuelta"
+                "paginaVuelta",
+        $cantidadPasajeros
             );
 
             $vuelosVuelta = $resultadoVuelta["vuelos"];
