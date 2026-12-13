@@ -1,22 +1,28 @@
 <?php
 
-require_once __DIR__ . '/../../includes/verificarRol.php';
-require_once __DIR__ . '/../../php/conexionBD.php';
+require_once __DIR__ . "/../../php/validaciones.php";
+validarEstructuraSolicitud();
 
+require_once __DIR__ . "/../../includes/verificarRol.php";
 verificarRol('ceo');
 
-require_once __DIR__ . '/../../php/consultasCeos.php';
-require_once __DIR__ . '/../../php/consultasAerolineas.php';
+require_once __DIR__ . "/../../php/conexionBD.php";
+require_once __DIR__ . "/../../php/consultasCeos.php";
+require_once __DIR__ . "/../../php/consultasAerolineas.php";
 
 verificarCeo();
 
 $codUsuario = obtenerCodCeo();
 
-$aerolinea = obtenerAerolineaPorCeo($conexion, $codUsuario);
+$aerolinea = obtenerAerolineaPorCeo(
+    $conexion,
+    $codUsuario
+);
 
 if (!$aerolinea) {
-    echo "El CEO no tiene una aerolínea asignada.";
-    exit();
+
+    exit("El CEO no tiene una aerolínea asignada.");
+
 }
 
 ?>

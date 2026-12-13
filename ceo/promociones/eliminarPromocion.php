@@ -1,20 +1,28 @@
 <?php
+
 require_once __DIR__ . "/../../php/controlEnvios.php";
 controlarEnvioFormulario();
 
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
 
-require_once __DIR__ . '/../../includes/verificarRol.php';
+require_once __DIR__ . "/../../includes/verificarRol.php";
 verificarRol('ceo');
 
-require_once __DIR__ . '/../../php/conexionBD.php';
-require_once __DIR__ . '/../../php/consultasCeos.php';
-require_once __DIR__ . '/../../php/consultasAerolineas.php';
-require_once __DIR__ . '/../../php/consultasPromociones.php';
+require_once __DIR__ . "/../../php/conexionBD.php";
+require_once __DIR__ . "/../../php/consultasCeos.php";
+require_once __DIR__ . "/../../php/consultasAerolineas.php";
+require_once __DIR__ . "/../../php/consultasPromociones.php";
+
+
+// VERIFICAR CEO
 
 verificarCeo();
+
 $codUsuario = obtenerCodCeo();
+
+
+// OBTENER AEROLÍNEA
 
 $aerolinea = obtenerAerolineaPorCeo(
     $conexion,
@@ -23,54 +31,113 @@ $aerolinea = obtenerAerolineaPorCeo(
 
 if (!$aerolinea) {
 
-    echo "El CEO no tiene una aerolínea asignada.";
+    exit("El CEO no tiene una aerolínea asignada.");
+
+}
+
+$codAerolinea = (int) $aerolinea["codAerolinea"];
+
+
+// OBTENER ID DE PROMOCIÓN
+
+$id = $_GET["id"] ?? "";
+
+if (validarEnteroPositivo($id, 2147483647) !== "") {
+
+    header(
+        "Location: gestionPromocion.php?mensaje=promocionInvalida",
+        true,
+        303
+    );
+
     exit();
 
 }
 
-$codAerolinea = $aerolinea["codAerolinea"];
+$codPromocion = (int) $id;
 
-if (!isset($_GET["id"])) {
-
-    echo "Promoción no especificada.";
-    exit();
-
-}
-
-$codPromocion = intval($_GET["id"]);
 
 // BUSCAR PROMOCIÓN
 
-$promocion = obtenerPromocion($conexion,$codPromocion,$codAerolinea);
-
+$promocion = obtenerPromocion(
+    $conexion,
+    $codPromocion,
+    $codAerolinea
+);
 
 if (!$promocion) {
 
-    echo "La promoción no existe o no pertenece a tu aerolínea.";
+    header(
+        "Location: gestionPromocion.php?mensaje=promocionInvalida",
+        true,
+        303
+    );
+
     exit();
 
 }
 
+
 // CONFIRMAR ELIMINACIÓN
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    if (eliminarPromocion($conexion,$codPromocion,$codAerolinea)) {
+    try {
 
-        header("Location: gestionPromocion.php?mensaje=eliminada");
-        exit();
+        $eliminada = eliminarPromocion(
+            $conexion,
+            $codPromocion,
+            $codAerolinea
+        );
 
-    } else {
+        if ($eliminada) {
 
-        $error = "No se pudo eliminar la promoción.";
+            header(
+                "Location: gestionPromocion.php?mensaje=eliminada",
+                true,
+                303
+            );
+
+            exit();
+
+        }
+
+    } catch (Throwable $e) {
+
+        error_log($e->getMessage());
 
     }
 
+    header(
+        "Location: gestionPromocion.php?mensaje=errorEliminar",
+        true,
+        303
+    );
+
+    exit();
+
 }
+
+
+// ESTADO DE LA PROMOCIÓN
+
+$estadosPromocion = [
+
+    "Pendiente" => "bg-warning text-dark",
+
+    "Aprobada" => "bg-success",
+
+    "Rechazada" => "bg-danger"
+
+];
+
+$claseEstado = $estadosPromocion[$promocion["estadoPromocion"]]
+    ?? "bg-secondary";
 
 ?>
 
 <!DOCTYPE html>
+
 <html lang="es">
 
 <head>
@@ -82,22 +149,25 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         content="width=device-width, initial-scale=1.0"
     >
 
-    <title>
-        Nuvia - Eliminar promoción
-    </title>
+    <title>Nuvia - Eliminar promoción</title>
 
+    <link rel="icon"
+          href="<?= htmlspecialchars(urlApp('imagenes/logo.png'), ENT_QUOTES, 'UTF-8') ?>"
+          type="image/png">
 
-    <link rel="icon" href="<?= htmlspecialchars(urlApp('imagenes/logo.png'), ENT_QUOTES, 'UTF-8') ?>" type="image/png">
+    <link rel="stylesheet"
+          href="<?= htmlspecialchars(urlApp('css/bootstrap.min.css'), ENT_QUOTES, 'UTF-8') ?>">
 
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/bootstrap.min.css'), ENT_QUOTES, 'UTF-8') ?>">
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/bootstrap-icons.css'), ENT_QUOTES, 'UTF-8') ?>">
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>">
+    <link rel="stylesheet"
+          href="<?= htmlspecialchars(urlApp('css/bootstrap-icons.css'), ENT_QUOTES, 'UTF-8') ?>">
+
+    <link rel="stylesheet"
+          href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>">
 
 </head>
 
 
 <body class="nuvia-panel nuvia-navbar">
-
 
     <?php include __DIR__ . "/../includes/navbarCeo.php"; ?>
 
@@ -105,11 +175,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <main class="contenido-admin">
 
 
+        <!-- ENCABEZADO -->
+
         <section class="bienvenida-admin">
 
-            <h1>
-                Eliminar promoción
-            </h1>
+            <h1>Eliminar promoción</h1>
 
             <p>
                 Confirma la eliminación de la promoción.
@@ -121,66 +191,99 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         <section class="perfil-card">
 
 
-            <?php if (isset($error)) { ?>
+            <!-- ADVERTENCIA -->
 
-                <div class="alert alert-danger">
-
-                    <?php
-                    echo htmlspecialchars($error);
-                    ?>
-
-                </div>
-
-            <?php } ?>
-
-
-            <div class="alert alert-warning">
+            <div class="alert alert-warning" role="alert">
 
                 ¿Seguro que querés eliminar esta promoción?
+
+                <?php if ($promocion["estadoPromocion"] === "Aprobada") { ?>
+
+                    <br><br>
+
+                    El descuento de esta promoción dejará
+                    de aplicarse a nuevas reservas.
+
+                <?php } ?>
 
             </div>
 
 
+            <!-- CÓDIGO -->
+
             <p>
 
-                <strong>
-                    Descripción:
-                </strong>
+                <strong>Código:</strong>
 
-                <?php
-                echo htmlspecialchars(
-                    $promocion["descripcionPromocion"]
-                );
-                ?>
+                <?= (int) $promocion["codPromocion"] ?>
 
             </p>
 
 
-            <p>
+            <!-- DESCRIPCIÓN -->
 
-                <strong>
-                    Descuento:
-                </strong>
+            <p class="text-break">
 
-                <?php
-                echo $promocion["descuentoPromocion"];
-                ?>%
+                <strong>Descripción:</strong>
+
+                <?= htmlspecialchars(
+                    $promocion["descripcionPromocion"],
+                    ENT_QUOTES,
+                    "UTF-8"
+                ) ?>
 
             </p>
 
 
-            <form method="POST">
+            <!-- DESCUENTO -->
+
+            <p>
+
+                <strong>Descuento:</strong>
+
+                <?= (int) $promocion["descuentoPromocion"] ?>%
+
+            </p>
+
+
+            <!-- ESTADO -->
+
+            <p>
+
+                <strong>Estado:</strong>
+
+                <span class="badge <?= htmlspecialchars($claseEstado) ?>">
+
+                    <?= htmlspecialchars(
+                        $promocion["estadoPromocion"],
+                        ENT_QUOTES,
+                        "UTF-8"
+                    ) ?>
+
+                </span>
+
+            </p>
+
+
+            <!-- FORMULARIO DE CONFIRMACIÓN -->
+
+            <form
+                method="POST"
+                action="eliminarPromocion.php?id=<?= $codPromocion ?>"
+            >
+
                 <?= campoTokenFormulario() ?>
 
 
                 <div class="perfil-acciones">
 
-
                     <a
                         href="gestionPromocion.php"
                         class="btn btn-outline-secondary me-2"
                     >
+
                         Cancelar
+
                     </a>
 
 
@@ -195,27 +298,23 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
                     </button>
 
-
                 </div>
-
 
             </form>
 
-
         </section>
-
 
     </main>
 
+
     <?php include __DIR__ . "/../../includes/footer.php"; ?>
 
-    <script src="<?= htmlspecialchars(urlApp('js/bootstrap.bundle.min.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
 
+    <script src="<?= htmlspecialchars(urlApp('js/bootstrap.bundle.min.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
 
 </body>
 
 </html>
-
 
 <?php
 

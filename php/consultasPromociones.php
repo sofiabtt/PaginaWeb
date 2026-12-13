@@ -68,22 +68,28 @@ function obtenerPromocionesPorAerolinea($conexion, $codAerolinea)
 }
 
 
-// OBTENER UNA PROMOCIÓN DE UNA AEROLÍNEA
+// OBTENER UNA PROMOCIÓN
 
-function obtenerPromocion($conexion, $codPromocion, $codAerolinea)
+function obtenerPromocion(
+    $conexion,
+    $codPromocion,
+    $codAerolinea
+)
 {
     $consulta = $conexion->prepare("
-        SELECT
-            codPromocion,
-            descripcionPromocion,
-            descuentoPromocion,
-            estadoPromocion
+        SELECT p.*
 
-        FROM promociones
+        FROM promociones p
 
-        WHERE codPromocion = ?
-          AND codAerolinea = ?
-          AND activoPromocion = 1
+        INNER JOIN aerolineas a
+            ON p.codAerolinea = a.codAerolinea
+
+        WHERE p.codPromocion = ?
+          AND p.codAerolinea = ?
+          AND p.activoPromocion = 1
+          AND a.activoAerolinea = 1
+
+        LIMIT 1
     ");
 
     $consulta->bind_param(
@@ -92,25 +98,45 @@ function obtenerPromocion($conexion, $codPromocion, $codAerolinea)
         $codAerolinea
     );
 
-    $consulta->execute();
+    try {
 
-    $resultado = $consulta->get_result();
+        $consulta->execute();
 
-    return $resultado->fetch_assoc();
+        return $consulta->get_result()->fetch_assoc();
+
+    } finally {
+
+        $consulta->close();
+
+    }
 }
 
 
 // CREAR PROMOCIÓN
 
-function crearPromocion($conexion, $descripcion, $descuento, $codAerolinea)
+
+function crearPromocion(
+    $conexion,
+    $descripcion,
+    $descuento,
+    $codAerolinea
+)
 {
     exigirPostCsrf();
-    $estadoPromocion = "Pendiente";
-    $activoPromocion = 1;
+
+    if (
+        validarTexto($descripcion, 200) !== ""
+        || validarEnteroPositivo($descuento, 100) !== ""
+        || $descuento < 1
+        || $descuento > 100
+    ) {
+
+        return false;
+
+    }
 
     $consulta = $conexion->prepare("
-        INSERT INTO promociones
-        (
+        INSERT INTO promociones (
             descripcionPromocion,
             descuentoPromocion,
             codAerolinea,
@@ -118,19 +144,36 @@ function crearPromocion($conexion, $descripcion, $descuento, $codAerolinea)
             activoPromocion
         )
 
-        VALUES (?, ?, ?, ?, ?)
+        SELECT
+            ?,
+            ?,
+            a.codAerolinea,
+            'Pendiente',
+            1
+
+        FROM aerolineas a
+
+        WHERE a.codAerolinea = ?
+          AND a.activoAerolinea = 1
     ");
 
     $consulta->bind_param(
-        "sdisi",
+        "sii",
         $descripcion,
         $descuento,
-        $codAerolinea,
-        $estadoPromocion,
-        $activoPromocion
+        $codAerolinea
     );
 
-    return $consulta->execute();
+    try {
+
+        return $consulta->execute()
+            && $consulta->affected_rows === 1;
+
+    } finally {
+
+        $consulta->close();
+
+    }
 }
 
 
@@ -145,46 +188,102 @@ function modificarPromocion(
 )
 {
     exigirPostCsrf();
+
+    if (
+        validarTexto($descripcion, 200) !== ""
+        || validarEnteroPositivo($descuento, 100) !== ""
+        || $descuento < 1
+        || $descuento > 100
+    ) {
+
+        return false;
+
+    }
+
     $consulta = $conexion->prepare("
-        UPDATE promociones
+        UPDATE promociones p
+
+        INNER JOIN aerolineas a
+            ON p.codAerolinea = a.codAerolinea
 
         SET
-            descripcionPromocion = ?,
-            descuentoPromocion = ?,
-            estadoPromocion = 'Pendiente'
+            p.descripcionPromocion = ?,
+            p.descuentoPromocion = ?,
+            p.estadoPromocion = 'Pendiente'
 
-        WHERE codPromocion = ?
-          AND codAerolinea = ?
-          AND activoPromocion = 1
+        WHERE p.codPromocion = ?
+          AND p.codAerolinea = ?
+          AND p.activoPromocion = 1
+          AND a.activoAerolinea = 1
     ");
 
     $consulta->bind_param(
-        "sdii",
+        "siii",
         $descripcion,
         $descuento,
         $codPromocion,
         $codAerolinea
     );
 
-    return $consulta->execute();
+    try {
+
+        if (!$consulta->execute()) {
+
+            return false;
+
+        }
+
+        if ($consulta->affected_rows === 1) {
+
+            return true;
+
+        }
+
+    } finally {
+
+        $consulta->close();
+
+    }
+
+    // PERMITIR GUARDAR UNA PROMOCIÓN PENDIENTE SIN CAMBIOS
+
+    $promocion = obtenerPromocion(
+        $conexion,
+        $codPromocion,
+        $codAerolinea
+    );
+
+    return $promocion
+        && $promocion["descripcionPromocion"] === $descripcion
+        && (int) $promocion["descuentoPromocion"] === (int) $descuento
+        && $promocion["estadoPromocion"] === "Pendiente";
 }
 
 
-// BAJA LÓGICA DE PROMOCIÓN
+// ELIMINAR PROMOCIÓN
 
-function eliminarPromocion($conexion, $codPromocion, $codAerolinea)
+function eliminarPromocion(
+    $conexion,
+    $codPromocion,
+    $codAerolinea
+)
 {
     exigirPostCsrf();
+
     $consulta = $conexion->prepare("
-        UPDATE promociones
+        UPDATE promociones p
+
+        INNER JOIN aerolineas a
+            ON p.codAerolinea = a.codAerolinea
 
         SET
-            activoPromocion = 0,
-            fechaEliminacionPromocion = NOW()
+            p.activoPromocion = 0,
+            p.fechaEliminacionPromocion = NOW()
 
-        WHERE codPromocion = ?
-          AND codAerolinea = ?
-          AND activoPromocion = 1
+        WHERE p.codPromocion = ?
+          AND p.codAerolinea = ?
+          AND p.activoPromocion = 1
+          AND a.activoAerolinea = 1
     ");
 
     $consulta->bind_param(
@@ -193,7 +292,16 @@ function eliminarPromocion($conexion, $codPromocion, $codAerolinea)
         $codAerolinea
     );
 
-    return $consulta->execute();
+    try {
+
+        return $consulta->execute()
+            && $consulta->affected_rows === 1;
+
+    } finally {
+
+        $consulta->close();
+
+    }
 }
 
 
@@ -390,4 +498,124 @@ function calcularImporteReserva($precioVuelo, $descuento, int $cantidadPasajeros
     }
     $precioPorPasajero = round($precio * (1 - $porcentaje / 100), 2);
     return round($precioPorPasajero * $cantidadPasajeros, 2);
+}
+
+// CONTAR PROMOCIONES POR ESTADO Y AEROLÍNEA
+
+function contarEstadosPromocionesPorAerolinea(
+    $conexion,
+    $codAerolinea
+)
+{
+    $consulta = $conexion->prepare("
+        SELECT
+            COUNT(*) AS total,
+
+            COUNT(
+                CASE
+                    WHEN p.estadoPromocion = 'Pendiente'
+                    THEN 1
+                END
+            ) AS pendientes,
+
+            COUNT(
+                CASE
+                    WHEN p.estadoPromocion = 'Aprobada'
+                    THEN 1
+                END
+            ) AS aprobadas,
+
+            COUNT(
+                CASE
+                    WHEN p.estadoPromocion = 'Rechazada'
+                    THEN 1
+                END
+            ) AS rechazadas
+
+        FROM promociones p
+
+        INNER JOIN aerolineas a
+            ON p.codAerolinea = a.codAerolinea
+
+        WHERE p.codAerolinea = ?
+          AND p.activoPromocion = 1
+          AND a.activoAerolinea = 1
+    ");
+
+    $consulta->bind_param("i", $codAerolinea);
+
+    try {
+
+        $consulta->execute();
+
+        $resultado = $consulta->get_result()->fetch_assoc();
+
+        return [
+
+            "total" => (int) $resultado["total"],
+
+            "pendientes" => (int) $resultado["pendientes"],
+
+            "aprobadas" => (int) $resultado["aprobadas"],
+
+            "rechazadas" => (int) $resultado["rechazadas"]
+
+        ];
+
+    } finally {
+
+        $consulta->close();
+
+    }
+}
+
+
+// OBTENER PROMOCIONES PAGINADAS POR AEROLÍNEA
+
+function obtenerPromocionesPorAerolineaPaginadas(
+    $conexion,
+    $codAerolinea,
+    $limite,
+    $offset
+)
+{
+    $consulta = $conexion->prepare("
+        SELECT
+            p.codPromocion,
+            p.descripcionPromocion,
+            p.descuentoPromocion,
+            p.estadoPromocion
+
+        FROM promociones p
+
+        INNER JOIN aerolineas a
+            ON p.codAerolinea = a.codAerolinea
+
+        WHERE p.codAerolinea = ?
+          AND p.activoPromocion = 1
+          AND a.activoAerolinea = 1
+
+        ORDER BY p.codPromocion DESC
+
+        LIMIT ? OFFSET ?
+    ");
+
+    $consulta->bind_param(
+        "iii",
+        $codAerolinea,
+        $limite,
+        $offset
+    );
+
+    try {
+
+        $consulta->execute();
+
+        return $consulta->get_result();
+
+    } finally {
+
+        $consulta->close();
+
+    }
 }
