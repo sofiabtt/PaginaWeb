@@ -3790,7 +3790,8 @@ html:has(body.nuvia-navbar) {
     letter-spacing: 0.7px;
 }
 
-:where(body.nuvia-navbar) .nav-link:hover {
+:where(body.nuvia-navbar) .nav-link:hover,
+:where(body.nuvia-navbar) .nav-link.active {
     color: #684028;
 }
 
@@ -3934,22 +3935,16 @@ html:has(body.nuvia-navbar) {
     border-color: #ddd;
 }
 
-
 /* =========================================
-   TABLETS Y CELULARES
-   Menos de 1200px
+   NAVBAR - TABLETS Y CELULARES
 ========================================= */
 
 @media (max-width: 1199.98px) {
 
-
-    /* NAVBAR */
-
     :where(body.nuvia-navbar) .navbar {
         height: auto;
-        min-height: 65px;
-
-        padding: 8px 15px;
+        min-height: 60px;
+        padding: 8px 12px;
     }
 
     :where(body.nuvia-navbar) .navbar > .container-fluid {
@@ -3957,22 +3952,19 @@ html:has(body.nuvia-navbar) {
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-
         width: 100%;
         max-width: 100%;
-
         padding: 0;
     }
+
 
     /* LOGO */
 
     :where(body.nuvia-navbar) .navbar-brand {
         display: flex;
         align-items: center;
-
         margin: 0;
         padding: 0;
-
         max-width: calc(100% - 65px);
     }
 
@@ -3986,17 +3978,16 @@ html:has(body.nuvia-navbar) {
         margin-left: 8px;
     }
 
+
     /* BOTÓN HAMBURGUESA */
 
     :where(body.nuvia-navbar) .navbar-toggler {
-        margin-left: auto;
-
+        margin-left: 0;
         padding: 6px 9px;
-
         border: 1px solid #ddd;
         border-radius: 8px;
-
         box-shadow: none;
+        cursor: pointer;
     }
 
     :where(body.nuvia-navbar) .navbar-toggler:focus {
@@ -4008,28 +3999,61 @@ html:has(body.nuvia-navbar) {
         height: 22px;
     }
 
+
     /* CONTENIDO DESPLEGABLE */
 
     :where(body.nuvia-navbar) .navbar-collapse {
         flex-basis: 100%;
         width: 100%;
-
-        padding: 15px 0 10px;
-
+        padding: 8px 0;
         border-top: 1px solid #eee;
-        margin-top: 10px;
+        margin-top: 8px;
     }
+
+    :where(body.nuvia-navbar) .navbar-collapse:not(.show):not(.collapsing) {
+        display: none;
+    }
+
+
+    /* ENLACES */
+
+    :where(body.nuvia-navbar) .navbar-nav-general {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        width: 100%;
+        gap: 0;
+        margin: 0;
+        padding: 0;
+    }
+
+    :where(body.nuvia-navbar) .navbar-nav-general .nav-link {
+        display: block;
+        width: 100%;
+        padding: 8px 5px;
+        margin: 0;
+        font-size: 14px;
+        line-height: 1.4;
+        letter-spacing: 0.3px;
+        border-radius: 6px;
+    }
+
+    :where(body.nuvia-navbar) .navbar-nav-general .nav-link:hover,
+    :where(body.nuvia-navbar) .navbar-nav-general .nav-link.active,
+    :where(body.nuvia-navbar) .usuario-mobile .nav-link:hover,
+    :where(body.nuvia-navbar) .usuario-mobile .nav-link.active {
+        background: #f7f2ee;
+        color: #684028;
+    }
+
 
     /* USUARIO MOBILE */
 
     :where(body.nuvia-navbar) .usuario-mobile {
         display: block;
-
         width: 100%;
-
         padding: 0 0 12px;
         margin-bottom: 5px;
-
         border-bottom: 1px solid #eee;
     }
 
@@ -4046,111 +4070,97 @@ html:has(body.nuvia-navbar) {
         border-color: #ddd;
     }
 
-    /* ENLACES */
-
-    :where(body.nuvia-navbar) .navbar-nav-general {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-
-        margin: 0;
-        padding: 8px 0;
-
-        gap: 0;
-
-        width: 100%;
-    }
-
-    :where(body.nuvia-navbar) .navbar-nav-general .nav-link {
-        display: block;
-
-        width: 100%;
-        padding: 10px 5px;
-
-        font-size: 14px;
-        letter-spacing: 0.3px;
-
-        border-radius: 6px;
-    }
-
-    :where(body.nuvia-navbar) .navbar-nav-general .nav-link:hover,
-:where(body.nuvia-navbar) .usuario-mobile .nav-link:hover {
-        background: #f7f2ee;
-        color: #684028;
-    }
-
-    /* OPCIONES DE CUENTA */
-
     :where(body.nuvia-navbar) .opciones-cuenta {
         display: none;
     }
 
-    /* ACCESO */
+
+    /* INICIO DE SESIÓN Y REGISTRO */
 
     :where(body.nuvia-navbar) .opciones-acceso {
         display: flex;
         flex-direction: column;
         align-items: flex-start;
-
         width: 100%;
-
         gap: 0;
         margin: 0;
-
-        padding: 8px 0;
+        padding: 0;
     }
 
     :where(body.nuvia-navbar) .opciones-acceso .nav-link {
         display: block;
         width: 100%;
-
-        padding: 10px 5px;
-
+        padding: 8px 5px;
+        margin: 0;
         font-size: 14px;
+        line-height: 1.4;
     }
 
     :where(body.nuvia-navbar) .opciones-acceso .btn-iniciosesion,
-:where(body.nuvia-navbar) .opciones-acceso .btn-registro {
-        display: block;
-
-        width: 100%;
-
+    :where(body.nuvia-navbar) .opciones-acceso .btn-registro {
         background: transparent;
-
         border: none;
         border-radius: 6px;
-
-        padding: 10px 5px;
-
         color: #222;
-
-        font-size: 14px;
         font-weight: 600;
-
         text-align: left;
     }
 
     :where(body.nuvia-navbar) .opciones-acceso .btn-iniciosesion:hover,
-:where(body.nuvia-navbar) .opciones-acceso .btn-registro:hover {
+    :where(body.nuvia-navbar) .opciones-acceso .btn-registro:hover {
         background: #f7f2ee;
         color: #684028;
     }
 
+    :where(body.nuvia-navbar) .navbar-nav-general li,
+    :where(body.nuvia-navbar) .opciones-acceso li {
+        margin: 0;
+        padding: 0;
+    }
+
+
+    /* PERFIL VISIBLE JUNTO AL MENÚ */
+
+    :where(body.nuvia-navbar) .acciones-navbar-mobile {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-left: auto;
+    }
+
+    :where(body.nuvia-navbar) .perfil-navbar-mobile {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        max-width: 130px;
+        color: #684028;
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    :where(body.nuvia-navbar) .perfil-navbar-mobile:hover {
+        color: #72472c;
+    }
+
+    :where(body.nuvia-navbar) .perfil-navbar-mobile i {
+        font-size: 22px;
+    }
+
+    :where(body.nuvia-navbar) .perfil-navbar-mobile span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
 
 }
 
 
 /* =========================================
-   CELULARES
+   NAVBAR - CELULARES
 ========================================= */
 
 @media (max-width: 767px) {
-
-
-    :where(body.nuvia-navbar) .navbar {
-        min-height: 60px;
-        padding: 8px 12px;
-    }
 
     :where(body.nuvia-navbar) .navbar-brand img {
         width: 42px;
@@ -4161,44 +4171,18 @@ html:has(body.nuvia-navbar) {
         font-size: 20px;
     }
 
-    :where(body.nuvia-navbar) .navbar-collapse {
-        padding: 12px 0 8px;
-    }
-
-    :where(body.nuvia-navbar) .navbar-nav-general {
-        padding: 5px 0;
-    }
-
-    :where(body.nuvia-navbar) .navbar-nav-general .nav-link {
-        padding: 9px 5px;
-        font-size: 14px;
-    }
-
-    :where(body.nuvia-navbar) .opciones-acceso {
-        padding: 5px 0;
-    }
-
-    :where(body.nuvia-navbar) .opciones-acceso .nav-link,
-:where(body.nuvia-navbar) .opciones-acceso .btn-iniciosesion,
-:where(body.nuvia-navbar) .opciones-acceso .btn-registro {
-        padding: 9px 5px;
-        font-size: 14px;
-    }
-
     :where(body.nuvia-navbar) .menu-usuarios {
         max-width: 100%;
     }
-
 
 }
 
 
 /* =========================================
-   CELULARES PEQUEÑOS
+   NAVBAR - CELULARES PEQUEÑOS
 ========================================= */
 
 @media (max-width: 380px) {
-
 
     :where(body.nuvia-navbar) .navbar {
         padding: 7px 10px;
@@ -4217,155 +4201,37 @@ html:has(body.nuvia-navbar) {
         padding: 5px 7px;
     }
 
+    :where(body.nuvia-navbar) .perfil-navbar-mobile {
+        max-width: 95px;
+    }
 
 }
 
+/* NAVBAR UNIFICADO - ESCRITORIO */
 
-/* =========================================
-   NAVBAR RESPONSIVE - CORRECCIONES
-========================================= */
+@media (min-width: 1200px) {
 
-@media (max-width: 1199.98px) {
-
-
-    :where(body.nuvia-navbar) .navbar {
-        min-height: 60px;
-        padding: 8px 12px;
+    body.nuvia-navbar .navbar-brand {
+        padding-right: 20px;
     }
 
-    :where(body.nuvia-navbar) .navbar-collapse {
-        width: 100%;
-        padding: 8px 0;
-        margin-top: 8px;
+    body.nuvia-navbar .navbar-nav-general {
+        flex-wrap: nowrap;
     }
 
-    /* Evitar que el menú cerrado ocupe espacio */
-
-    :where(body.nuvia-navbar) .navbar-collapse:not(.show):not(.collapsing) {
-        display: none;
-    }
-
-    /* Enlaces del menú */
-
-    :where(body.nuvia-navbar) .navbar-nav-general {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-
-        width: 100%;
-        gap: 0;
-
-        margin: 0;
-        padding: 0;
-    }
-
-    :where(body.nuvia-navbar) .navbar-nav-general .nav-link {
-        display: block;
-        width: 100%;
-
-        padding: 8px 5px;
-        margin: 0;
-
+    body.nuvia-navbar .navbar-nav-general .nav-link {
+        white-space: nowrap;
+        font-family: "Montserrat", sans-serif;
         font-size: 14px;
-        line-height: 1.4;
+        letter-spacing: 0;
     }
 
-    /* Inicio de sesión y registro */
-
-    :where(body.nuvia-navbar) .opciones-acceso {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-
-        width: 100%;
-        gap: 0;
-
-        padding: 0;
-        margin: 0;
-    }
-
-    :where(body.nuvia-navbar) .opciones-acceso .nav-link,
-:where(body.nuvia-navbar) .opciones-acceso .btn-iniciosesion,
-:where(body.nuvia-navbar) .opciones-acceso .btn-registro {
-        display: block;
-
-        width: 100%;
-
-        padding: 8px 5px;
-        margin: 0;
-
+    body.nuvia-navbar .info-usuario {
         font-size: 14px;
-        line-height: 1.4;
+        white-space: nowrap;
     }
-
-    /* Si los enlaces están dentro de elementos li */
-
-    :where(body.nuvia-navbar) .navbar-nav-general li,
-:where(body.nuvia-navbar) .opciones-acceso li {
-        margin: 0;
-        padding: 0;
-    }
-
-    /* Botón hamburguesa */
-
-    :where(body.nuvia-navbar) .navbar-toggler {
-        cursor: pointer;
-        margin-left: auto;
-    }
-
-
 }
 
-
-/* =========================================
-   PERFIL VISIBLE EN NAVBAR RESPONSIVE
-========================================= */
-
-:where(body.nuvia-navbar) .acciones-navbar-mobile {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-
-    margin-left: auto;
-}
-
-:where(body.nuvia-navbar) .perfil-navbar-mobile {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-
-    max-width: 130px;
-
-    color: #684028;
-    font-size: 14px;
-    font-weight: 600;
-
-    text-decoration: none;
-}
-
-:where(body.nuvia-navbar) .perfil-navbar-mobile:hover {
-    color: #72472c;
-}
-
-:where(body.nuvia-navbar) .perfil-navbar-mobile i {
-    font-size: 22px;
-}
-
-:where(body.nuvia-navbar) .perfil-navbar-mobile span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-@media (max-width: 1199.98px) {
-
-
-    :where(body.nuvia-navbar) .navbar-toggler {
-        margin-left: 0;
-    }
-
-
-}
 
 /* ================================================================
    ACERCA DE NOSOTROS — estilos de acercaDeNosotros.css
@@ -7486,30 +7352,7 @@ body.nuvia-pago .pago-opcion > i { font-size: 22px !important; }
     color: #9b2c2c;
 }
 
-/* NAVBAR UNIFICADO - ESCRITORIO */
 
-@media (min-width: 1200px) {
-
-    body.nuvia-navbar .navbar-brand {
-        padding-right: 20px;
-    }
-
-    body.nuvia-navbar .navbar-nav-general {
-        flex-wrap: nowrap;
-    }
-
-    body.nuvia-navbar .navbar-nav-general .nav-link {
-        white-space: nowrap;
-        font-family: "Montserrat", sans-serif;
-        font-size: 14px;
-        letter-spacing: 0;
-    }
-
-    body.nuvia-navbar .info-usuario {
-        font-size: 14px;
-        white-space: nowrap;
-    }
-}
 /* =====================================
    TABLA DE MIS RESERVAS - ESCRITORIO
 ===================================== */

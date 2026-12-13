@@ -1,57 +1,104 @@
 <?php
-require_once __DIR__ . "/../php/controlEnvios.php";
 
-require_once __DIR__ . '/../php/conexionBD.php';
+require_once __DIR__ . "/../php/controlEnvios.php";
+require_once __DIR__ . "/../php/conexionBD.php";
 
 if (session_status() === PHP_SESSION_NONE) {
 
     session_start();
+
 }
 
 
-$estaLogueado = isset($_SESSION["codUsuario"]);
+// DATOS DE SESIÓN
+
+$tipoUsuario = $_SESSION["tipoUsuario"] ?? null;
+
+$estaLogueado =
+    (int) ($_SESSION["codUsuario"] ?? 0) > 0
+    && in_array(
+        $tipoUsuario,
+        ["usuario", "ceo", "administrador"],
+        true
+    );
+
+$primerNombre = null;
+
+$rutaPerfil = null;
+
+$rutaPanel = null;
 
 
 if ($estaLogueado) {
 
-    $tipoUsuario = $_SESSION["tipoUsuario"];
+    $nombreCompleto = trim(
+        (string) ($_SESSION["nombreUsuario"] ?? "")
+    );
 
-    $primerNombre = explode(
-        " ",
-        $_SESSION["nombreUsuario"]
-    )[0];
+    $primerNombre = $nombreCompleto !== ""
+
+        ? preg_split('/\s+/u', $nombreCompleto)[0]
+
+        : "Usuario";
 
 
-    // RUTA DEL PERFIL Y PANEL SEGÚN EL ROL
+    // RUTAS SEGÚN EL ROL
 
-    if ($tipoUsuario === "administrador") {
+    switch ($tipoUsuario) {
 
-        $rutaPerfil = "admin/perfilAdmin.php";
+        case "administrador":
 
-        $rutaPanel = "admin/admin.php";
+            $rutaPerfil = "admin/perfilAdmin.php";
 
-    } elseif ($tipoUsuario === "ceo") {
+            $rutaPanel = "admin/admin.php";
 
-        $rutaPerfil = "ceo/perfilCeo.php";
+            break;
 
-        $rutaPanel = "ceo/ceo.php";
 
-    } else {
+        case "ceo":
 
-        $rutaPerfil = "usuario/perfil.php";
+            $rutaPerfil = "ceo/perfilCeo.php";
 
-        $rutaPanel = null;
+            $rutaPanel = "ceo/ceo.php";
+
+            break;
+
+
+        case "usuario":
+
+            $rutaPerfil = "usuario/perfil.php";
+
+            break;
+
     }
 
-} else {
+}
 
-    $tipoUsuario = null;
 
-    $primerNombre = null;
+// IDENTIFICAR SECCIÓN ACTUAL
 
-    $rutaPerfil = null;
+$rutaActualGeneral = $_SERVER["SCRIPT_NAME"] ?? "";
 
-    $rutaPanel = null;
+
+// FUNCIONES DE PRESENTACIÓN
+
+function hNavbarGeneral($valor)
+{
+    return htmlspecialchars(
+        (string) $valor,
+        ENT_QUOTES,
+        "UTF-8"
+    );
+}
+
+function activoNavbarGeneral($ruta)
+{
+    global $rutaActualGeneral;
+
+    return str_ends_with(
+        $rutaActualGeneral,
+        "/" . ltrim($ruta, "/")
+    );
 }
 
 ?>
@@ -65,12 +112,13 @@ if ($estaLogueado) {
 
         <a
             class="navbar-brand"
-            href="<?= htmlspecialchars(urlApp('index.php'), ENT_QUOTES, 'UTF-8') ?>"
+            href="<?= hNavbarGeneral(urlApp('index.php')) ?>"
         >
 
             <img
-                src="<?= htmlspecialchars(urlApp('imagenes/logo.png'), ENT_QUOTES, 'UTF-8') ?>"
-                alt="Logo Nuvia" title="Logo Nuvia"
+                src="<?= hNavbarGeneral(urlApp('imagenes/logo.png')) ?>"
+                alt="Logo Nuvia"
+                title="Logo Nuvia"
             >
 
             <h1>Nuvia</h1>
@@ -78,27 +126,29 @@ if ($estaLogueado) {
         </a>
 
 
-        <!-- ACCIONES DEL NAVBAR RESPONSIVE -->
+        <!-- ACCIONES RESPONSIVE -->
 
         <div class="acciones-navbar-mobile d-xl-none">
 
-            <?php if ($estaLogueado) { ?>
+            <?php if ($estaLogueado): ?>
 
                 <a
                     class="perfil-navbar-mobile"
-                    href="<?= htmlspecialchars(urlApp($rutaPerfil), ENT_QUOTES, 'UTF-8') ?>"
+                    href="<?= hNavbarGeneral(urlApp($rutaPerfil)) ?>"
                     aria-label="Ir a mi perfil"
                 >
 
                     <i class="bi bi-person-circle"></i>
 
                     <span>
-                        <?= htmlspecialchars($primerNombre, ENT_QUOTES, 'UTF-8') ?>
+
+                        <?= hNavbarGeneral($primerNombre) ?>
+
                     </span>
 
                 </a>
 
-            <?php } ?>
+            <?php endif; ?>
 
 
             <!-- MENÚ HAMBURGUESA -->
@@ -110,7 +160,7 @@ if ($estaLogueado) {
                 data-bs-target="#navbarNavAltMarkup"
                 aria-controls="navbarNavAltMarkup"
                 aria-expanded="false"
-                aria-label="Abrir menú de navegación"
+                aria-label="Abrir o cerrar menú de navegación"
             >
 
                 <span class="navbar-toggler-icon"></span>
@@ -134,53 +184,63 @@ if ($estaLogueado) {
                 <!-- INICIO -->
 
                 <a
-                    class="nav-link"
-                    href="<?= htmlspecialchars(urlApp('index.php'), ENT_QUOTES, 'UTF-8') ?>"
+                    class="nav-link <?= activoNavbarGeneral('index.php') ? 'active' : '' ?>"
+                    href="<?= hNavbarGeneral(urlApp('index.php')) ?>"
+                    <?= activoNavbarGeneral('index.php') ? 'aria-current="page"' : '' ?>
                 >
+
                     Inicio
+
                 </a>
 
 
-                <!-- OPCIONES PARA TODOS LOS USUARIOS LOGUEADOS -->
-
-                <?php if ($estaLogueado) { ?>
+                <?php if ($estaLogueado): ?>
 
 
                     <!-- NOVEDADES -->
 
                     <a
-                        class="nav-link"
-                        href="<?= htmlspecialchars(urlApp('usuario/novedades.php'), ENT_QUOTES, 'UTF-8') ?>"
+                        class="nav-link <?= activoNavbarGeneral('usuario/novedades.php') ? 'active' : '' ?>"
+                        href="<?= hNavbarGeneral(urlApp('usuario/novedades.php')) ?>"
+                        <?= activoNavbarGeneral('usuario/novedades.php') ? 'aria-current="page"' : '' ?>
                     >
+
                         Novedades
+
                     </a>
 
 
                     <!-- RESERVAS PENDIENTES -->
 
                     <a
-                        class="nav-link"
-                        href="<?= htmlspecialchars(urlApp('usuario/reservas/gestionReservas.php'), ENT_QUOTES, 'UTF-8') ?>"
+                        class="nav-link <?= activoNavbarGeneral('usuario/reservas/gestionReservas.php') ? 'active' : '' ?>"
+                        href="<?= hNavbarGeneral(urlApp('usuario/reservas/gestionReservas.php')) ?>"
+                        <?= activoNavbarGeneral('usuario/reservas/gestionReservas.php') ? 'aria-current="page"' : '' ?>
                     >
+
                         Reservas pendientes
+
                     </a>
 
 
                     <!-- MIS VIAJES -->
 
                     <a
-                        class="nav-link"
-                        href="<?= htmlspecialchars(urlApp('usuario/historialCompras.php'), ENT_QUOTES, 'UTF-8') ?>"
+                        class="nav-link <?= activoNavbarGeneral('usuario/historialCompras.php') ? 'active' : '' ?>"
+                        href="<?= hNavbarGeneral(urlApp('usuario/historialCompras.php')) ?>"
+                        <?= activoNavbarGeneral('usuario/historialCompras.php') ? 'aria-current="page"' : '' ?>
                     >
+
                         Mis viajes
+
                     </a>
 
 
                     <!-- BUSCAR VUELOS -->
 
                     <a
-                        class="nav-link"
-                        href="<?= htmlspecialchars(urlApp('index.php#buscador'), ENT_QUOTES, 'UTF-8') ?>"
+                        class="nav-link <?= activoNavbarGeneral('resultadosVuelos.php') || activoNavbarGeneral('usuario/vuelos/buscarVuelos.php') ? 'active' : '' ?>"
+                        href="<?= hNavbarGeneral(urlApp('index.php#buscador')) ?>"
                     >
 
                         <i class="bi bi-search"></i>
@@ -190,13 +250,13 @@ if ($estaLogueado) {
                     </a>
 
 
-                    <!-- PANEL DE GESTIÓN: SOLO CEO Y ADMIN -->
+                    <!-- PANEL DE GESTIÓN -->
 
-                    <?php if ($rutaPanel !== null) { ?>
+                    <?php if ($rutaPanel !== null): ?>
 
                         <a
                             class="nav-link"
-                            href="<?= htmlspecialchars(urlApp($rutaPanel), ENT_QUOTES, 'UTF-8') ?>"
+                            href="<?= hNavbarGeneral(urlApp($rutaPanel)) ?>"
                         >
 
                             <i class="bi bi-calendar3"></i>
@@ -205,18 +265,18 @@ if ($estaLogueado) {
 
                         </a>
 
-                    <?php } ?>
+                    <?php endif; ?>
 
 
-                <?php } ?>
+                <?php endif; ?>
 
             </div>
 
 
-            <?php if ($estaLogueado) { ?>
+            <?php if ($estaLogueado): ?>
 
 
-                <!-- OPCIONES DE CUENTA -->
+                <!-- OPCIONES DE CUENTA EN ESCRITORIO -->
 
                 <div class="opciones-cuenta dropdown">
 
@@ -229,7 +289,7 @@ if ($estaLogueado) {
 
                         <i class="bi bi-person-circle"></i>
 
-                        Hola, <?= htmlspecialchars($primerNombre, ENT_QUOTES, 'UTF-8') ?>!
+                        Hola, <?= hNavbarGeneral($primerNombre) ?>!
 
                     </button>
 
@@ -243,7 +303,8 @@ if ($estaLogueado) {
 
                             <a
                                 class="dropdown-item"
-                                href="<?= htmlspecialchars(urlApp($rutaPerfil), ENT_QUOTES, 'UTF-8') ?>"
+                                href="<?= hNavbarGeneral(urlApp($rutaPerfil)) ?>"
+                                <?= activoNavbarGeneral($rutaPerfil) ? 'aria-current="page"' : '' ?>
                             >
 
                                 <i class="bi bi-person"></i>
@@ -268,7 +329,7 @@ if ($estaLogueado) {
 
                             <form
                                 method="POST"
-                                action="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>"
+                                action="<?= hNavbarGeneral(urlApp('php/cerrarSesion.php')) ?>"
                                 class="m-0"
                             >
 
@@ -299,8 +360,9 @@ if ($estaLogueado) {
                 <div class="usuario-mobile">
 
                     <a
-                        class="nav-link"
-                        href="<?= htmlspecialchars(urlApp($rutaPerfil), ENT_QUOTES, 'UTF-8') ?>"
+                        class="nav-link <?= activoNavbarGeneral($rutaPerfil) ? 'active' : '' ?>"
+                        href="<?= hNavbarGeneral(urlApp($rutaPerfil)) ?>"
+                        <?= activoNavbarGeneral($rutaPerfil) ? 'aria-current="page"' : '' ?>
                     >
 
                         <i class="bi bi-person"></i>
@@ -312,7 +374,7 @@ if ($estaLogueado) {
 
                     <form
                         method="POST"
-                        action="<?= htmlspecialchars(urlApp('php/cerrarSesion.php'), ENT_QUOTES, 'UTF-8') ?>"
+                        action="<?= hNavbarGeneral(urlApp('php/cerrarSesion.php')) ?>"
                         class="m-0"
                     >
 
@@ -334,7 +396,7 @@ if ($estaLogueado) {
                 </div>
 
 
-            <?php } else { ?>
+            <?php else: ?>
 
 
                 <!-- USUARIO NO REGISTRADO -->
@@ -343,7 +405,8 @@ if ($estaLogueado) {
 
                     <a
                         class="nav-link btn-iniciosesion"
-                        href="<?= htmlspecialchars(urlApp('inicioSesion.php'), ENT_QUOTES, 'UTF-8') ?>"
+                        href="<?= hNavbarGeneral(urlApp('inicioSesion.php')) ?>"
+                        <?= activoNavbarGeneral('inicioSesion.php') ? 'aria-current="page"' : '' ?>
                     >
 
                         <i class="bi bi-person-check"></i>
@@ -355,7 +418,8 @@ if ($estaLogueado) {
 
                     <a
                         class="nav-link btn-registro"
-                        href="<?= htmlspecialchars(urlApp('registro.php'), ENT_QUOTES, 'UTF-8') ?>"
+                        href="<?= hNavbarGeneral(urlApp('registro.php')) ?>"
+                        <?= activoNavbarGeneral('registro.php') ? 'aria-current="page"' : '' ?>
                     >
 
                         <i class="bi bi-person-plus"></i>
@@ -366,7 +430,7 @@ if ($estaLogueado) {
 
                 </div>
 
-            <?php } ?>
+            <?php endif; ?>
 
         </div>
 
