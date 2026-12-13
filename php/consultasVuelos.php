@@ -6,38 +6,66 @@ require_once __DIR__ . "/conexionBD.php";
 
 // CREAR VUELO
 
-function crearVuelo($conexion,$codAerolinea,$origen,$destino,
-$fecha,$hora,$precio,$asientos)
+function crearVuelo(
+    $conexion,
+    $codAerolinea,
+    $origen,
+    $destino,
+    $fecha,
+    $hora,
+    $precio,
+    $asientos
+)
 {
     exigirPostCsrf();
-    $consulta = "INSERT INTO vuelos
-                 (
-                     codAerolinea,
-                     origenVuelo,
-                     destinoVuelo,
-                     fechaSalidaVuelo,
-                     horaSalidaVuelo,
-                     precioVuelo,
-                     asientosDisponibles
-                 )
-                 VALUES (?, ?, ?, ?, ?, ?, ?)";
 
-    $stmt = $conexion->prepare($consulta);
+    $consulta = $conexion->prepare("
+        INSERT INTO vuelos
+        (
+            codAerolinea,
+            origenVuelo,
+            destinoVuelo,
+            fechaSalidaVuelo,
+            horaSalidaVuelo,
+            precioVuelo,
+            asientosDisponibles
+        )
 
-    $stmt->bind_param(
-        "issssdi",
-        $codAerolinea,
+        SELECT
+            a.codAerolinea,
+            ?, ?, ?, ?, ?, ?
+
+        FROM aerolineas a
+
+        WHERE a.codAerolinea = ?
+          AND a.activoAerolinea = 1
+          AND TIMESTAMP(?, ?) > NOW()
+    ");
+
+    $consulta->bind_param(
+        "ssssdiiss",
         $origen,
         $destino,
         $fecha,
         $hora,
         $precio,
-        $asientos
+        $asientos,
+        $codAerolinea,
+        $fecha,
+        $hora
     );
 
-    return $stmt->execute();
-}
+    try {
 
+        return $consulta->execute()
+            && $consulta->affected_rows === 1;
+
+    } finally {
+
+        $consulta->close();
+
+    }
+}
 
 // OBTENER VUELOS DE UNA AEROLÍNEA
 
@@ -89,25 +117,33 @@ function obtenerVuelosInactivos($conexion,$codAerolinea)
 
 // OBTENER UN VUELO
 
-function obtenerVuelo($conexion,$codVuelo,$codAerolinea)
+function obtenerVuelo($conexion, $codVuelo, $codAerolinea)
 {
+    $estadoVuelo = expresionEstadoVuelo();
+
     $consulta = $conexion->prepare("
         SELECT
-            codVuelo,
-            codAerolinea,
-            origenVuelo,
-            destinoVuelo,
-            fechaSalidaVuelo,
-            horaSalidaVuelo,
-            precioVuelo,
-            asientosDisponibles,
-            activoVuelo,
-            fechaEliminacion
+            v.codVuelo,
+            v.codAerolinea,
+            v.origenVuelo,
+            v.destinoVuelo,
+            v.fechaSalidaVuelo,
+            v.horaSalidaVuelo,
+            v.precioVuelo,
+            v.asientosDisponibles,
+            v.activoVuelo,
+            v.fechaEliminacion,
+            $estadoVuelo AS estadoVuelo
 
-        FROM vuelos
+        FROM vuelos v
 
-        WHERE codVuelo = ?
-          AND codAerolinea = ?
+        INNER JOIN aerolineas a
+            ON v.codAerolinea = a.codAerolinea
+
+        WHERE v.codVuelo = ?
+          AND v.codAerolinea = ?
+
+        LIMIT 1
     ");
 
     $consulta->bind_param(
@@ -116,76 +152,294 @@ function obtenerVuelo($conexion,$codVuelo,$codAerolinea)
         $codAerolinea
     );
 
-    $consulta->execute();
+    try {
 
-    $resultado = $consulta->get_result();
+        $consulta->execute();
 
-    return $resultado->fetch_assoc();
+        return $consulta->get_result()->fetch_assoc();
+
+    } finally {
+
+        $consulta->close();
+
+    }
 }
 
 
 // MODIFICAR VUELO
 
-function modificarVuelo($conexion,$codVuelo,$codAerolinea,$origen,$destino,
-$fecha,$hora,$precio,$asientos)
+function modificarVuelo(
+    $conexion,
+    $codVuelo,
+    $codAerolinea,
+    $origen,
+    $destino,
+    $fecha,
+    $hora,
+    $precio,
+    $asientos
+)
 {
     exigirPostCsrf();
-    $consulta = $conexion->prepare("
-        UPDATE vuelos
 
-        SET
-            origenVuelo = ?,
-            destinoVuelo = ?,
-            fechaSalidaVuelo = ?,
-            horaSalidaVuelo = ?,
-            precioVuelo = ?,
-            asientosDisponibles = ?
+    $conexion->begin_transaction();
 
-        WHERE codVuelo = ?
-          AND codAerolinea = ?
-          AND activoVuelo = 1
-    ");
+    try {
 
-    $consulta->bind_param(
-        "ssssdiii",
-        $origen,
-        $destino,
-        $fecha,
-        $hora,
-        $precio,
-        $asientos,
-        $codVuelo,
-        $codAerolinea
-    );
+        // BLOQUEAR EL VUELO DURANTE LA OPERACIÓN
 
-    return $consulta->execute();
+        $consulta = $conexion->prepare("
+            SELECT v.codVuelo
+
+            FROM vuelos v
+
+            INNER JOIN aerolineas a
+                ON v.codAerolinea = a.codAerolinea
+
+            WHERE v.codVuelo = ?
+              AND v.codAerolinea = ?
+              AND v.activoVuelo = 1
+              AND a.activoAerolinea = 1
+              AND TIMESTAMP(
+                  v.fechaSalidaVuelo,
+                  v.horaSalidaVuelo
+              ) > NOW()
+
+            FOR UPDATE
+        ");
+
+        $consulta->bind_param(
+            "ii",
+            $codVuelo,
+            $codAerolinea
+        );
+
+        try {
+
+            $consulta->execute();
+
+            $vuelo = $consulta->get_result()->fetch_assoc();
+
+        } finally {
+
+            $consulta->close();
+
+        }
+
+        if (!$vuelo) {
+
+            $conexion->rollback();
+
+            return false;
+
+        }
+
+
+        // COMPROBAR RESERVAS
+
+        if (vueloTieneReservasVigentes($conexion, $codVuelo)) {
+
+            $conexion->rollback();
+
+            return false;
+
+        }
+
+
+        // MODIFICAR VUELO
+
+        $consulta = $conexion->prepare("
+            UPDATE vuelos
+
+            SET
+                origenVuelo = ?,
+                destinoVuelo = ?,
+                fechaSalidaVuelo = ?,
+                horaSalidaVuelo = ?,
+                precioVuelo = ?,
+                asientosDisponibles = ?
+
+            WHERE codVuelo = ?
+              AND codAerolinea = ?
+              AND activoVuelo = 1
+              AND TIMESTAMP(
+                  fechaSalidaVuelo,
+                  horaSalidaVuelo
+              ) > NOW()
+              AND TIMESTAMP(?, ?) > NOW()
+        ");
+
+        $consulta->bind_param(
+            "ssssdiiiss",
+            $origen,
+            $destino,
+            $fecha,
+            $hora,
+            $precio,
+            $asientos,
+            $codVuelo,
+            $codAerolinea,
+            $fecha,
+            $hora
+        );
+
+        try {
+
+            $modificado = $consulta->execute();
+
+        } finally {
+
+            $consulta->close();
+
+        }
+
+        if (!$modificado) {
+
+            $conexion->rollback();
+
+            return false;
+
+        }
+
+        $conexion->commit();
+
+        return true;
+
+    } catch (Throwable $e) {
+
+        $conexion->rollback();
+
+        error_log($e->getMessage());
+
+        return false;
+
+    }
 }
 
 
 // BAJA LÓGICA
 
-function eliminarVuelo($conexion,$codVuelo,$codAerolinea)
+// BAJA LÓGICA DE UN VUELO
+
+function eliminarVuelo($conexion, $codVuelo, $codAerolinea)
 {
     exigirPostCsrf();
-    $consulta = $conexion->prepare("
-        UPDATE vuelos
 
-        SET
-            activoVuelo = 0,
-            fechaEliminacion = NOW()
+    $conexion->begin_transaction();
 
-        WHERE codVuelo = ?
-          AND codAerolinea = ?
-          AND activoVuelo = 1
-    ");
+    try {
 
-    $consulta->bind_param(
-        "ii",
-        $codVuelo,
-        $codAerolinea
-    );
+        // BLOQUEAR EL VUELO DURANTE LA OPERACIÓN
 
-    return $consulta->execute();
+        $consulta = $conexion->prepare("
+            SELECT v.codVuelo
+
+            FROM vuelos v
+
+            INNER JOIN aerolineas a
+                ON v.codAerolinea = a.codAerolinea
+
+            WHERE v.codVuelo = ?
+              AND v.codAerolinea = ?
+              AND v.activoVuelo = 1
+              AND a.activoAerolinea = 1
+              AND TIMESTAMP(
+                  v.fechaSalidaVuelo,
+                  v.horaSalidaVuelo
+              ) > NOW()
+
+            FOR UPDATE
+        ");
+
+        $consulta->bind_param(
+            "ii",
+            $codVuelo,
+            $codAerolinea
+        );
+
+        try {
+
+            $consulta->execute();
+
+            $vuelo = $consulta->get_result()->fetch_assoc();
+
+        } finally {
+
+            $consulta->close();
+
+        }
+
+
+        // COMPROBAR QUE EL VUELO PUEDA ELIMINARSE
+
+        if (
+            !$vuelo
+            || vueloTieneReservasVigentes($conexion, $codVuelo)
+        ) {
+
+            $conexion->rollback();
+
+            return false;
+
+        }
+
+
+        // REALIZAR BAJA LÓGICA
+
+        $consulta = $conexion->prepare("
+            UPDATE vuelos
+
+            SET
+                activoVuelo = 0,
+                fechaEliminacion = NOW()
+
+            WHERE codVuelo = ?
+              AND codAerolinea = ?
+              AND activoVuelo = 1
+              AND TIMESTAMP(
+                  fechaSalidaVuelo,
+                  horaSalidaVuelo
+              ) > NOW()
+        ");
+
+        $consulta->bind_param(
+            "ii",
+            $codVuelo,
+            $codAerolinea
+        );
+
+        try {
+
+            $eliminado = $consulta->execute()
+                && $consulta->affected_rows === 1;
+
+        } finally {
+
+            $consulta->close();
+
+        }
+
+        if (!$eliminado) {
+
+            $conexion->rollback();
+
+            return false;
+
+        }
+
+        $conexion->commit();
+
+        return true;
+
+    } catch (Throwable $e) {
+
+        $conexion->rollback();
+
+        error_log($e->getMessage());
+
+        return false;
+
+    }
 }
 
 
@@ -242,10 +496,14 @@ function cantidadVuelosPorAerolinea(
     $consulta = $conexion->prepare("
         SELECT COUNT(*) AS cantidad
 
-        FROM vuelos
+        FROM vuelos v
 
-        WHERE codAerolinea = ?
-          AND activoVuelo = 1
+        INNER JOIN aerolineas a
+            ON v.codAerolinea = a.codAerolinea
+
+        WHERE v.codAerolinea = ?
+          AND v.activoVuelo = 1
+          AND a.activoAerolinea = 1
     ");
 
     $consulta->bind_param(
@@ -253,11 +511,19 @@ function cantidadVuelosPorAerolinea(
         $codAerolinea
     );
 
-    $consulta->execute();
+    try {
 
-    $resultado = $consulta->get_result();
+        $consulta->execute();
 
-    return $resultado->fetch_assoc()["cantidad"];
+        $resultado = $consulta->get_result();
+
+        return (int) $resultado->fetch_assoc()["cantidad"];
+
+    } finally {
+
+        $consulta->close();
+
+    }
 }
 
 
@@ -270,21 +536,31 @@ function obtenerProximosVuelos(
 {
     $consulta = $conexion->prepare("
         SELECT
-            codVuelo,
-            origenVuelo,
-            destinoVuelo,
-            fechaSalidaVuelo,
-            horaSalidaVuelo,
-            asientosDisponibles
+            v.codVuelo,
+            v.origenVuelo,
+            v.destinoVuelo,
+            v.fechaSalidaVuelo,
+            v.horaSalidaVuelo,
+            v.asientosDisponibles
 
-        FROM vuelos
+        FROM vuelos v
 
-        WHERE codAerolinea = ?
-          AND activoVuelo = 1
+        INNER JOIN aerolineas a
+            ON v.codAerolinea = a.codAerolinea
+
+        WHERE v.codAerolinea = ?
+          AND v.activoVuelo = 1
+          AND a.activoAerolinea = 1
+
+          AND TIMESTAMP(
+              v.fechaSalidaVuelo,
+              v.horaSalidaVuelo
+          ) > NOW()
 
         ORDER BY
-            fechaSalidaVuelo ASC,
-            horaSalidaVuelo ASC
+            v.fechaSalidaVuelo ASC,
+            v.horaSalidaVuelo ASC,
+            v.codVuelo ASC
 
         LIMIT 5
     ");
@@ -294,9 +570,17 @@ function obtenerProximosVuelos(
         $codAerolinea
     );
 
-    $consulta->execute();
+    try {
 
-    return $consulta->get_result();
+        $consulta->execute();
+
+        return $consulta->get_result();
+
+    } finally {
+
+        $consulta->close();
+
+    }
 }
 
 
@@ -661,4 +945,250 @@ function expresionEstadoVuelo()
         ELSE 'disponible'
 
     END";
+}
+
+// CONTAR ESTADOS DE VUELOS DE UNA AEROLÍNEA
+
+function contarEstadosVuelosPorAerolinea($conexion, $codAerolinea)
+{
+    $estadoVuelo = expresionEstadoVuelo();
+
+    $consulta = $conexion->prepare("
+        SELECT
+            COUNT(*) AS total,
+
+            COUNT(CASE
+                WHEN estadoVuelo = 'disponible' THEN 1
+            END) AS disponibles,
+
+            COUNT(CASE
+                WHEN estadoVuelo = 'agotado' THEN 1
+            END) AS agotados,
+
+            COUNT(CASE
+                WHEN estadoVuelo = 'finalizado' THEN 1
+            END) AS finalizados
+
+        FROM (
+
+            SELECT $estadoVuelo AS estadoVuelo
+
+            FROM vuelos v
+
+            INNER JOIN aerolineas a
+                ON v.codAerolinea = a.codAerolinea
+
+            WHERE v.codAerolinea = ?
+              AND v.activoVuelo = 1
+              AND a.activoAerolinea = 1
+
+        ) AS estados
+    ");
+
+    $consulta->bind_param("i", $codAerolinea);
+
+    try {
+
+        $consulta->execute();
+
+        return $consulta->get_result()->fetch_assoc();
+
+    } finally {
+
+        $consulta->close();
+
+    }
+}
+
+
+// CANTIDAD DE VUELOS PROGRAMADOS DE UNA AEROLÍNEA
+
+function cantidadVuelosProgramadosPorAerolinea($conexion, $codAerolinea)
+{
+    $estados = contarEstadosVuelosPorAerolinea(
+        $conexion,
+        $codAerolinea
+    );
+
+    return (int) $estados["disponibles"]
+         + (int) $estados["agotados"];
+}
+
+
+// OBTENER VUELOS PAGINADOS DE UNA AEROLÍNEA
+
+function obtenerVuelosPorAerolineaPaginados(
+    $conexion,
+    $codAerolinea,
+    $limite,
+    $offset
+)
+{
+    $estadoVuelo = expresionEstadoVuelo();
+
+    $consulta = $conexion->prepare("
+        SELECT
+            v.*,
+            $estadoVuelo AS estadoVuelo
+
+        FROM vuelos v
+
+        INNER JOIN aerolineas a
+            ON v.codAerolinea = a.codAerolinea
+
+        WHERE v.codAerolinea = ?
+          AND v.activoVuelo = 1
+          AND a.activoAerolinea = 1
+
+        ORDER BY
+            CASE
+                WHEN TIMESTAMP(
+                    v.fechaSalidaVuelo,
+                    v.horaSalidaVuelo
+                ) > NOW() THEN 0
+                ELSE 1
+            END,
+
+            v.fechaSalidaVuelo ASC,
+            v.horaSalidaVuelo ASC,
+            v.codVuelo ASC
+
+        LIMIT ? OFFSET ?
+    ");
+
+    $consulta->bind_param(
+        "iii",
+        $codAerolinea,
+        $limite,
+        $offset
+    );
+
+    try {
+
+        $consulta->execute();
+
+        return $consulta->get_result();
+
+    } finally {
+
+        $consulta->close();
+
+    }
+}
+
+// COMPROBAR SI UN VUELO TIENE RESERVAS QUE IMPIDEN SU MODIFICACIÓN
+
+function vueloTieneReservasVigentes($conexion, $codVuelo)
+{
+    $consulta = $conexion->prepare("
+        SELECT codReserva
+
+        FROM reservas
+
+        WHERE codVuelo = ?
+          AND estadoReserva IN (
+              'confirmada',
+              'pendiente de pago'
+          )
+
+        LIMIT 1
+    ");
+
+    $consulta->bind_param("i", $codVuelo);
+
+    try {
+
+        $consulta->execute();
+
+        return $consulta->get_result()->num_rows > 0;
+
+    } finally {
+
+        $consulta->close();
+
+    }
+}
+
+// CONTAR VUELOS DADOS DE BAJA POR AEROLÍNEA
+
+function cantidadVuelosInactivosPorAerolinea(
+    $conexion,
+    $codAerolinea
+)
+{
+    $consulta = $conexion->prepare("
+        SELECT COUNT(*) AS total
+
+        FROM vuelos
+
+        WHERE codAerolinea = ?
+          AND activoVuelo = 0
+    ");
+
+    $consulta->bind_param("i", $codAerolinea);
+
+    try {
+
+        $consulta->execute();
+
+        $resultado = $consulta->get_result()->fetch_assoc();
+
+        return (int) $resultado["total"];
+
+    } finally {
+
+        $consulta->close();
+
+    }
+}
+
+
+// OBTENER VUELOS DADOS DE BAJA PAGINADOS
+
+function obtenerVuelosInactivosPaginados(
+    $conexion,
+    $codAerolinea,
+    $limite,
+    $offset
+)
+{
+    $consulta = $conexion->prepare("
+        SELECT
+            codVuelo,
+            origenVuelo,
+            destinoVuelo,
+            fechaSalidaVuelo,
+            horaSalidaVuelo,
+            fechaEliminacion
+
+        FROM vuelos
+
+        WHERE codAerolinea = ?
+          AND activoVuelo = 0
+
+        ORDER BY
+            fechaEliminacion DESC,
+            codVuelo DESC
+
+        LIMIT ? OFFSET ?
+    ");
+
+    $consulta->bind_param(
+        "iii",
+        $codAerolinea,
+        $limite,
+        $offset
+    );
+
+    try {
+
+        $consulta->execute();
+
+        return $consulta->get_result();
+
+    } finally {
+
+        $consulta->close();
+
+    }
 }
