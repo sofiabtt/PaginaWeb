@@ -284,7 +284,14 @@ CREATE TABLE `reservas` (
 
     `cantidadPasajerosReserva` int(11) NOT NULL DEFAULT 1,
 
+    `codReservaIda` INT NULL DEFAULT NULL,
+
+    `tramoReserva` ENUM('soloIda','ida','vuelta')
+        NOT NULL DEFAULT 'soloIda',
+
     PRIMARY KEY (`codReserva`),
+
+    UNIQUE KEY `uq_reserva_tramo` (`codReservaIda`, `tramoReserva`),
 
     CONSTRAINT `fk_reservas_usuario`
         FOREIGN KEY (`codUsuario`)

@@ -3,23 +3,41 @@
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
 
-require_once __DIR__ . '/../../includes/verificarRol.php';
+require_once __DIR__ . "/../../includes/verificarRol.php";
 verificarRol(["usuario", "ceo", "administrador"]);
 
 require_once __DIR__ . "/../../php/consultasReservas.php";
 
 
-if (!isset($_GET["id"])) {
+// =====================================
+// VALIDAR IDENTIFICADOR
+// =====================================
+
+$codReserva = filter_input(
+    INPUT_GET,
+    "id",
+    FILTER_VALIDATE_INT,
+    [
+        "options" => [
+            "min_range" => 1,
+            "max_range" => 2147483647
+        ]
+    ]
+);
+
+if ($codReserva === false || $codReserva === null) {
 
     header("Location: gestionReservas.php");
     exit();
+
 }
-
-
-$codReserva = (int) $_GET["id"];
 
 $codUsuario = (int) $_SESSION["codUsuario"];
 
+
+// =====================================
+// OBTENER RESERVA Y SUS TRAMOS
+// =====================================
 
 $reserva = obtenerDetalleReserva(
     $conexion,
@@ -27,96 +45,150 @@ $reserva = obtenerDetalleReserva(
     $codUsuario
 );
 
-
 if (!$reserva) {
 
     header("Location: gestionReservas.php");
     exit();
+
+}
+
+$tramos = obtenerTramosReserva(
+    $conexion,
+    $codReserva,
+    $codUsuario
+);
+
+if (empty($tramos)) {
+
+    header("Location: gestionReservas.php");
+    exit();
+
+}
+
+usort(
+    $tramos,
+    fn($a, $b) =>
+        (int) $a["codReserva"]
+        <=> (int) $b["codReserva"]
+);
+
+
+// =====================================
+// FUNCIONES DE PRESENTACIÓN
+// =====================================
+
+function escaparDetalle($valor)
+{
+    return htmlspecialchars(
+        (string) $valor,
+        ENT_QUOTES,
+        "UTF-8"
+    );
 }
 
 
-// ESTADO DE LA RESERVA
+function importeDetalle($importe)
+{
+    return "$ " . number_format(
+        (float) $importe,
+        2,
+        ",",
+        "."
+    );
+}
 
-$estado = strtolower(trim($reserva["estadoReserva"]));
 
-$esConfirmada = $estado === "confirmada";
+// =====================================
+// IDENTIFICAR TIPO DE VIAJE
+// =====================================
 
-$esPendiente = $estado === "pendiente de pago";
+$tiposTramo = array_column(
+    $tramos,
+    "tramoReserva"
+);
 
-$esCancelada = $estado === "cancelada";
+$esSoloIda =
+    $tiposTramo === ["soloIda"];
+
+$esIdaVuelta =
+    $tiposTramo === ["ida", "vuelta"];
+
+$esIdaIncompleta =
+    $tiposTramo === ["ida"];
+
+$esViajeValido =
+    $esSoloIda
+    || $esIdaVuelta
+    || $esIdaIncompleta;
+
+$codReservaPrincipal =
+    (int) $tramos[0]["codReserva"];
 
 
-// CONSERVAR EL CONTEXTO DE IDA Y VUELTA
+// =====================================
+// ESTADO DEL VIAJE
+// =====================================
 
-$contexto = [];
+$cantidadTramos = count($tramos);
 
-if (
-    ($_GET["desdeReserva"] ?? "") === "1"
-    && ($_GET["tipoViaje"] ?? "") === "idaVuelta"
-) {
+$cantidadConfirmadas = 0;
 
-    $reservaIda = (int) ($_GET["reservaIda"] ?? 0);
+$cantidadPendientes = 0;
 
-    $reservaVuelta = (int) ($_GET["reserva"] ?? 0);
+$cantidadCanceladas = 0;
 
-    if (
-        $reservaIda > 0
-        && $reservaVuelta > 0
-        && $reservaIda !== $reservaVuelta
-        && in_array(
-            $codReserva,
-            [$reservaIda, $reservaVuelta],
-            true
-        )
-        && obtenerDetalleReserva($conexion, $reservaIda, $codUsuario)
-        && obtenerDetalleReserva($conexion, $reservaVuelta, $codUsuario)
-    ) {
+$totalCentavos = 0;
 
-        $contexto = [
+foreach ($tramos as $tramo) {
 
-            "desdeReserva" => "1",
+    $estado = strtolower(
+        trim($tramo["estadoReserva"])
+    );
 
-            "tipoViaje" => "idaVuelta",
+    if ($estado === "confirmada") {
 
-            "tramo" => "vuelta",
+        $cantidadConfirmadas++;
 
-            "reservaIda" => $reservaIda,
+    } elseif ($estado === "pendiente de pago") {
 
-            "reserva" => $reservaVuelta
+        $cantidadPendientes++;
 
-        ];
+    } elseif ($estado === "cancelada") {
+
+        $cantidadCanceladas++;
+
     }
+
+    $totalCentavos += (int) round(
+        (float) $tramo["precioFinalReserva"] * 100
+    );
+
 }
 
+$totalViaje = $totalCentavos / 100;
 
-// DEFINIR BOTÓN VOLVER SEGÚN EL ESTADO
+$esConfirmada =
+    $cantidadConfirmadas === $cantidadTramos;
 
-if ($esConfirmada) {
+$esPendiente =
+    $cantidadPendientes === $cantidadTramos;
 
-    $rutaVolver = "../historialCompras.php";
-
-    $textoVolver = "Volver a mis viajes";
-
-} else {
-
-    $rutaVolver = "gestionReservas.php";
-
-    if (!empty($contexto)) {
-
-        $rutaVolver .= "?" . http_build_query($contexto);
-    }
-
-    $textoVolver = "Volver a reservas pendientes";
-}
+$esCancelada =
+    $cantidadCanceladas === $cantidadTramos;
 
 
-// VERIFICAR TIEMPO RESTANTE PARA PAGAR
+// =====================================
+// TIEMPO RESTANTE PARA PAGAR
+// =====================================
 
 $reservaVencida = false;
 
 $minutosRestantes = 0;
 
 if ($esPendiente) {
+
+    $inicioPlazo =
+        $tramos[0]["inicioPlazoPago"];
 
     $consultaTiempo = $conexion->prepare(
 
@@ -131,32 +203,59 @@ if ($esPendiente) {
 
     );
 
-    $consultaTiempo->bind_param(
-        "s",
-        $reserva["inicioPlazoPago"]
+    try {
+
+        $consultaTiempo->bind_param(
+            "s",
+            $inicioPlazo
+        );
+
+        $consultaTiempo->execute();
+
+        $resultadoTiempo = $consultaTiempo
+            ->get_result()
+            ->fetch_assoc();
+
+        $segundosRestantes =
+            (int) $resultadoTiempo["segundosRestantes"];
+
+    } finally {
+
+        $consultaTiempo->close();
+
+    }
+
+    foreach ($tramos as $tramo) {
+
+        if (!(int) $tramo["plazoVigente"]) {
+
+            $segundosRestantes = 0;
+
+        }
+
+    }
+
+    $minutosRestantes = (int) ceil(
+        $segundosRestantes / 60
     );
 
-    $consultaTiempo->execute();
+    $reservaVencida =
+        $segundosRestantes <= 0;
 
-    $resultadoTiempo = $consultaTiempo
-        ->get_result()
-        ->fetch_assoc();
-
-    $segundosRestantes =
-        (int) $resultadoTiempo["segundosRestantes"];
-
-    $minutosRestantes =
-        (int) ceil($segundosRestantes / 60);
-
-    $reservaVencida = $segundosRestantes <= 0;
-
-    $consultaTiempo->close();
 }
 
 
-// DEFINIR CLASE Y TEXTO DEL ESTADO
+// =====================================
+// ESTADO VISUAL
+// =====================================
 
-if ($esConfirmada) {
+if (!$esViajeValido) {
+
+    $claseEstado = "bg-danger";
+
+    $textoEstado = "No disponible";
+
+} elseif ($esConfirmada) {
 
     $claseEstado = "bg-success";
 
@@ -174,29 +273,81 @@ if ($esConfirmada) {
 
     $textoEstado = "Plazo vencido";
 
-} else {
+} elseif ($esPendiente) {
 
     $claseEstado = "bg-warning text-dark";
 
-    $textoEstado = ucfirst($estado);
+    $textoEstado = "Pendiente de pago";
+
+} else {
+
+    $claseEstado = "bg-secondary";
+
+    $textoEstado = "No disponible";
+
 }
 
 
-// CONSTRUIR ENLACE DE PAGO
+// =====================================
+// ACCIONES DISPONIBLES
+// =====================================
 
-$paramsPago = [
+$puedePagarViaje =
+    $esViajeValido
+    && $esPendiente
+    && !$reservaVencida;
 
-    "id" => $codReserva
+$puedeImprimir =
+    $esViajeValido
+    && $esConfirmada;
 
-] + $contexto;
+$rutaPago =
+    "pagarReserva.php?id="
+    . $codReservaPrincipal;
 
-$tramosDetalle = obtenerTramosReserva($conexion, $codReserva, $codUsuario);
-$puedePagarViaje = !empty($tramosDetalle) && (count($tramosDetalle) === 2 || (count($tramosDetalle) === 1 && $reserva["tramoReserva"] !== "vuelta")) && count(array_filter($tramosDetalle, fn($r) => $r["estadoReserva"] === "pendiente de pago" && $r["plazoVigente"])) === count($tramosDetalle);
-$rutaPago = "pagarReserva.php?"
-    . http_build_query($paramsPago);
+
+// =====================================
+// BOTÓN VOLVER
+// =====================================
+
+if ($esConfirmada) {
+
+    $rutaVolver = "../historialCompras.php";
+
+    $textoVolver = "Volver a mis viajes";
+
+} else {
+
+    $rutaVolver = "gestionReservas.php";
+
+    $textoVolver = "Volver a reservas pendientes";
+
+}
+
+
+// =====================================
+// DESCRIPCIÓN DEL VIAJE
+// =====================================
+
+if ($esIdaVuelta) {
+
+    $tipoViaje = "Ida y vuelta";
+
+} elseif ($esIdaIncompleta) {
+
+    $tipoViaje = "Ida y vuelta (vuelta pendiente)";
+
+} elseif ($esSoloIda) {
+
+    $tipoViaje = "Solo ida";
+
+} else {
+
+    $tipoViaje = "Viaje no disponible";
+
+}
 
 ?>
-
 
 <!DOCTYPE html>
 
@@ -213,407 +364,517 @@ $rutaPago = "pagarReserva.php?"
 
     <title>Nuvia - Detalle de reserva</title>
 
-    <link rel="icon" type="image/png" href="../../imagenes/logo.png">
+    <link
+        rel="icon"
+        type="image/png"
+        href="../../imagenes/logo.png"
+    >
 
-    <link rel="stylesheet" href="../../css/bootstrap.min.css">
+    <link
+        rel="stylesheet"
+        href="../../css/bootstrap.min.css"
+    >
 
-    <link rel="stylesheet" href="../../css/bootstrap-icons.css">
+    <link
+        rel="stylesheet"
+        href="../../css/bootstrap-icons.css"
+    >
 
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261209">
-
-
-    <!-- ESTILOS PARA IMPRIMIR EL COMPROBANTE -->
-
-    <style>
-
-        @media print {
-
-            .navbar,
-            footer,
-            .acciones-detalle,
-            .boton-volver-detalle,
-            .alert {
-
-                display: none !important;
-
-            }
-
-            body {
-
-                background: white !important;
-
-            }
-
-            .contenido-admin {
-
-                width: 100% !important;
-
-                max-width: none !important;
-
-                margin: 0 !important;
-
-                padding: 20px !important;
-
-            }
-
-            .detalle-reserva-card {
-
-                box-shadow: none !important;
-
-                break-inside: avoid;
-
-            }
-
-        }
-
-    </style>
+    <link
+        rel="stylesheet"
+        href="<?= escaparDetalle(urlApp('css/estilos.css')) ?>?v=20261213"
+    >
 
 </head>
 
+<body class="nuvia-usuario nuvia-navbar nuvia-detalle-reserva">
 
-<body class="nuvia-usuario nuvia-navbar">
+    <?php include __DIR__ . "/../../includes/navbar.php"; ?>
 
-
-<?php include __DIR__ . "/../../includes/navbar.php"; ?>
-
-
-<main class="contenido-admin">
+    <main class="contenido-admin">
 
 
-    <!-- ENCABEZADO -->
+        <!-- ENCABEZADO -->
 
-    <section class="encabezado-contenido">
-
-        <div>
-
-            <h1>
-
-                Detalle de la reserva
-
-            </h1>
-
-            <p>
-
-                <?php if ($esConfirmada) { ?>
-
-                    Consultá toda la información de tu viaje confirmado.
-
-                <?php } else { ?>
-
-                    Consultá toda la información de tu reserva.
-
-                <?php } ?>
-
-            </p>
-
-        </div>
-
-
-        <a
-
-            href="<?= htmlspecialchars($rutaVolver, ENT_QUOTES, 'UTF-8') ?>"
-
-            class="btn btn-outline-secondary boton-volver-detalle"
-
-        >
-
-            <i class="bi bi-arrow-left"></i>
-
-            <?= htmlspecialchars($textoVolver) ?>
-
-        </a>
-
-    </section>
-
-
-    <!-- AVISO DE PAGO PENDIENTE -->
-
-    <?php if ($esPendiente && !$reservaVencida) { ?>
-
-        <div class="alert alert-warning" role="status">
-
-            <i class="bi bi-clock"></i>
-
-            Tenés <?= $minutosRestantes ?> minutos aproximadamente
-
-            para completar el pago de esta reserva.
-
-        </div>
-
-    <?php } ?>
-
-
-    <!-- AVISO DE RESERVA VENCIDA -->
-
-    <?php if ($reservaVencida) { ?>
-
-        <div class="alert alert-danger" role="alert">
-
-            <i class="bi bi-exclamation-triangle-fill"></i>
-
-            El plazo de 30 minutos para realizar el pago finalizó.
-
-            Esta reserva ya no está disponible para pagar.
-
-        </div>
-
-    <?php } ?>
-
-
-    <!-- DETALLE DE LA RESERVA -->
-
-    <section class="detalle-reserva-card">
-
-
-        <div class="detalle-reserva-encabezado">
+        <section class="encabezado-contenido">
 
             <div>
 
-                <span class="detalle-reserva-label">
+                <h1>
 
-                    Reserva
+                    <?= $esConfirmada
+                        ? "Detalle del viaje"
+                        : "Detalle de la reserva" ?>
 
-                </span>
+                </h1>
 
-                <h2>
+                <p>
 
-                    <?= (int) $reserva["codReserva"] ?>
+                    <?= $esConfirmada
+                        ? "Consultá toda la información de tu viaje confirmado."
+                        : "Consultá toda la información de tu reserva." ?>
+
+                </p>
+
+            </div>
+
+            <a
+                href="<?= escaparDetalle($rutaVolver) ?>"
+                class="btn btn-outline-secondary no-imprimir"
+            >
+
+                <i class="bi bi-arrow-left"></i>
+
+                <?= escaparDetalle($textoVolver) ?>
+
+            </a>
+
+        </section>
+
+
+        <!-- AVISO DE PAGO PENDIENTE -->
+
+        <?php if ($puedePagarViaje): ?>
+
+            <div
+                class="alert alert-warning no-imprimir"
+                role="status"
+            >
+
+                <i class="bi bi-clock"></i>
+
+                Tenés <?= $minutosRestantes ?> minutos
+                aproximadamente para completar el pago
+                de tu viaje.
+
+            </div>
+
+        <?php endif; ?>
+
+
+        <!-- AVISO DE RESERVA VENCIDA -->
+
+        <?php if ($reservaVencida): ?>
+
+            <div
+                class="alert alert-danger no-imprimir"
+                role="alert"
+            >
+
+                <i class="bi bi-exclamation-triangle-fill"></i>
+
+                El plazo de 30 minutos para realizar
+                el pago finalizó.
+
+                Esta reserva ya no está disponible
+                para pagar.
+
+            </div>
+
+        <?php endif; ?>
+
+
+        <!-- AVISO DE IDA INCOMPLETA -->
+
+        <?php if ($esIdaIncompleta && $puedePagarViaje): ?>
+
+            <div class="alert alert-info no-imprimir">
+
+                Todavía no seleccionaste el vuelo de vuelta.
+
+                Podés completar el viaje o confirmar
+                únicamente la ida.
+
+            </div>
+
+        <?php endif; ?>
+
+
+        <!-- DETALLE DE CADA TRAMO -->
+
+        <?php foreach ($tramos as $tramo): ?>
+
+            <section class="detalle-reserva-card">
+
+                <div class="detalle-reserva-encabezado">
+
+                    <div>
+
+                        <span class="detalle-reserva-label">
+
+                            <?php if ($tramo["tramoReserva"] === "ida"): ?>
+
+                                Reserva de ida
+
+                            <?php elseif ($tramo["tramoReserva"] === "vuelta"): ?>
+
+                                Reserva de vuelta
+
+                            <?php else: ?>
+
+                                Reserva
+
+                            <?php endif; ?>
+
+                        </span>
+
+                        <h2>
+
+                            <?= (int) $tramo["codReserva"] ?>
+
+                        </h2>
+
+                    </div>
+
+                    <span class="badge <?= escaparDetalle($claseEstado) ?>">
+
+                        <?= escaparDetalle($textoEstado) ?>
+
+                    </span>
+
+                </div>
+
+                <hr>
+
+                <div class="detalle-reserva-grid">
+
+
+                    <!-- AEROLÍNEA -->
+
+                    <div class="detalle-item">
+
+                        <span>Aerolínea</span>
+
+                        <strong class="text-break">
+
+                            <?= escaparDetalle(
+                                $tramo["nombreAerolinea"]
+                            ) ?>
+
+                        </strong>
+
+                    </div>
+
+
+                    <!-- CÓDIGO DE VUELO -->
+
+                    <div class="detalle-item">
+
+                        <span>Código de vuelo</span>
+
+                        <strong>
+
+                            <?= (int) $tramo["codVuelo"] ?>
+
+                        </strong>
+
+                    </div>
+
+
+                    <!-- ORIGEN -->
+
+                    <div class="detalle-item">
+
+                        <span>Origen</span>
+
+                        <strong class="text-break">
+
+                            <?= escaparDetalle(
+                                $tramo["origenVuelo"]
+                            ) ?>
+
+                        </strong>
+
+                    </div>
+
+
+                    <!-- DESTINO -->
+
+                    <div class="detalle-item">
+
+                        <span>Destino</span>
+
+                        <strong class="text-break">
+
+                            <?= escaparDetalle(
+                                $tramo["destinoVuelo"]
+                            ) ?>
+
+                        </strong>
+
+                    </div>
+
+
+                    <!-- FECHA DE SALIDA -->
+
+                    <div class="detalle-item">
+
+                        <span>Fecha de salida</span>
+
+                        <strong>
+
+                            <?= date(
+                                "d/m/Y",
+                                strtotime(
+                                    $tramo["fechaSalidaVuelo"]
+                                )
+                            ) ?>
+
+                        </strong>
+
+                    </div>
+
+
+                    <!-- HORA DE SALIDA -->
+
+                    <div class="detalle-item">
+
+                        <span>Hora de salida</span>
+
+                        <strong>
+
+                            <?= escaparDetalle(
+                                substr(
+                                    $tramo["horaSalidaVuelo"],
+                                    0,
+                                    5
+                                )
+                            ) ?>
+
+                        </strong>
+
+                    </div>
+
+
+                    <!-- CANTIDAD DE PASAJEROS -->
+
+                    <div class="detalle-item">
+
+                        <span>Cantidad de pasajeros</span>
+
+                        <strong>
+
+                            <?= (int) $tramo["cantidadPasajerosReserva"] ?>
+
+                        </strong>
+
+                    </div>
+
+
+                    <!-- FECHA DE RESERVA -->
+
+                    <div class="detalle-item">
+
+                        <span>Fecha de reserva</span>
+
+                        <strong>
+
+                            <?= date(
+                                "d/m/Y H:i",
+                                strtotime(
+                                    $tramo["fechaReserva"]
+                                )
+                            ) ?>
+
+                        </strong>
+
+                    </div>
+
+
+                    <!-- PRECIO DEL TRAMO -->
+
+                    <div class="detalle-item">
+
+                        <span>
+
+                            <?= $esIdaVuelta
+                                ? "Precio del tramo"
+                                : "Precio de la reserva" ?>
+
+                        </span>
+
+                        <strong class="precio-detalle">
+
+                            <?= importeDetalle(
+                                $tramo["precioFinalReserva"]
+                            ) ?>
+
+                        </strong>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+        <?php endforeach; ?>
+
+
+        <!-- RESUMEN DEL VIAJE -->
+
+        <section class="detalle-reserva-card">
+
+            <div class="detalle-reserva-encabezado">
+
+                <h2 class="h4 mb-0">
+
+                    Resumen del viaje
 
                 </h2>
 
-            </div>
+                <span class="badge <?= escaparDetalle($claseEstado) ?>">
 
-
-            <span class="badge <?= htmlspecialchars($claseEstado) ?>">
-
-                <?= htmlspecialchars($textoEstado) ?>
-
-            </span>
-
-        </div>
-
-
-        <hr>
-
-
-        <div class="detalle-reserva-grid">
-
-
-            <!-- AEROLÍNEA -->
-
-            <div class="detalle-item">
-
-                <span>Aerolínea</span>
-
-                <strong>
-
-                    <?= htmlspecialchars($reserva["nombreAerolinea"]) ?>
-
-                </strong>
-
-            </div>
-
-
-            <!-- CÓDIGO DE VUELO -->
-
-            <div class="detalle-item">
-
-                <span>Código de vuelo</span>
-
-                <strong>
-
-                    <?= (int) $reserva["codVuelo"] ?>
-
-                </strong>
-
-            </div>
-
-
-            <!-- ORIGEN -->
-
-            <div class="detalle-item">
-
-                <span>Origen</span>
-
-                <strong>
-
-                    <?= htmlspecialchars($reserva["origenVuelo"]) ?>
-
-                </strong>
-
-            </div>
-
-
-            <!-- DESTINO -->
-
-            <div class="detalle-item">
-
-                <span>Destino</span>
-
-                <strong>
-
-                    <?= htmlspecialchars($reserva["destinoVuelo"]) ?>
-
-                </strong>
-
-            </div>
-
-
-            <!-- FECHA DE SALIDA -->
-
-            <div class="detalle-item">
-
-                <span>Fecha de salida</span>
-
-                <strong>
-
-                    <?= date(
-                        "d/m/Y",
-                        strtotime($reserva["fechaSalidaVuelo"])
-                    ) ?>
-
-                </strong>
-
-            </div>
-
-
-            <!-- HORA DE SALIDA -->
-
-            <div class="detalle-item">
-
-                <span>Hora de salida</span>
-
-                <strong>
-
-                    <?= htmlspecialchars(
-                        substr($reserva["horaSalidaVuelo"], 0, 5)
-                    ) ?>
-
-                </strong>
-
-            </div>
-
-
-            <!-- FECHA DE RESERVA -->
-
-            <div class="detalle-item">
-
-                <span>Fecha de reserva</span>
-
-                <strong>
-
-                    <?= date(
-                        "d/m/Y H:i",
-                        strtotime($reserva["fechaReserva"])
-                    ) ?>
-
-                </strong>
-
-            </div>
-
-
-            <!-- PRECIO TOTAL -->
-
-            <div class="detalle-item">
-
-                <span>
-
-                    <?= $esConfirmada ? "Importe abonado" : "Precio total" ?>
+                    <?= escaparDetalle($textoEstado) ?>
 
                 </span>
 
-                <strong class="precio-detalle">
+            </div>
 
-                    $<?= number_format(
-                        (float) $reserva["precioFinalReserva"],
-                        2,
-                        ",",
-                        "."
-                    ) ?>
+            <hr>
 
-                </strong>
+            <div class="detalle-reserva-grid">
+
+
+                <!-- TIPO DE VIAJE -->
+
+                <div class="detalle-item">
+
+                    <span>Tipo de viaje</span>
+
+                    <strong>
+
+                        <?= escaparDetalle($tipoViaje) ?>
+
+                    </strong>
+
+                </div>
+
+
+                <!-- IMPORTE TOTAL -->
+
+                <div class="detalle-item">
+
+                    <span>
+
+                        <?= $esConfirmada
+                            ? "Importe total abonado"
+                            : "Importe total del viaje" ?>
+
+                    </span>
+
+                    <strong class="precio-detalle">
+
+                        <?= importeDetalle($totalViaje) ?>
+
+                    </strong>
+
+                </div>
 
             </div>
 
 
-        </div>
+            <!-- ACCIONES -->
 
+            <?php if ($puedeImprimir || $puedePagarViaje): ?>
 
-        <!-- ACCIONES SEGÚN EL ESTADO -->
+                <hr>
 
-        <?php if ($esConfirmada || ($esPendiente && !$reservaVencida && $puedePagarViaje)) { ?>
-
-            <hr>
-
-            <div class="acciones-detalle d-flex justify-content-end gap-2 flex-wrap">
-
-
-                <?php if ($esConfirmada) { ?>
+                <div class="acciones-detalle no-imprimir d-flex justify-content-end gap-2 flex-wrap">
 
 
                     <!-- IMPRIMIR COMPROBANTE -->
 
-                    <button
+                    <?php if ($puedeImprimir): ?>
 
-                        type="button"
+                        <button
+                            type="button"
+                            class="btn btn-outline-secondary"
+                            onclick="window.print()"
+                        >
 
-                        class="btn btn-outline-secondary"
+                            <i class="bi bi-printer"></i>
 
-                        onclick="window.print()"
+                            Imprimir comprobante
 
-                    >
+                        </button>
 
-                        <i class="bi bi-printer"></i>
-
-                        Imprimir comprobante
-
-                    </button>
-
-
-                <?php } elseif ($esPendiente && !$reservaVencida) { ?>
+                    <?php endif; ?>
 
 
-                    <!-- PAGAR RESERVA -->
+                    <!-- COMPLETAR VUELTA -->
 
-                    <a
+                    <?php if ($esIdaIncompleta && $puedePagarViaje): ?>
 
-                        href="<?= htmlspecialchars($rutaPago, ENT_QUOTES, 'UTF-8') ?>"
+                        <?php
 
-                        class="btn btn-success"
+                        $paramsVuelta = [
 
-                    >
+                            "tipoViaje" => "idaVuelta",
 
-                        <i class="bi bi-credit-card"></i>
+                            "etapa" => "vuelta",
 
-                        <?= count($tramosDetalle) === 2 ? "Pagar y confirmar ida y vuelta" : "Pagar y confirmar" ?>
+                            "reservaIda" => $codReservaPrincipal
 
-                    </a>
+                        ];
 
+                        ?>
 
-                <?php } ?>
+                        <a
+                            href="../../resultadosVuelos.php?<?= escaparDetalle(http_build_query($paramsVuelta)) ?>#vuelo-vuelta"
+                            class="btn btn-outline-secondary"
+                        >
 
+                            Elegir vuelta
 
-            </div>
+                        </a>
 
-        <?php } ?>
-
-
-    </section>
-
-
-</main>
-
-
-<?php include __DIR__ . "/../../includes/footer.php"; ?>
+                    <?php endif; ?>
 
 
-<script src="../../js/bootstrap.bundle.min.js"></script>
+                    <!-- PAGAR VIAJE -->
 
+                    <?php if ($puedePagarViaje): ?>
+
+                        <a
+                            href="<?= escaparDetalle($rutaPago) ?>"
+                            class="btn btn-success"
+                        >
+
+                            <i class="bi bi-credit-card"></i>
+
+                            <?php if ($esIdaVuelta): ?>
+
+                                Pagar ida y vuelta
+
+                            <?php elseif ($esIdaIncompleta): ?>
+
+                                Pagar solo ida
+
+                            <?php else: ?>
+
+                                Pagar y confirmar
+
+                            <?php endif; ?>
+
+                        </a>
+
+                    <?php endif; ?>
+
+                </div>
+
+            <?php endif; ?>
+
+        </section>
+
+    </main>
+
+    <?php include __DIR__ . "/../../includes/footer.php"; ?>
+
+    <script src="../../js/bootstrap.bundle.min.js"></script>
 
 </body>
 
 </html>
-
 
 <?php
 

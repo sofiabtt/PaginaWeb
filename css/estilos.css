@@ -277,6 +277,17 @@ body:where(.nuvia-registro) > main {
     font-size: 12px;
 }
 
+/* =====================================
+   CONFIGURACIÓN GLOBAL DE ENLACES
+===================================== */
+
+:root {
+    --bs-link-color: #684028;
+    --bs-link-color-rgb: 104, 64, 40;
+    --bs-link-hover-color: #4f2f1d;
+    --bs-link-hover-color-rgb: 79, 47, 29;
+}
+
 
 /* =========================================
    MENSAJE CONTRASEÑA CREADA
@@ -976,6 +987,9 @@ body:where(.nuvia-usuario) {
 
 :where(body.nuvia-usuario) .fila-reserva {
     cursor: pointer;
+}
+
+:where(body.nuvia-usuario) .fila-reserva td {
     transition: background-color 0.2s ease;
 }
 
@@ -983,13 +997,31 @@ body:where(.nuvia-usuario) {
     background-color: #f2f2f2;
 }
 
-/* RESERVAS RECIÉN CREADAS */
 
-/*
-   No se aplica ningún fondo ni borde especial.
-   Todas las reservas mantienen el diseño de la tabla.
-   La reserva nueva se identifica mediante su etiqueta.
-*/
+/* AGRUPACIÓN DE IDA Y VUELTA */
+
+.gestion-reservas .table > tbody.grupo-ida-vuelta:hover > tr > td,
+.gestion-reservas .table > tbody.grupo-ida-vuelta:focus-within > tr > td {
+    --bs-table-accent-bg: #f5eee7;
+    --bs-table-bg-state: #f5eee7;
+    background-color: #f5eee7 !important;
+    box-shadow: none !important;
+}
+
+.gestion-reservas .table > tbody.grupo-reserva + tbody.grupo-reserva {
+    border-top: 2px solid #dcd5ce;
+}
+
+.gestion-reservas .table > tbody.grupo-ida-vuelta > tr:first-child > td:not([rowspan]) {
+    border-bottom: 1px dashed #ded8d1;
+}
+
+.gestion-reservas .table .estado-grupo,
+.gestion-reservas .table .acciones-grupo {
+    vertical-align: middle;
+    text-align: center;
+}
+
 
 /* PRECIO */
 
@@ -998,6 +1030,24 @@ body:where(.nuvia-usuario) {
     min-width: 100px;
 }
 
+.gestion-reservas .total-viaje-conjunto {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    margin-bottom: 6px;
+    color: #684028;
+}
+
+.gestion-reservas .total-viaje-conjunto span {
+    font-size: 12px;
+}
+
+.gestion-reservas .total-viaje-conjunto strong {
+    font-size: 16px;
+}
+
+
 /* TIEMPO RESTANTE */
 
 :where(body.nuvia-usuario) .tiempo-pago {
@@ -1005,7 +1055,6 @@ body:where(.nuvia-usuario) {
     color: #684028;
     font-size: 13px;
     font-weight: 600;
-
     display: flex;
     align-items: center;
     gap: 5px;
@@ -1015,24 +1064,28 @@ body:where(.nuvia-usuario) {
     font-size: 14px;
 }
 
+
 /* ETIQUETA DE RESERVA NUEVA */
 
 :where(body.nuvia-usuario) .marca-reserva-nueva {
     display: inline-block;
-
+    max-width: 100%;
     margin-top: 6px;
     padding: 2px 7px;
-
     background-color: #f3ebe6;
     color: #684028;
-
     border: 1px solid #d8c1b2;
     border-radius: 6px;
-
     font-size: 11px;
     font-weight: 600;
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: normal;
+    text-align: center;
+}
 
-    white-space: nowrap;
+.gestion-reservas .grupo-ida-vuelta .marca-reserva-nueva {
+    padding: 3px 7px;
 }
 
 
@@ -6225,6 +6278,42 @@ body.nuvia-pago .pago-opcion > i { font-size: 22px !important; }
     body.nuvia-panel:is(:has(#tituloPorVuelo), :has(#tituloTabla)) .tabla-contenedor td::before {
         display: none !important;
     }
+
+        /* COMPROBANTE DE RESERVA */
+
+    body.nuvia-detalle-reserva nav,
+    body.nuvia-detalle-reserva .navbar,
+    body.nuvia-detalle-reserva footer,
+    body.nuvia-detalle-reserva .no-imprimir {
+        display: none !important;
+    }
+
+    body.nuvia-detalle-reserva {
+        background: white !important;
+        color: black !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    body.nuvia-detalle-reserva .contenido-admin {
+        width: 100% !important;
+        max-width: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    body.nuvia-detalle-reserva .detalle-reserva-card {
+        box-shadow: none !important;
+        border: 1px solid #ddd;
+        margin-top: 15px;
+        padding: 20px;
+        break-inside: avoid;
+    }
+
+    body.nuvia-detalle-reserva .detalle-reserva-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 15px;
+    }
 }
 
 
@@ -7866,4 +7955,41 @@ textarea { resize: vertical; }
     max-width: none;
     margin: 0;
     box-sizing: border-box;
+}
+
+/* =====================================
+   VISIBILIDAD DEL CÓDIGO DE SEGURIDAD
+===================================== */
+
+.cvv-contenedor {
+    position: relative;
+    width: 100%;
+}
+
+.cvv-contenedor input {
+    padding-right: 45px;
+}
+
+.cvv-ojito {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: none;
+    background: transparent;
+    color: #6c757d;
+    font-size: 18px;
+    cursor: pointer;
+    padding: 5px;
+    user-select: none;
+    touch-action: none;
+}
+
+.cvv-ojito:hover {
+    color: #333;
+}
+
+.cvv-ojito:focus-visible {
+    outline: 2px solid #6c757d;
+    border-radius: 4px;
 }

@@ -1,14 +1,16 @@
 <?php
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
+
 require_once __DIR__ . "/../../php/controlEnvios.php";
 exigirPostCsrf();
 controlarEnvioFormulario();
 
-require_once __DIR__ . '/../../includes/verificarRol.php';
+require_once __DIR__ . "/../../includes/verificarRol.php";
 verificarRol(["usuario", "ceo", "administrador"]);
 
 require_once __DIR__ . "/../../php/consultasReservas.php";
+require_once __DIR__ . "/../../php/procesarVueloElegido.php";
 
 mysqli_report(
     MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT
@@ -16,41 +18,35 @@ mysqli_report(
 
 
 // =====================================
-// VERIFICAR QUE EL USUARIO ESTÉ LOGUEADO
-// =====================================
-
-if (
-    !isset($_SESSION["codUsuario"])
-    || !in_array(
-        $_SESSION["tipoUsuario"] ?? null,
-        ["usuario", "ceo", "administrador"],
-        true
-    )
-) {
-
-    header("Location: " . urlApp("inicioSesion.php"));
-
-    exit();
-}
-
-// =====================================
 // VERIFICAR RESERVA TEMPORAL
 // =====================================
 
 if (!isset($_SESSION["reservaTemporal"])) {
 
-    die(
+    http_response_code(400);
+
+    exit(
         "No se encontraron los datos de la reserva."
     );
 }
 
+$errorReserva = validarDatosReserva(
+    $_SESSION["reservaTemporal"]
+);
 
-require_once __DIR__ . '/../../php/procesarVueloElegido.php';
-$errorReserva = validarDatosReserva($_SESSION['reservaTemporal']);
-if ($errorReserva !== '') {
+if ($errorReserva !== "") {
+
     http_response_code(400);
-    exit(htmlspecialchars($errorReserva, ENT_QUOTES, 'UTF-8'));
+
+    exit(
+        htmlspecialchars(
+            $errorReserva,
+            ENT_QUOTES,
+            "UTF-8"
+        )
+    );
 }
+
 
 // =====================================
 // OBTENER DATOS
@@ -71,11 +67,10 @@ $adultos =
 $menores =
     (int) $reservaTemporal["menores"];
 
-$cantidadPasajeros =
-    $adultos + $menores;
 
-
-// Datos del tipo de viaje
+// =====================================
+// DATOS DEL TIPO DE VIAJE
+// =====================================
 
 $tipoViaje =
     $reservaTemporal["tipoViaje"]
@@ -130,11 +125,15 @@ $resultado = crearReserva(
 
 if (!$resultado["ok"]) {
 
-    die(
+    http_response_code(409);
+
+    exit(
         "No se pudo completar la reserva: "
         . htmlspecialchars(
             $resultado["mensaje"]
-            ?? "Error desconocido."
+            ?? "Error desconocido.",
+            ENT_QUOTES,
+            "UTF-8"
         )
     );
 }
@@ -148,11 +147,17 @@ $codReserva =
     (int) $resultado["codReserva"];
 
 
-// Ya no necesitamos la reserva temporal
+// =====================================
+// ELIMINAR DATOS TEMPORALES
+// =====================================
 
-unset($_SESSION["reservaTemporal"]);
+unset(
+    $_SESSION["reservaTemporal"],
+    $_SESSION["crearReservaDesdeVuelo"],
+    $_SESSION["datosPasajerosVuelo"],
+    $_SESSION["restaurarReservaTemporal"]
+);
 
-unset($_SESSION["crearReservaDesdeVuelo"]);
 
 // =====================================
 // IDA Y VUELTA - RESERVA DE IDA
@@ -174,10 +179,12 @@ if (
         . "&reservaIda=" . $codReserva
         . "#vuelo-vuelta";
 
-    header("Location: " . $url);
+    header("Location: " . $url, true, 303);
 
     exit();
 }
+
+
 // =====================================
 // IDA Y VUELTA - RESERVA DE VUELTA
 // =====================================
@@ -195,9 +202,7 @@ if (
         . "&reservaIda=" . $reservaIda
         . "&reserva=" . $codReserva;
 
-    header(
-        "Location: " . $url
-    );
+    header("Location: " . $url, true, 303);
 
     exit();
 }
@@ -213,8 +218,6 @@ $url =
     . "&tipoViaje=soloIda"
     . "&reserva=" . $codReserva;
 
-header(
-    "Location: " . $url
-);
+header("Location: " . $url, true, 303);
 
 exit();

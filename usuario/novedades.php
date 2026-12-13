@@ -1,54 +1,134 @@
 <?php
-require_once __DIR__ . '/../includes/verificarRol.php';
+
+require_once __DIR__ . "/../php/validaciones.php";
+validarEstructuraSolicitud();
+
+require_once __DIR__ . "/../includes/verificarRol.php";
 verificarRol(["usuario", "ceo", "administrador"]);
 
 require_once __DIR__ . "/../php/consultasNovedades.php";
+require_once __DIR__ . "/../php/paginacion.php";
 
-$resultado = obtenerNovedadesVigentes($conexion);
+
+// CONTAR NOVEDADES VIGENTES
+
+$totalNovedades = contarNovedadesVigentes(
+    $conexion
+);
+
+
+// PAGINACIÓN COMPARTIDA
+
+$paginacion = configurarPaginacion(
+    $totalNovedades,
+    6
+);
+
+$pagina = $paginacion["pagina"];
+
+$porPagina = $paginacion["porPagina"];
+
+$totalPaginas = $paginacion["totalPaginas"];
+
+$offset = $paginacion["offset"];
+
+
+// OBTENER NOVEDADES DE LA PÁGINA ACTUAL
+
+$resultado = obtenerNovedadesVigentes(
+    $conexion,
+    $porPagina,
+    $offset
+);
 
 ?>
 
 <!DOCTYPE html>
+
 <html lang="es">
 
 <head>
+
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
 
     <title>Nuvia - Novedades</title>
-    <link rel="icon" type="image/png" href="../imagenes/logo.png">
-    <link rel="stylesheet" href="../css/bootstrap.min.css">
-    <link rel="stylesheet" href="../css/bootstrap-icons.css">
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261207">
+
+    <link
+        rel="icon"
+        type="image/png"
+        href="../imagenes/logo.png"
+    >
+
+    <link
+        rel="stylesheet"
+        href="../css/bootstrap.min.css"
+    >
+
+    <link
+        rel="stylesheet"
+        href="../css/bootstrap-icons.css"
+    >
+
+    <link
+        rel="stylesheet"
+        href="<?= htmlspecialchars(
+            urlApp('css/estilos.css'),
+            ENT_QUOTES,
+            'UTF-8'
+        ) ?>?v=20261213"
+    >
 
 </head>
 
 <body class="nuvia-panel nuvia-navbar">
 
-   <?php include __DIR__ . "/../includes/navbar.php"; ?>
+    <?php include __DIR__ . "/../includes/navbar.php"; ?>
 
     <main class="contenido-admin">
 
+
+        <!-- ENCABEZADO -->
+
         <section class="encabezado-contenido">
+
             <div>
+
                 <h1>Novedades</h1>
-                <p>Anuncios importantes para pasajeros.</p>
+
+                <p>
+                    Anuncios importantes para pasajeros.
+                </p>
+
             </div>
+
         </section>
+
+
+        <!-- NOVEDADES -->
 
         <div class="row g-4">
 
-            <?php if ($resultado->num_rows === 0) { ?>
+            <?php if ($resultado->num_rows === 0): ?>
 
                 <div class="col-12">
-                    <div class="alert alert-info">
+
+                    <div class="alert alert-info" role="status">
+
                         No hay novedades vigentes.
+
                     </div>
+
                 </div>
 
-            <?php } ?>
+            <?php endif; ?>
 
-            <?php while ($novedad = $resultado->fetch_assoc()) { ?>
+
+            <?php while ($novedad = $resultado->fetch_assoc()): ?>
 
                 <div class="col-md-6">
 
@@ -56,15 +136,34 @@ $resultado = obtenerNovedadesVigentes($conexion);
 
                         <div class="card-body p-4">
 
-                            <i class="bi bi-megaphone fs-3"></i>
+                            <i
+                                class="bi bi-megaphone fs-3"
+                                aria-hidden="true"
+                            ></i>
 
-                            <p class="mt-3 mb-2">
-                                <?php echo nl2br(htmlspecialchars($novedad["textoNovedad"])); ?>
+                            <p class="mt-3 mb-2 text-break">
+
+                                <?= nl2br(
+                                    htmlspecialchars(
+                                        $novedad["textoNovedad"],
+                                        ENT_QUOTES,
+                                        "UTF-8"
+                                    )
+                                ) ?>
+
                             </p>
 
                             <small class="text-muted">
+
                                 Vigente hasta
-                                <?php echo date("d/m/Y", strtotime($novedad["fechaExpiracionNovedad"])); ?>
+
+                                <?= date(
+                                    "d/m/Y",
+                                    strtotime(
+                                        $novedad["fechaExpiracionNovedad"]
+                                    )
+                                ) ?>
+
                             </small>
 
                         </div>
@@ -73,9 +172,22 @@ $resultado = obtenerNovedadesVigentes($conexion);
 
                 </div>
 
-            <?php } ?>
+            <?php endwhile; ?>
 
         </div>
+
+
+        <!-- PAGINACIÓN COMPARTIDA -->
+
+        <?php
+
+        $parametroPaginacion = "pagina";
+
+        $anclaPaginacion = "";
+
+        require __DIR__ . "/../php/paginacionVista.php";
+
+        ?>
 
     </main>
 
@@ -83,12 +195,13 @@ $resultado = obtenerNovedadesVigentes($conexion);
 
     <script src="../js/bootstrap.bundle.min.js"></script>
 
-
 </body>
 
 </html>
 
 <?php
+
+$resultado->free();
 
 $conexion->close();
 

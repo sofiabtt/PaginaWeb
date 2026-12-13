@@ -1,6 +1,6 @@
 <?php
-require_once __DIR__ . "/controlEnvios.php";
 
+require_once __DIR__ . "/controlEnvios.php";
 require_once __DIR__ . "/conexionBD.php";
 
 
@@ -14,6 +14,7 @@ function crearNovedad(
 )
 {
     exigirPostCsrf();
+
     $consulta = "INSERT INTO novedades
                  (
                      textoNovedad,
@@ -24,14 +25,14 @@ function crearNovedad(
 
     $stmt = $conexion->prepare($consulta);
 
-    $stmt->bind_param(
-        "sss",
-        $texto,
-        $fechaPublicacion,
-        $fechaExpiracion
-    );
-
     try {
+
+        $stmt->bind_param(
+            "sss",
+            $texto,
+            $fechaPublicacion,
+            $fechaExpiracion
+        );
 
         return $stmt->execute();
 
@@ -63,7 +64,8 @@ function obtenerNovedadesInactivas($conexion)
     $consulta = "SELECT *
                  FROM novedades
                  WHERE activoNovedad = 0
-                 ORDER BY fechaEliminacion DESC";
+                 ORDER BY fechaEliminacion DESC,
+                          codNovedad DESC";
 
     return $conexion->query($consulta);
 }
@@ -79,18 +81,32 @@ function obtenerNovedad($conexion, $codNovedad)
 
     $stmt = $conexion->prepare($consulta);
 
-    $stmt->bind_param(
-        "i",
-        $codNovedad
-    );
+    try {
 
-    $stmt->execute();
+        $stmt->bind_param(
+            "i",
+            $codNovedad
+        );
 
-    $resultado = $stmt->get_result();
+        $stmt->execute();
 
-    return $resultado->fetch_assoc();
+        $resultado = $stmt->get_result();
+
+        $novedad = $resultado->fetch_assoc();
+
+        $resultado->free();
+
+        return $novedad;
+
+    } finally {
+
+        $stmt->close();
+
+    }
 }
 
+
+// MODIFICAR NOVEDAD
 
 function modificarNovedad(
     $conexion,
@@ -111,26 +127,34 @@ function modificarNovedad(
 
     $stmt = $conexion->prepare($consulta);
 
-    $stmt->bind_param(
-        "sssi",
-        $texto,
-        $fechaPublicacion,
-        $fechaExpiracion,
-        $codNovedad
-    );
-
     try {
 
+        $stmt->bind_param(
+            "sssi",
+            $texto,
+            $fechaPublicacion,
+            $fechaExpiracion,
+            $codNovedad
+        );
+
         if (!$stmt->execute()) {
+
             return false;
+
         }
 
         if ($stmt->affected_rows === 1) {
+
             return true;
+
         }
 
         // Permitir guardar sin modificar ningún dato.
-        $novedad = obtenerNovedad($conexion, $codNovedad);
+
+        $novedad = obtenerNovedad(
+            $conexion,
+            $codNovedad
+        );
 
         return $novedad
             && (int) $novedad["activoNovedad"] === 1;
@@ -141,6 +165,7 @@ function modificarNovedad(
 
     }
 }
+
 
 // BAJA LÓGICA
 
@@ -156,12 +181,12 @@ function eliminarNovedad($conexion, $codNovedad)
 
     $stmt = $conexion->prepare($consulta);
 
-    $stmt->bind_param(
-        "i",
-        $codNovedad
-    );
-
     try {
+
+        $stmt->bind_param(
+            "i",
+            $codNovedad
+        );
 
         return $stmt->execute()
             && $stmt->affected_rows === 1;
@@ -173,6 +198,7 @@ function eliminarNovedad($conexion, $codNovedad)
     }
 }
 
+
 // CANTIDAD DE NOVEDADES
 
 function cantidadNovedades($conexion)
@@ -182,26 +208,96 @@ function cantidadNovedades($conexion)
 
     $resultado = $conexion->query($consulta);
 
-    return $resultado->fetch_assoc()["cantidad"];
+    $cantidad = (int) $resultado
+        ->fetch_assoc()["cantidad"];
+
+    $resultado->free();
+
+    return $cantidad;
 }
+
+
+// CONDICIONES DE VIGENCIA
+
+function condicionesNovedadesVigentes()
+{
+    return "activoNovedad = 1
+            AND fechaPublicacionNovedad <= CURDATE()
+            AND fechaExpiracionNovedad >= CURDATE()";
+}
+
+
+// CONTAR NOVEDADES VIGENTES
+
+function contarNovedadesVigentes($conexion)
+{
+    $consulta = "SELECT COUNT(*) AS total
+                 FROM novedades
+                 WHERE " . condicionesNovedadesVigentes();
+
+    $resultado = $conexion->query($consulta);
+
+    $total = (int) $resultado
+        ->fetch_assoc()["total"];
+
+    $resultado->free();
+
+    return $total;
+}
+
 
 // OBTENER NOVEDADES VIGENTES PARA USUARIO
 
-function obtenerNovedadesVigentes($conexion)
+function obtenerNovedadesVigentes(
+    $conexion,
+    $limite = null,
+    $offset = 0
+)
 {
-    $consulta = "
-        SELECT textoNovedad,
-               fechaPublicacionNovedad,
-               fechaExpiracionNovedad
-        FROM novedades
-        WHERE activoNovedad = 1
-          AND fechaPublicacionNovedad <= CURDATE()
-          AND fechaExpiracionNovedad >= CURDATE()
-        ORDER BY fechaPublicacionNovedad DESC
-    ";
+    $consulta = "SELECT textoNovedad,
+                        fechaPublicacionNovedad,
+                        fechaExpiracionNovedad
+                 FROM novedades
+                 WHERE " . condicionesNovedadesVigentes() . "
+                 ORDER BY fechaPublicacionNovedad DESC,
+                          codNovedad DESC";
 
-    return $conexion->query($consulta);
+    // Mantener compatibilidad con las páginas
+    // que necesitan todas las novedades vigentes.
+
+    if ($limite === null) {
+
+        return $conexion->query($consulta);
+
+    }
+
+    $limite = max(1, (int) $limite);
+
+    $offset = max(0, (int) $offset);
+
+    $consulta .= " LIMIT ? OFFSET ?";
+
+    $stmt = $conexion->prepare($consulta);
+
+    try {
+
+        $stmt->bind_param(
+            "ii",
+            $limite,
+            $offset
+        );
+
+        $stmt->execute();
+
+        return $stmt->get_result();
+
+    } finally {
+
+        $stmt->close();
+
+    }
 }
+
 
 // CONTAR NOVEDADES ACTIVAS
 
@@ -213,13 +309,22 @@ function contarNovedadesActivas($conexion)
 
     $resultado = $conexion->query($consulta);
 
-    return (int) $resultado->fetch_assoc()["total"];
+    $total = (int) $resultado
+        ->fetch_assoc()["total"];
+
+    $resultado->free();
+
+    return $total;
 }
 
 
 // OBTENER NOVEDADES ACTIVAS PAGINADAS
 
-function obtenerNovedadesActivasPaginadas($conexion, $limite, $offset)
+function obtenerNovedadesActivasPaginadas(
+    $conexion,
+    $limite,
+    $offset
+)
 {
     $consulta = "SELECT *
                  FROM novedades
@@ -228,8 +333,22 @@ function obtenerNovedadesActivasPaginadas($conexion, $limite, $offset)
                  LIMIT ? OFFSET ?";
 
     $stmt = $conexion->prepare($consulta);
-    $stmt->bind_param("ii", $limite, $offset);
-    $stmt->execute();
 
-    return $stmt->get_result();
+    try {
+
+        $stmt->bind_param(
+            "ii",
+            $limite,
+            $offset
+        );
+
+        $stmt->execute();
+
+        return $stmt->get_result();
+
+    } finally {
+
+        $stmt->close();
+
+    }
 }

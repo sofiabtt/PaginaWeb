@@ -1,46 +1,85 @@
 <?php
+
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
+
 require_once __DIR__ . "/../../php/controlEnvios.php";
+
+require_once __DIR__ . "/../../includes/verificarRol.php";
+verificarRol(["usuario", "ceo", "administrador"]);
+
+
+// VALIDAR MÉTODO DE SOLICITUD
+
+exigirPostCsrf();
+
 controlarEnvioFormulario();
 
 
-require_once __DIR__ . '/../../includes/verificarRol.php';
-verificarRol(["usuario", "ceo", "administrador"]);
-
-include "../../php/consultasReservas.php";
-
-
-if ($_SERVER["REQUEST_METHOD"] !== "POST") {
-
-    header("Location: gestionReservas.php");
-    exit();
-
-}
-
+// VALIDAR IDENTIFICADOR
 
 $codReserva = filter_input(
     INPUT_POST,
     "id",
-    FILTER_VALIDATE_INT
+    FILTER_VALIDATE_INT,
+    [
+        "options" => [
+            "min_range" => 1,
+            "max_range" => 2147483647
+        ]
+    ]
 );
+
+if ($codReserva === false || $codReserva === null) {
+
+    header(
+        "Location: gestionReservas.php?error=cancelar",
+        true,
+        303
+    );
+
+    exit();
+}
+
+
+// OBTENER USUARIO
 
 $codUsuario = (int) $_SESSION["codUsuario"];
 
-
-$correcta = cancelarReserva(
-    $conexion,
-    $codReserva,
-    $codUsuario
-);
+require_once __DIR__ . "/../../php/consultasReservas.php";
 
 
-$conexion->close();
+// CANCELAR RESERVA
 
+$correcta = false;
+
+try {
+
+    $correcta = cancelarReserva(
+        $conexion,
+        $codReserva,
+        $codUsuario
+    );
+
+} catch (Throwable $e) {
+
+    error_log(
+        "Error al cancelar reserva: " . $e->getMessage()
+    );
+
+} finally {
+
+    $conexion->close();
+}
+
+
+// REDIRECCIÓN
 
 header(
     "Location: gestionReservas.php?"
-    . ($correcta ? "cancelada=1" : "error=cancelar")
+    . ($correcta ? "cancelada=1" : "error=cancelar"),
+    true,
+    303
 );
 
 exit();

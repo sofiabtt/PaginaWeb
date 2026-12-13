@@ -1,70 +1,140 @@
 <?php
+
 require_once __DIR__ . "/../../php/controlEnvios.php";
 controlarEnvioFormulario();
 
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
-require_once __DIR__ . '/../../php/formularios.php';
-prepararFormulario('usuario/reservas/pagarReserva.php');
 
-ini_set('display_errors', 0);
-ini_set('display_startup_errors', 0);
-error_reporting(E_ALL);
+require_once __DIR__ . "/../../php/formularios.php";
+prepararFormulario("usuario/reservas/pagarReserva.php");
 
-require_once __DIR__ . '/../../includes/verificarRol.php';
+require_once __DIR__ . "/../../includes/verificarRol.php";
 verificarRol(["usuario", "ceo", "administrador"]);
 
 require_once __DIR__ . "/../../php/consultasReservas.php";
 
 $codUsuario = (int) $_SESSION["codUsuario"];
 
-// MEDIOS DE PAGO Y OPCIONES PERMITIDAS
+$esPost = $_SERVER["REQUEST_METHOD"] === "POST";
+
+
+// =====================================
+// FUNCIONES AUXILIARES DE PRESENTACIÓN
+// =====================================
+
+function escaparPago($valor)
+{
+    return htmlspecialchars(
+        (string) $valor,
+        ENT_QUOTES,
+        "UTF-8"
+    );
+}
+
+function claseErrorPago($errores, $campo)
+{
+    return !empty($errores[$campo])
+        ? " is-invalid"
+        : "";
+}
+
+function mostrarErrorPago($errores, $campo)
+{
+    if (!empty($errores[$campo])) {
+
+        echo '<div class="invalid-feedback d-block">'
+            . escaparPago($errores[$campo])
+            . '</div>';
+    }
+}
+
+
+// =====================================
+// MEDIOS DE PAGO
+// =====================================
 
 $metodosPago = [
-    "tarjeta"       => ["nombre" => "Tarjeta de crédito o débito", "icono" => "bi-credit-card-2-front"],
-    "transferencia" => ["nombre" => "Transferencia bancaria", "icono" => "bi-bank"],
-    "billetera"     => ["nombre" => "Billetera virtual", "icono" => "bi-wallet2"],
+
+    "tarjeta" => [
+        "nombre" => "Tarjeta de crédito o débito",
+        "icono" => "bi-credit-card-2-front"
+    ],
+
+    "transferencia" => [
+        "nombre" => "Transferencia bancaria",
+        "icono" => "bi-bank"
+    ],
+
+    "billetera" => [
+        "nombre" => "Billetera virtual",
+        "icono" => "bi-wallet2"
+    ]
+
 ];
 
 $entidades = [
+
     "tarjeta" => [
         "visa" => "Visa",
         "mastercard" => "Mastercard",
-        "amex" => "American Express",
+        "amex" => "American Express"
     ],
+
     "transferencia" => [
         "nacion" => "Banco Nación",
         "provincia" => "Banco Provincia",
         "galicia" => "Banco Galicia",
-        "santander" => "Santander",
+        "santander" => "Banco Santander"
     ],
+
     "billetera" => [
         "mercadopago" => "Mercado Pago",
         "uala" => "Ualá",
         "naranjax" => "Naranja X",
-        "modo" => "MODO",
-    ],
+        "modo" => "MODO"
+    ]
+
 ];
 
 
-// DATOS QUE LLEGAN POR GET O POST
+// =====================================
+// VALIDAR IDENTIFICADOR
+// =====================================
 
-$datos = $_SERVER["REQUEST_METHOD"] === "POST"
-    ? $_POST
-    : $_GET;
+$datos = $esPost ? $_POST : $_GET;
 
-$id = (int) ($datos["id"] ?? 0);
+$id = $datos["id"] ?? "";
 
-if ($id <= 0) {
+if (!esEnteroReserva($id, 1, 2147483647)) {
 
-    header("Location: gestionReservas.php");
+    header("Location: gestionReservas.php", true, 303);
     exit();
 }
 
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
+$id = (int) $id;
 
-    cancelarReservasVencidas($conexion);
+$error = "";
+
+$errores = [];
+
+
+// =====================================
+// PROCESAR RESERVAS VENCIDAS
+// =====================================
+
+if ($esPost) {
+
+    if (!cancelarReservasVencidas($conexion)) {
+
+        $error = "No se pudo actualizar la reserva. Intentá nuevamente.";
+    }
 }
+
+
+// =====================================
+// OBTENER RESERVA DEL USUARIO
+// =====================================
 
 $reserva = obtenerDetalleReserva(
     $conexion,
@@ -74,99 +144,434 @@ $reserva = obtenerDetalleReserva(
 
 if (!$reserva) {
 
-    header("Location: gestionReservas.php");
+    header("Location: gestionReservas.php", true, 303);
     exit();
 }
 
 
-// Recuperar el viaje desde la base de datos, no desde la URL.
-$tramosPago = obtenerTramosReserva($conexion, $id, $codUsuario);
-$esIdaVuelta = count($tramosPago) === 2;
-$totalPago = array_sum(array_column($tramosPago, 'precioFinalReserva'));
-$contexto = [];
-if ($esIdaVuelta && count($tramosPago) === 2) {
-    $contexto = ['desdeReserva' => '1', 'tipoViaje' => 'idaVuelta', 'tramo' => 'vuelta',
-        'reservaIda' => (int)$tramosPago[0]['codReserva'], 'reserva' => (int)$tramosPago[1]['codReserva']];
-}
-$esPendiente = count($tramosPago) === 2 || (count($tramosPago) === 1 && $reserva['tramoReserva'] !== 'vuelta');
+// =====================================
+// RECUPERAR TODOS LOS TRAMOS
+// =====================================
+
+$tramosPago = obtenerTramosReserva(
+    $conexion,
+    $id,
+    $codUsuario
+);
+
+$tiposTramo = array_column(
+    $tramosPago,
+    "tramoReserva"
+);
+
+$esIdaVuelta =
+    $tiposTramo === ["ida", "vuelta"];
+
+$esViajeValido =
+    $tiposTramo === ["soloIda"]
+    || $tiposTramo === ["ida"]
+    || $esIdaVuelta;
+
+$esPendiente = $esViajeValido;
+
+$estaConfirmada = $esViajeValido;
+
+$totalCentavos = 0;
+
 foreach ($tramosPago as $tramoPago) {
-    if ($tramoPago['estadoReserva'] !== 'pendiente de pago' || !$tramoPago['plazoVigente']) $esPendiente = false;
-}
-if (!$esPendiente && $_SERVER['REQUEST_METHOD'] === 'GET') {
-    header('Location: gestionReservas.php');
-    exit();
+
+    $importe = $tramoPago["precioFinalReserva"];
+
+    if (
+        !is_numeric($importe)
+        || !is_finite((float) $importe)
+        || $importe < 0
+    ) {
+
+        $esPendiente = false;
+
+        $estaConfirmada = false;
+
+        $error = "El importe de la reserva no es válido.";
+
+        continue;
+    }
+
+    $totalCentavos += (int) round(
+        (float) $importe * 100
+    );
+
+    if (
+        $tramoPago["estadoReserva"] !== "pendiente de pago"
+        || !(int) $tramoPago["plazoVigente"]
+    ) {
+
+        $esPendiente = false;
+    }
+
+    if ($tramoPago["estadoReserva"] !== "confirmada") {
+
+        $estaConfirmada = false;
+    }
 }
 
-// MEDIO DE PAGO GUARDADO POR EL USUARIO
+$totalPago = $totalCentavos / 100;
+
+$esGratuita =
+    $esViajeValido
+    && $totalCentavos === 0;
+
+
+// =====================================
+// CONTEXTO DEL VIAJE
+// =====================================
+
+$contexto = [];
+
+if ($esIdaVuelta) {
+
+    $contexto = [
+
+        "desdeReserva" => "1",
+
+        "tipoViaje" => "idaVuelta",
+
+        "tramo" => "vuelta",
+
+        "reservaIda" =>
+            (int) $tramosPago[0]["codReserva"],
+
+        "reserva" =>
+            (int) $tramosPago[1]["codReserva"]
+
+    ];
+}
+
+$queryVolver = $contexto
+    ? "?" . http_build_query($contexto)
+    : "";
+
+
+// =====================================
+// PREFERENCIA DE PAGO GUARDADA
+// =====================================
 
 $metodoGuardado = "";
 $entidadGuardada = "";
 $datoGuardado = "";
 $ultimosGuardados = "";
 
-$consulta = $conexion->prepare(
-    "SELECT medioPago, entidadPago, datoPago, ultimosDigitos
-     FROM preferenciasPago
-     WHERE codUsuario = ?"
-);
+try {
 
-$consulta->bind_param("i", $codUsuario);
-$consulta->execute();
+    $consulta = $conexion->prepare(
+        "SELECT medioPago,
+                entidadPago,
+                datoPago,
+                ultimosDigitos
+         FROM preferenciasPago
+         WHERE codUsuario = ?"
+    );
 
-$preferencia = $consulta->get_result()->fetch_assoc();
+    try {
 
-$consulta->close();
+        $consulta->bind_param("i", $codUsuario);
+        $consulta->execute();
 
-if (
-    $preferencia
-    && isset($metodosPago[$preferencia["medioPago"]])
-) {
+        $preferencia = $consulta
+            ->get_result()
+            ->fetch_assoc();
 
-    $metodoGuardado = $preferencia["medioPago"];
-    $entidadGuardada = (string) $preferencia["entidadPago"];
-    $datoGuardado = (string) $preferencia["datoPago"];
-    $ultimosGuardados = (string) $preferencia["ultimosDigitos"];
+    } finally {
+
+        $consulta->close();
+    }
+
+    if (
+        $preferencia
+        && isset(
+            $metodosPago[$preferencia["medioPago"]]
+        )
+        && isset(
+            $entidades[$preferencia["medioPago"]]
+                      [$preferencia["entidadPago"]]
+        )
+    ) {
+
+        $metodoGuardado =
+            $preferencia["medioPago"];
+
+        $entidadGuardada =
+            (string) $preferencia["entidadPago"];
+
+        $datoGuardado =
+            (string) $preferencia["datoPago"];
+
+        $ultimosGuardados =
+            (string) $preferencia["ultimosDigitos"];
+
+        if (!preg_match("/^[0-9]{4}$/D", $ultimosGuardados)) {
+
+            $ultimosGuardados = "";
+        }
+    }
+
+} catch (Throwable $e) {
+
+    error_log(
+        "No se pudo recuperar la preferencia de pago."
+    );
 }
 
 
+// =====================================
+// VALORES INICIALES DEL FORMULARIO
+// =====================================
+
 $metodoSeleccionado = $metodoGuardado;
 
-$error = "";
+$recordarPreferencia = $metodoGuardado !== "";
+
+$entidadActual = [];
+
+$datoActual = [];
+
+foreach ($metodosPago as $clave => $metodo) {
+
+    $esGuardado = $metodoGuardado === $clave;
+
+    $entidadActual[$clave] = $esGuardado
+        ? $entidadGuardada
+        : "";
+
+    $datoActual[$clave] = $esGuardado
+        ? $datoGuardado
+        : "";
+}
 
 
-// PROCESAR EL PAGO
+// =====================================
+// PROCESAR PAGO
+// =====================================
 
-// El control central ya validó CSRF y el envío de un solo uso.
+if ($esPost) {
 
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    exigirPostCsrf();
 
-    $metodoSeleccionado = $_POST["medioPago"] ?? "";
+    if ($estaConfirmada) {
 
-    $entidad = $_POST["entidad_" . $metodoSeleccionado] ?? "";
+        header(
+            "Location: ../historialCompras.php?confirmada=1",
+            true,
+            303
+        );
 
-    $dato = trim($_POST["dato_" . $metodoSeleccionado] ?? "");
+        exit();
+    }
 
+    if (!$esPendiente) {
 
-    $erroresPago = erroresCampos([
-        'Medio de pago' => isset($metodosPago[$metodoSeleccionado]) ? '' : 'Seleccione una opción válida.',
-        'Entidad' => isset($entidades[$metodoSeleccionado][$entidad]) ? '' : 'Seleccione una entidad válida.',
-        'Titular o correo' => $metodoSeleccionado === 'billetera' ? validarEmail($dato) : validarNombre($dato),
-        'Tarjeta' => $metodoSeleccionado === 'tarjeta'
-            ? validarTarjetaSimulada($_POST['numeroTarjeta'] ?? '', $_POST['vencimiento'] ?? '', $_POST['codigoSeguridad'] ?? '') : '',
-        'Preferencia' => isset($_POST['guardarPreferencia']) && $_POST['guardarPreferencia'] !== '1' ? 'Opción inválida.' : ''
-    ]);
-    if ($erroresPago !== '') {
-        $error = $erroresPago;
-    } elseif (!$esPendiente) {
+        $error = "Esta reserva ya no está disponible para pagar.";
+    }
 
-        if ($reserva["estadoReserva"] !== "confirmada") {
+    // Las reservas gratuitas no requieren
+    // ningún medio de pago.
 
-            $error = "Esta reserva ya no está disponible para pagar.";
+    if ($error === "" && !$esGratuita) {
+
+        $metodoSeleccionado =
+            $_POST["medioPago"] ?? "";
+
+        $recordarPreferencia =
+            ($_POST["guardarPreferencia"] ?? "") === "1";
+
+        // Conservar únicamente valores no sensibles
+        // y con longitudes controladas.
+
+        foreach ($metodosPago as $clave => $metodo) {
+
+            $valorEntidad =
+                $_POST["entidad_" . $clave] ?? "";
+
+            $valorDato = trim(
+                $_POST["dato_" . $clave] ?? ""
+            );
+
+            $entidadActual[$clave] =
+                isset($entidades[$clave][$valorEntidad])
+                    ? $valorEntidad
+                    : "";
+
+            $datoActual[$clave] =
+                mb_strlen($valorDato) <= 100
+                    ? $valorDato
+                    : "";
         }
 
-    } else {
+        // Validar medio de pago
 
-        // CONFIRMAR LA RESERVA
+        if (!isset($metodosPago[$metodoSeleccionado])) {
+
+            $errores["medioPago"] =
+                "Seleccioná un medio de pago válido.";
+
+            $metodoSeleccionado = "";
+
+        } else {
+
+            $entidad =
+                $_POST["entidad_" . $metodoSeleccionado]
+                ?? "";
+
+            $dato = trim(
+                $_POST["dato_" . $metodoSeleccionado]
+                ?? ""
+            );
+
+            // Validar entidad
+
+            if (
+                !isset(
+                    $entidades[$metodoSeleccionado][$entidad]
+                )
+            ) {
+
+                $errores[
+                    "entidad_" . $metodoSeleccionado
+                ] = "Seleccioná una opción válida.";
+            }
+
+            // Validar titular o correo
+
+            $errorDato =
+                $metodoSeleccionado === "billetera"
+                    ? validarEmail($dato)
+                    : validarNombre($dato);
+
+            if ($errorDato !== "") {
+
+                $errores[
+                    "dato_" . $metodoSeleccionado
+                ] = $errorDato;
+            }
+
+            // Validaciones de tarjeta simulada
+
+            if ($metodoSeleccionado === "tarjeta") {
+
+                $numero = trim(
+                    $_POST["numeroTarjeta"] ?? ""
+                );
+
+                $vencimiento = trim(
+                    $_POST["vencimiento"] ?? ""
+                );
+
+                $codigo = trim(
+                    $_POST["codigoSeguridad"] ?? ""
+                );
+
+                $digitos = str_replace(
+                    " ",
+                    "",
+                    $numero
+                );
+
+                // Número de tarjeta
+
+                if (
+                    !preg_match(
+                        "/^[0-9]{13,19}$/D",
+                        $digitos
+                    )
+                ) {
+
+                    $errores["numeroTarjeta"] =
+                        "Ingresá un número de tarjeta válido.";
+                }
+
+                // Fecha de vencimiento
+
+                if (
+                    !preg_match(
+                        "/^(0[1-9]|1[0-2])\/([0-9]{2})$/D",
+                        $vencimiento,
+                        $partes
+                    )
+                ) {
+
+                    $errores["vencimiento"] =
+                        "Ingresá una fecha válida (MM/AA).";
+
+                } else {
+
+                    $mes = (int) $partes[1];
+
+                    $anio = 2000 + (int) $partes[2];
+
+                    if (
+                        $anio < (int) date("Y")
+                        || (
+                            $anio === (int) date("Y")
+                            && $mes < (int) date("n")
+                        )
+                    ) {
+
+                        $errores["vencimiento"] =
+                            "La tarjeta está vencida.";
+                    }
+                }
+
+                // Código de seguridad
+
+                if (
+                    !preg_match(
+                        "/^[0-9]{3,4}$/D",
+                        $codigo
+                    )
+                ) {
+
+                    $errores["codigoSeguridad"] =
+                        "Ingresá un código de seguridad válido.";
+                }
+
+                // Mantener la validación centralizada
+
+                if (
+                    empty($errores["numeroTarjeta"])
+                    && empty($errores["vencimiento"])
+                    && empty($errores["codigoSeguridad"])
+                ) {
+
+                    $errorTarjeta = validarTarjetaSimulada(
+                        $numero,
+                        $vencimiento,
+                        $codigo
+                    );
+
+                    if ($errorTarjeta !== "") {
+
+                        $errores["tarjeta"] =
+                            $errorTarjeta;
+                    }
+                }
+            }
+        }
+
+        if (
+            isset($_POST["guardarPreferencia"])
+            && $_POST["guardarPreferencia"] !== "1"
+        ) {
+
+            $errores["guardarPreferencia"] =
+                "La opción seleccionada no es válida.";
+        }
+    }
+
+    // =====================================
+    // CONFIRMAR TODOS LOS TRAMOS
+    // =====================================
+
+    if ($error === "" && empty($errores)) {
 
         $confirmada = confirmarReserva(
             $conexion,
@@ -176,119 +581,137 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         if (!$confirmada) {
 
-            $error = "No se pudo procesar el pago. Verificá la reserva e intentá otra vez.";
+            $error =
+                "No se pudo confirmar la reserva. Verificá su estado e intentá nuevamente.";
 
         } else {
 
-            // RECORDAR O BORRAR LOS DATOS DEL MEDIO DE PAGO
+            // =====================================
+            // GUARDAR PREFERENCIA DE PAGO
+            // =====================================
 
-            if (isset($_POST["guardarPreferencia"])) {
+            // La preferencia no forma parte del pago.
+            // Si falla, la reserva sigue confirmada.
 
-                /*
-                    Del número de tarjeta se guardan
-                    solamente los últimos 4 dígitos.
+            if (!$esGratuita) {
 
-                    El vencimiento y el código de seguridad
-                    nunca se guardan.
-                */
+                try {
 
-                $digitos = preg_replace(
-                    "/ /",
-                    "",
-                    $_POST["numeroTarjeta"] ?? ""
-                );
+                    if ($recordarPreferencia) {
 
-                $ultimos = (
-                    $metodoSeleccionado === "tarjeta"
-                    && strlen($digitos) >= 4
-                )
-                    ? substr($digitos, -4)
-                    : "";
+                        $ultimos = "";
 
-                $dato = mb_substr($dato, 0, 100);
+                        if ($metodoSeleccionado === "tarjeta") {
 
-                $guardar = $conexion->prepare(
-                    "INSERT INTO preferenciasPago
-                        (
-                            codUsuario,
-                            medioPago,
-                            entidadPago,
-                            datoPago,
-                            ultimosDigitos
-                        )
-                     VALUES (?, ?, ?, ?, ?)
-                     ON DUPLICATE KEY UPDATE
-                        medioPago = VALUES(medioPago),
-                        entidadPago = VALUES(entidadPago),
-                        datoPago = VALUES(datoPago),
-                        ultimosDigitos = VALUES(ultimosDigitos)"
-                );
+                            $ultimos = substr(
+                                $digitos,
+                                -4
+                            );
+                        }
 
-                $guardar->bind_param(
-                    "issss",
-                    $codUsuario,
-                    $metodoSeleccionado,
-                    $entidad,
-                    $dato,
-                    $ultimos
-                );
+                        $guardar = $conexion->prepare(
+                            "INSERT INTO preferenciasPago
+                            (
+                                codUsuario,
+                                medioPago,
+                                entidadPago,
+                                datoPago,
+                                ultimosDigitos
+                            )
+                            VALUES (?, ?, ?, ?, ?)
 
-            } else {
+                            ON DUPLICATE KEY UPDATE
+                                medioPago = VALUES(medioPago),
+                                entidadPago = VALUES(entidadPago),
+                                datoPago = VALUES(datoPago),
+                                ultimosDigitos = VALUES(ultimosDigitos)"
+                        );
 
-                $guardar = $conexion->prepare(
-                    "DELETE FROM preferenciasPago
-                     WHERE codUsuario = ?"
-                );
+                        try {
 
-                $guardar->bind_param(
-                    "i",
-                    $codUsuario
-                );
+                            $guardar->bind_param(
+                                "issss",
+                                $codUsuario,
+                                $metodoSeleccionado,
+                                $entidad,
+                                $dato,
+                                $ultimos
+                            );
+
+                            $guardar->execute();
+
+                        } finally {
+
+                            $guardar->close();
+                        }
+
+                    } else {
+
+                        $guardar = $conexion->prepare(
+                            "DELETE FROM preferenciasPago
+                             WHERE codUsuario = ?"
+                        );
+
+                        try {
+
+                            $guardar->bind_param(
+                                "i",
+                                $codUsuario
+                            );
+
+                            $guardar->execute();
+
+                        } finally {
+
+                            $guardar->close();
+                        }
+                    }
+
+                } catch (Throwable $e) {
+
+                    error_log(
+                        "No se pudo actualizar la preferencia de pago."
+                    );
+                }
             }
 
-            $guardar->execute();
-            $guardar->close();
+            header(
+                "Location: ../historialCompras.php?confirmada=1",
+                true,
+                303
+            );
 
-
-            header("Location: ../historialCompras.php?confirmada=1");
             exit();
         }
     }
 }
 
 
+// =====================================
+// POST / REDIRECT / GET
+// =====================================
 
-// PRG: recuperar sólo presentación y valores no sensibles.
-extract(terminarFormulario('usuario/reservas/pagarReserva.php', [
-    'error' => $error ?? '',
-    'metodoSeleccionado' => $metodoSeleccionado ?? '',
-    'contexto' => $contexto ?? ''
-], ['medioPago', 'entidad_tarjeta', 'entidad_transferencia', 'entidad_billetera', 'dato_tarjeta', 'dato_transferencia', 'dato_billetera', 'guardarPreferencia'], ['id' => $id]), EXTR_OVERWRITE);
+// No se almacenan números de tarjeta,
+// vencimientos ni códigos de seguridad.
 
-// VALORES DE LOS CAMPOS
-
-$entidadActual = [];
-$datoActual = [];
-
-foreach ($metodosPago as $clave => $metodo) {
-
-    $esGuardado = $metodoGuardado === $clave;
-
-    $entidadActual[$clave] =
-        $_POST["entidad_" . $clave]
-        ?? ($esGuardado ? $entidadGuardada : "");
-
-    $datoActual[$clave] =
-        $_POST["dato_" . $clave]
-        ?? ($esGuardado ? $datoGuardado : "");
-}
-
-
-// EL BOTÓN VOLVER CONSERVA LOS DATOS DEL PROCESO
-
-$queryVolver = $contexto
-    ? "?" . http_build_query($contexto)
-    : "";
+extract(
+    terminarFormulario(
+        "usuario/reservas/pagarReserva.php",
+        [
+            "error" => $error,
+            "errores" => $errores,
+            "metodoSeleccionado" => $metodoSeleccionado,
+            "entidadActual" => $entidadActual,
+            "datoActual" => $datoActual,
+            "recordarPreferencia" => $recordarPreferencia
+        ],
+        [],
+        [
+            "id" => $id
+        ]
+    ),
+    EXTR_OVERWRITE
+);
 
 ?>
 
@@ -300,17 +723,33 @@ $queryVolver = $contexto
 
     <meta charset="UTF-8">
 
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
 
     <title>Nuvia - Pagar reserva</title>
 
-    <link rel="icon" type="image/png" href="../../imagenes/logo.png">
+    <link
+        rel="icon"
+        type="image/png"
+        href="../../imagenes/logo.png"
+    >
 
-    <link rel="stylesheet" href="../../css/bootstrap.min.css">
+    <link
+        rel="stylesheet"
+        href="../../css/bootstrap.min.css"
+    >
 
-    <link rel="stylesheet" href="../../css/bootstrap-icons.css">
+    <link
+        rel="stylesheet"
+        href="../../css/bootstrap-icons.css"
+    >
 
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261207">
+    <link
+        rel="stylesheet"
+        href="<?= escaparPago(urlApp("css/estilos.css")) ?>?v=20261213"
+    >
 
 </head>
 
@@ -320,47 +759,132 @@ $queryVolver = $contexto
 
     <main class="pago-contenedor" id="contenido">
 
-        <section class="pago-card" aria-labelledby="tituloPago">
+        <section
+            class="pago-card"
+            aria-labelledby="tituloPago"
+        >
 
             <a
-                href="gestionReservas.php<?= htmlspecialchars($queryVolver) ?>"
+                href="gestionReservas.php<?= escaparPago($queryVolver) ?>"
                 class="pago-volver"
             >
 
-                <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                <i
+                    class="bi bi-arrow-left"
+                    aria-hidden="true"
+                ></i>
 
                 Volver a reservas pendientes
 
             </a>
 
-
             <h1 id="tituloPago">
 
-                <?= $esIdaVuelta ? "Pagar viaje de ida y vuelta" : "Pagar reserva " . (int)$reserva["codReserva"] ?>
+                <?php if ($esIdaVuelta): ?>
+
+                    Pagar viaje de ida y vuelta
+
+                <?php else: ?>
+
+                    Pagar reserva <?= (int) $reserva["codReserva"] ?>
+
+                <?php endif; ?>
 
             </h1>
 
             <p class="pago-subtitulo">
 
-                Elegí cómo querés pagar. Todos los campos son obligatorios.
+                <?php if ($esGratuita): ?>
+
+                    Confirmá tu reserva sin costo.
+
+                <?php else: ?>
+
+                    Elegí cómo querés pagar. Todos los campos del medio seleccionado son obligatorios.
+
+                <?php endif; ?>
 
             </p>
 
 
+            <!-- RESUMEN DEL VIAJE -->
+
             <dl class="pago-resumen">
+
                 <?php foreach ($tramosPago as $tramoPago): ?>
-                    <div><dt><?= $esIdaVuelta ? ucfirst($tramoPago['tramoReserva']) : 'Vuelo' ?></dt>
-                    <dd><?= htmlspecialchars($tramoPago['origenVuelo']) ?> → <?= htmlspecialchars($tramoPago['destinoVuelo']) ?></dd></div>
-                    <div><dt>Salida y aerolínea</dt><dd><?= date('d/m/Y', strtotime($tramoPago['fechaSalidaVuelo'])) ?> · <?= htmlspecialchars($tramoPago['nombreAerolinea']) ?></dd></div>
-                    <div><dt>Precio del tramo</dt><dd>$<?= number_format((float)$tramoPago['precioFinalReserva'], 2, ',', '.') ?></dd></div>
+
+                    <div>
+
+                        <dt>
+
+                            <?= $esIdaVuelta
+                                ? escaparPago(ucfirst($tramoPago["tramoReserva"]))
+                                : "Vuelo" ?>
+
+                        </dt>
+
+                        <dd class="text-break">
+
+                            <?= escaparPago($tramoPago["origenVuelo"]) ?>
+
+                            →
+
+                            <?= escaparPago($tramoPago["destinoVuelo"]) ?>
+
+                        </dd>
+
+                    </div>
+
+                    <div>
+
+                        <dt>Salida y aerolínea</dt>
+
+                        <dd class="text-break">
+
+                            <?= date(
+                                "d/m/Y",
+                                strtotime($tramoPago["fechaSalidaVuelo"])
+                            ) ?>
+
+                            ·
+
+                            <?= escaparPago($tramoPago["nombreAerolinea"]) ?>
+
+                        </dd>
+
+                    </div>
+
+                    <div>
+
+                        <dt>Precio del tramo</dt>
+
+                        <dd>
+
+                            $<?= number_format(
+                                (float) $tramoPago["precioFinalReserva"],
+                                2,
+                                ",",
+                                "."
+                            ) ?>
+
+                        </dd>
+
+                    </div>
+
                 <?php endforeach; ?>
+
                 <div class="pago-resumen-total">
 
                     <dt>Total a pagar</dt>
 
                     <dd class="pago-total">
 
-                        $<?= number_format((float) $totalPago, 2, ",", ".") ?>
+                        $<?= number_format(
+                            $totalPago,
+                            2,
+                            ",",
+                            "."
+                        ) ?>
 
                     </dd>
 
@@ -369,34 +893,48 @@ $queryVolver = $contexto
             </dl>
 
 
+            <!-- MENSAJES GENERALES -->
+
             <?php if ($error !== ""): ?>
 
                 <div class="alert alert-danger" role="alert">
 
-                    <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+                    <i class="bi bi-exclamation-triangle-fill"></i>
 
-                    <?= htmlspecialchars($error) ?>
+                    <?= escaparPago($error) ?>
 
                 </div>
 
             <?php endif; ?>
 
 
+            <!-- ESTADO DE LA RESERVA -->
+
             <?php if (!$esPendiente): ?>
 
-                <?php if ($reserva["estadoReserva"] === "confirmada"): ?>
+                <?php if ($estaConfirmada): ?>
 
-                    <div class="alert alert-success" role="status">
+                    <div class="alert alert-success">
 
                         <i class="bi bi-check-circle-fill"></i>
 
-                        ¡Compra realizada con éxito! Tu reserva está confirmada.
+                        ¡Compra realizada con éxito!
+                        Tu reserva está confirmada.
 
                     </div>
 
+                    <a
+                        href="../historialCompras.php"
+                        class="btn btn-nuvia"
+                    >
+
+                        Ver historial de compras
+
+                    </a>
+
                 <?php else: ?>
 
-                    <div class="alert alert-danger" role="alert">
+                    <div class="alert alert-danger">
 
                         Esta reserva ya no está disponible para pagar.
 
@@ -407,385 +945,513 @@ $queryVolver = $contexto
             <?php else: ?>
 
 
-                <form method="POST" action="pagarReserva.php" novalidate>
+                <!-- FORMULARIO DE PAGO -->
+
+                <form
+                    method="POST"
+                    action="pagarReserva.php"
+                    novalidate
+                >
 
                     <?= campoTokenFormulario() ?>
 
                     <input
                         type="hidden"
                         name="id"
-                        value="<?= (int) $id ?>"
+                        value="<?= $id ?>"
                     >
 
-                    <?php foreach ($contexto as $clave => $valor): ?>
 
-                        <input
-                            type="hidden"
-                            name="<?= htmlspecialchars($clave) ?>"
-                            value="<?= htmlspecialchars((string) $valor) ?>"
-                        >
+                    <?php if ($esGratuita): ?>
 
-                    <?php endforeach; ?>
+                        <div class="alert alert-success">
 
+                            <i class="bi bi-check-circle-fill"></i>
 
-                    <fieldset class="pago-metodos">
+                            El importe total de tu reserva es de $0,00.
+                            No necesitás ingresar un medio de pago.
 
-                        <legend>Medio de pago</legend>
+                        </div>
 
-                        <?php foreach ($metodosPago as $valor => $metodo): ?>
-
-                            <label class="pago-opcion">
-
-                                <input
-                                    type="radio"
-                                    name="medioPago"
-                                    value="<?= $valor ?>"
-                                    <?= $metodoSeleccionado === $valor ? "checked" : "" ?>
-                                    required
-                                >
-
-                                <i class="bi <?= $metodo["icono"] ?>" aria-hidden="true"></i>
-
-                                <span>
-
-                                    <?= htmlspecialchars($metodo["nombre"]) ?>
-
-                                </span>
-
-                            </label>
-
-                        <?php endforeach; ?>
-
-                    </fieldset>
+                    <?php else: ?>
 
 
-                    <!-- TARJETA -->
+                        <!-- MEDIOS DE PAGO -->
 
-                    <div class="pago-datos" data-pago="tarjeta">
+                        <fieldset class="pago-metodos">
 
-                        <p class="pago-ayuda">
+                            <legend>Medio de pago</legend>
 
-                            Usá datos ficticios.
+                            <?php foreach ($metodosPago as $valor => $metodo): ?>
 
-                            Por ejemplo:
+                                <label class="pago-opcion">
 
-                            <strong>4242 4242 4242 4242</strong>.
+                                    <input
+                                        type="radio"
+                                        name="medioPago"
+                                        value="<?= escaparPago($valor) ?>"
+                                        class="<?= !empty($errores["medioPago"]) ? "is-invalid" : "" ?>"
+                                        <?= $metodoSeleccionado === $valor ? "checked" : "" ?>
+                                        required
+                                    >
 
-                            De la tarjeta solo se guardan los últimos 4 dígitos;
-                            el vencimiento y el código de seguridad nunca se guardan.
+                                    <i
+                                        class="bi <?= escaparPago($metodo["icono"]) ?>"
+                                        aria-hidden="true"
+                                    ></i>
 
-                        </p>
+                                    <span>
+
+                                        <?= escaparPago($metodo["nombre"]) ?>
+
+                                    </span>
+
+                                </label>
+
+                            <?php endforeach; ?>
+
+                        </fieldset>
+
+                        <?php mostrarErrorPago($errores, "medioPago"); ?>
 
 
-                        <?php if ($metodoGuardado === "tarjeta" && $ultimosGuardados !== ""): ?>
+                        <!-- TARJETA -->
+
+                        <div class="pago-datos" data-pago="tarjeta">
 
                             <p class="pago-ayuda">
 
-                                Tarjeta guardada terminada en
+                                Usá datos ficticios.
 
-                                <strong><?= htmlspecialchars($ultimosGuardados) ?></strong>.
+                                Por ejemplo:
+
+                                <strong>4242 4242 4242 4242</strong>.
+
+                                De la tarjeta solo se guardan los últimos
+                                4 dígitos si elegís recordar tus datos.
+
+                                El vencimiento y el código de seguridad
+                                nunca se guardan.
 
                             </p>
 
-                        <?php endif; ?>
+                            <?php if (
+                                $metodoGuardado === "tarjeta"
+                                && $ultimosGuardados !== ""
+                            ): ?>
+
+                                <p class="pago-ayuda">
+
+                                    Tarjeta guardada terminada en
+
+                                    <strong>
+
+                                        <?= escaparPago($ultimosGuardados) ?>
+
+                                    </strong>.
+
+                                </p>
+
+                            <?php endif; ?>
 
 
-                        <label class="form-label" for="entidad-tarjeta">
+                            <label
+                                class="form-label"
+                                for="entidad-tarjeta"
+                            >
 
-                            Tipo de tarjeta
+                                Tipo de tarjeta
 
-                        </label>
+                            </label>
 
-                        <select
-                            class="form-select"
-                            id="entidad-tarjeta"
-                            name="entidad_tarjeta"
+                            <select
+                                class="form-select<?= claseErrorPago($errores, "entidad_tarjeta") ?>"
+                                id="entidad-tarjeta"
+                                name="entidad_tarjeta"
+                            >
+
+                                <option value="">
+                                    Elegí una opción
+                                </option>
+
+                                <?php foreach ($entidades["tarjeta"] as $v => $n): ?>
+
+                                    <option
+                                        value="<?= escaparPago($v) ?>"
+                                        <?= $entidadActual["tarjeta"] === $v ? "selected" : "" ?>
+                                    >
+
+                                        <?= escaparPago($n) ?>
+
+                                    </option>
+
+                                <?php endforeach; ?>
+
+                            </select>
+
+                            <?php mostrarErrorPago($errores, "entidad_tarjeta"); ?>
+
+
+                            <label
+                                class="form-label"
+                                for="numeroTarjeta"
+                            >
+
+                                Número de tarjeta
+
+                            </label>
+
+                            <input
+                                class="form-control<?= claseErrorPago($errores, "numeroTarjeta") ?>"
+                                id="numeroTarjeta"
+                                name="numeroTarjeta"
+                                type="text"
+                                inputmode="numeric"
+                                autocomplete="off"
+                                maxlength="23"
+                                placeholder="0000 0000 0000 0000"
+                            >
+
+                            <?php mostrarErrorPago($errores, "numeroTarjeta"); ?>
+
+
+                            <div class="pago-fila">
+
+                                <div>
+
+                                    <label
+                                        class="form-label"
+                                        for="vencimiento"
+                                    >
+
+                                        Vencimiento
+
+                                    </label>
+
+                                    <input
+                                        class="form-control<?= claseErrorPago($errores, "vencimiento") ?>"
+                                        id="vencimiento"
+                                        name="vencimiento"
+                                        type="text"
+                                        inputmode="numeric"
+                                        autocomplete="off"
+                                        maxlength="5"
+                                        placeholder="MM/AA"
+                                    >
+
+                                    <?php mostrarErrorPago($errores, "vencimiento"); ?>
+
+                                </div>
+
+                                <div>
+
+                                    <label
+                                        class="form-label"
+                                        for="codigoSeguridad"
+                                    >
+
+                                        Código de seguridad
+
+                                    </label>
+
+                                    <div class="cvv-contenedor">
+
+                                        <input
+                                            class="form-control<?= claseErrorPago($errores, "codigoSeguridad") ?>"
+                                            id="codigoSeguridad"
+                                            name="codigoSeguridad"
+                                            type="password"
+                                            inputmode="numeric"
+                                            autocomplete="off"
+                                            maxlength="4"
+                                            placeholder="***"
+                                        >
+
+                                        <button
+                                            type="button"
+                                            id="mostrarCvv"
+                                            class="cvv-ojito"
+                                            aria-label="Mantener presionado para mostrar el código de seguridad"
+                                        >
+                                            <i class="bi bi-eye"></i>
+                                        </button>
+
+                                    </div>
+
+                                    <?php mostrarErrorPago($errores, "codigoSeguridad"); ?>
+
+                                </div>
+
+                            </div>
+
+
+                            <label
+                                class="form-label"
+                                for="titularTarjeta"
+                            >
+
+                                Nombre del titular
+
+                            </label>
+
+                            <input
+                                class="form-control<?= claseErrorPago($errores, "dato_tarjeta") ?>"
+                                id="titularTarjeta"
+                                name="dato_tarjeta"
+                                type="text"
+                                autocomplete="off"
+                                placeholder="Como figura en la tarjeta"
+                                maxlength="100"
+                                value="<?= escaparPago($datoActual["tarjeta"]) ?>"
+                            >
+
+                            <?php mostrarErrorPago($errores, "dato_tarjeta"); ?>
+
+                            <?php mostrarErrorPago($errores, "tarjeta"); ?>
+
+                        </div>
+
+
+                        <!-- TRANSFERENCIA -->
+
+                        <div
+                            class="pago-datos"
+                            data-pago="transferencia"
                         >
 
-                            <option value="">Elegí una opción</option>
+                            <div
+                                class="pago-cuenta"
+                                aria-label="Datos ficticios de la cuenta de destino"
+                            >
 
-                            <?php foreach ($entidades["tarjeta"] as $v => $n): ?>
+                                <p>
 
-                                <option
-                                    value="<?= $v ?>"
-                                    <?= $entidadActual["tarjeta"] === $v ? "selected" : "" ?>
-                                >
+                                    <span>Titular</span>
 
-                                    <?= htmlspecialchars($n) ?>
+                                    <strong>Nuvia Viajes S.A.</strong>
+
+                                </p>
+
+                                <p>
+
+                                    <span>CBU</span>
+
+                                    <strong>0000003100012345678901</strong>
+
+                                </p>
+
+                                <p>
+
+                                    <span>Alias</span>
+
+                                    <strong>nuvia.viajes</strong>
+
+                                </p>
+
+                            </div>
+
+                            <p class="pago-ayuda">
+
+                                Cuentas ficticias, solo para esta simulación.
+                                No realices transferencias reales.
+
+                            </p>
+
+
+                            <label
+                                class="form-label"
+                                for="entidad-transferencia"
+                            >
+
+                                Banco desde el que transferís
+
+                            </label>
+
+                            <select
+                                class="form-select<?= claseErrorPago($errores, "entidad_transferencia") ?>"
+                                id="entidad-transferencia"
+                                name="entidad_transferencia"
+                            >
+
+                                <option value="">
+
+                                    Elegí un banco
 
                                 </option>
 
-                            <?php endforeach; ?>
+                                <?php foreach ($entidades["transferencia"] as $v => $n): ?>
 
-                        </select>
+                                    <option
+                                        value="<?= escaparPago($v) ?>"
+                                        <?= $entidadActual["transferencia"] === $v ? "selected" : "" ?>
+                                    >
 
+                                        <?= escaparPago($n) ?>
 
-                        <label class="form-label" for="numeroTarjeta">
+                                    </option>
 
-                            Número de tarjeta
+                                <?php endforeach; ?>
 
-                        </label>
+                            </select>
 
-                        <input
-                            class="form-control"
-                            id="numeroTarjeta"
-                            name="numeroTarjeta"
-                            pattern="[0-9]{13,19}"
-                            type="text"
-                            inputmode="numeric"
-                            autocomplete="cc-number"
-                            maxlength="19"
-                            placeholder="<?= $ultimosGuardados !== "" ? "•••• •••• •••• " . htmlspecialchars($ultimosGuardados) : "0000 0000 0000 0000" ?>"
-                        >
+                            <?php mostrarErrorPago($errores, "entidad_transferencia"); ?>
 
 
-                        <div class="pago-fila">
+                            <label
+                                class="form-label"
+                                for="titularCuenta"
+                            >
 
-                            <div>
+                                Nombre del titular de la cuenta
 
-                                <label class="form-label" for="vencimiento">
+                            </label>
 
-                                    Vencimiento
+                            <input
+                                class="form-control<?= claseErrorPago($errores, "dato_transferencia") ?>"
+                                id="titularCuenta"
+                                name="dato_transferencia"
+                                type="text"
+                                autocomplete="off"
+                                placeholder="Nombre y apellido"
+                                maxlength="100"
+                                value="<?= escaparPago($datoActual["transferencia"]) ?>"
+                            >
 
-                                </label>
-
-                                <input
-                                    class="form-control"
-                                    id="vencimiento"
-                                    name="vencimiento"
-                                    pattern="(0[1-9]|1[0-2])/[0-9]{2}"
-                                    type="text"
-                                    inputmode="numeric"
-                                    autocomplete="cc-exp"
-                                    maxlength="5"
-                                    placeholder="MM/AA"
-                                >
-
-                            </div>
-
-
-                            <div>
-
-                                <label class="form-label" for="codigoSeguridad">
-
-                                    Código de seguridad
-
-                                </label>
-
-                                <input
-                                    class="form-control"
-                                    id="codigoSeguridad"
-                                    name="codigoSeguridad"
-                                    pattern="[0-9]{3,4}"
-                                    type="password"
-                                    inputmode="numeric"
-                                    autocomplete="cc-csc"
-                                    maxlength="4"
-                                    placeholder="123"
-                                >
-
-                            </div>
+                            <?php mostrarErrorPago($errores, "dato_transferencia"); ?>
 
                         </div>
 
 
-                        <label class="form-label" for="titularTarjeta">
-
-                            Nombre del titular
-
-                        </label>
-
-                        <input
-                            class="form-control"
-                            id="titularTarjeta"
-                            name="dato_tarjeta"
-                            type="text"
-                            autocomplete="cc-name"
-                            placeholder="Como figura en la tarjeta"
-                            maxlength="100"
-                            value="<?= htmlspecialchars($datoActual["tarjeta"]) ?>"
-                        >
-
-                    </div>
-
-
-                    <!-- TRANSFERENCIA -->
-
-                    <div class="pago-datos" data-pago="transferencia">
+                        <!-- BILLETERA VIRTUAL -->
 
                         <div
-                            class="pago-cuenta"
-                            aria-label="Datos de la cuenta de destino (ficticios)"
+                            class="pago-datos"
+                            data-pago="billetera"
                         >
 
-                            <p>
+                            <label
+                                class="form-label"
+                                for="entidad-billetera"
+                            >
 
-                                <span>Titular</span>
+                                Billetera virtual
 
-                                <strong>Nuvia Viajes S.A.</strong>
+                            </label>
 
-                            </p>
+                            <select
+                                class="form-select<?= claseErrorPago($errores, "entidad_billetera") ?>"
+                                id="entidad-billetera"
+                                name="entidad_billetera"
+                            >
 
-                            <p>
+                                <option value="">
 
-                                <span>CBU</span>
+                                    Elegí una billetera
 
-                                <strong>0000003100012345678901</strong>
+                                </option>
 
-                            </p>
+                                <?php foreach ($entidades["billetera"] as $v => $n): ?>
 
-                            <p>
+                                    <option
+                                        value="<?= escaparPago($v) ?>"
+                                        <?= $entidadActual["billetera"] === $v ? "selected" : "" ?>
+                                    >
 
-                                <span>Alias</span>
+                                        <?= escaparPago($n) ?>
 
-                                <strong>nuvia.viajes</strong>
+                                    </option>
 
-                            </p>
+                                <?php endforeach; ?>
+
+                            </select>
+
+                            <?php mostrarErrorPago($errores, "entidad_billetera"); ?>
+
+
+                            <label
+                                class="form-label"
+                                for="emailBilletera"
+                            >
+
+                                Correo de tu cuenta
+
+                            </label>
+
+                            <input
+                                class="form-control<?= claseErrorPago($errores, "dato_billetera") ?>"
+                                id="emailBilletera"
+                                name="dato_billetera"
+                                type="email"
+                                autocomplete="off"
+                                placeholder="ejemplo@correo.com"
+                                maxlength="100"
+                                value="<?= escaparPago($datoActual["billetera"]) ?>"
+                            >
+
+                            <?php mostrarErrorPago($errores, "dato_billetera"); ?>
 
                         </div>
 
 
-                        <p class="pago-ayuda">
+                        <!-- RECORDAR PREFERENCIA -->
 
-                            Cuentas ficticias, solo para esta simulación.
+                        <label class="pago-recordar">
+
+                            <input
+                                type="checkbox"
+                                name="guardarPreferencia"
+                                value="1"
+                                <?= $recordarPreferencia ? "checked" : "" ?>
+                            >
+
+                            <span>
+
+                                Recordar algunos de estos datos
+                                para próximas reservas
+
+                            </span>
+
+                        </label>
+
+                        <?php mostrarErrorPago($errores, "guardarPreferencia"); ?>
+
+
+                        <p class="pago-aviso">
+
+                            <i
+                                class="bi bi-shield-check"
+                                aria-hidden="true"
+                            ></i>
+
+                            Simulación de pago: no se procesa dinero.
+                            Utilizá únicamente datos ficticios.
 
                         </p>
 
-
-                        <label class="form-label" for="entidad-transferencia">
-
-                            Banco desde el que transferís
-
-                        </label>
-
-                        <select
-                            class="form-select"
-                            id="entidad-transferencia"
-                            name="entidad_transferencia"
-                        >
-
-                            <option value="">Elegí un banco</option>
-
-                            <?php foreach ($entidades["transferencia"] as $v => $n): ?>
-
-                                <option
-                                    value="<?= $v ?>"
-                                    <?= $entidadActual["transferencia"] === $v ? "selected" : "" ?>
-                                >
-
-                                    <?= htmlspecialchars($n) ?>
-
-                                </option>
-
-                            <?php endforeach; ?>
-
-                        </select>
+                    <?php endif; ?>
 
 
-                        <label class="form-label" for="titularCuenta">
+                    <!-- BOTÓN DE CONFIRMACIÓN -->
 
-                            Nombre del titular de la cuenta
+                    <button
+                        class="pago-boton"
+                        type="submit"
+                    >
 
-                        </label>
+                        <?php if ($esGratuita): ?>
 
-                        <input
-                            class="form-control"
-                            id="titularCuenta"
-                            name="dato_transferencia"
-                            type="text"
-                            autocomplete="name"
-                            placeholder="Nombre y apellido"
-                            maxlength="100"
-                            value="<?= htmlspecialchars($datoActual["transferencia"]) ?>"
-                        >
+                            Confirmar reserva gratuita
 
-                    </div>
+                        <?php else: ?>
 
+                            Pagar $<?= number_format(
+                                $totalPago,
+                                2,
+                                ",",
+                                "."
+                            ) ?>
 
-                    <!-- BILLETERA VIRTUAL -->
-
-                    <div class="pago-datos" data-pago="billetera">
-
-                        <label class="form-label" for="entidad-billetera">
-
-                            Billetera virtual
-
-                        </label>
-
-                        <select
-                            class="form-select"
-                            id="entidad-billetera"
-                            name="entidad_billetera"
-                        >
-
-                            <option value="">Elegí una billetera</option>
-
-                            <?php foreach ($entidades["billetera"] as $v => $n): ?>
-
-                                <option
-                                    value="<?= $v ?>"
-                                    <?= $entidadActual["billetera"] === $v ? "selected" : "" ?>
-                                >
-
-                                    <?= htmlspecialchars($n) ?>
-
-                                </option>
-
-                            <?php endforeach; ?>
-
-                        </select>
-
-
-                        <label class="form-label" for="emailBilletera">
-
-                            Correo de tu cuenta
-
-                        </label>
-
-                        <input
-                            class="form-control"
-                            id="emailBilletera"
-                            name="dato_billetera"
-                            type="email"
-                            autocomplete="email"
-                            placeholder="ejemplo@correo.com"
-                            maxlength="100"
-                            value="<?= htmlspecialchars($datoActual["billetera"]) ?>"
-                        >
-
-                    </div>
-
-
-                    <label class="pago-recordar">
-
-                        <input
-                            type="checkbox"
-                            name="guardarPreferencia"
-                            value="1"
-                            <?= $metodoGuardado !== "" ? "checked" : "" ?>
-                        >
-
-                        <span>
-
-                            Recordar algunos de estos datos para próximas reservas
-
-                        </span>
-
-                    </label>
-
-
-                    <p class="pago-aviso">
-
-                        <i class="bi bi-shield-check" aria-hidden="true"></i>
-
-                        Simulación de pago: no se procesa dinero.
-
-                    </p>
-
-
-                    <button class="pago-boton" type="submit">
-
-                        Pagar $<?= number_format((float) $totalPago, 2, ",", ".") ?>
+                        <?php endif; ?>
 
                     </button>
 
@@ -797,37 +1463,98 @@ $queryVolver = $contexto
 
     </main>
 
-
     <?php include __DIR__ . "/../../includes/footer.php"; ?>
 
 
+    <!-- EFECTO VISUAL DURANTE EL ENVÍO -->
+
     <script>
 
-        const form = document.querySelector("main form");
+        const formularioPago =
+            document.querySelector("main form");
 
-        if (form) {
+        if (formularioPago) {
 
-            form.addEventListener("submit", function (e) {
+            formularioPago.addEventListener(
+                "submit",
+                function () {
 
-                e.preventDefault();
+                    const boton =
+                        formularioPago.querySelector(".pago-boton");
 
-                const boton = form.querySelector(".pago-boton");
+                    if (boton) {
 
-                boton.disabled = true;
+                        boton.disabled = true;
 
-                boton.textContent = "Procesando pago...";
-
-                setTimeout(function () {
-
-                    form.submit();
-
-                }, 2000);
-
-            });
+                        boton.textContent =
+                            "Confirmando reserva...";
+                    }
+                }
+            );
         }
 
     </script>
 
+    <script>
+
+        const campoCvv = document.getElementById("codigoSeguridad");
+        const botonCvv = document.getElementById("mostrarCvv");
+
+        if (campoCvv && botonCvv) {
+
+            const iconoCvv = botonCvv.querySelector("i");
+
+            function mostrarCvv() {
+
+                campoCvv.type = "text";
+                iconoCvv.className = "bi bi-eye-slash";
+            }
+
+            function ocultarCvv() {
+
+                campoCvv.type = "password";
+                iconoCvv.className = "bi bi-eye";
+            }
+
+            botonCvv.addEventListener("pointerdown", function (e) {
+
+                e.preventDefault();
+
+                botonCvv.setPointerCapture(e.pointerId);
+
+                mostrarCvv();
+            });
+
+            botonCvv.addEventListener("pointerup", ocultarCvv);
+
+            botonCvv.addEventListener("pointerleave", ocultarCvv);
+
+            botonCvv.addEventListener("pointercancel", ocultarCvv);
+
+            botonCvv.addEventListener("lostpointercapture", ocultarCvv);
+
+            botonCvv.addEventListener("blur", ocultarCvv);
+
+            window.addEventListener("blur", ocultarCvv);
+
+            document.addEventListener("visibilitychange", ocultarCvv);
+
+            // Accesibilidad mediante teclado
+
+            botonCvv.addEventListener("keydown", function (e) {
+
+                if (e.key === " " || e.key === "Enter") {
+
+                    e.preventDefault();
+
+                    mostrarCvv();
+                }
+            });
+
+            botonCvv.addEventListener("keyup", ocultarCvv);
+        }
+
+    </script>
 
     <script src="../../js/bootstrap.bundle.min.js"></script>
 

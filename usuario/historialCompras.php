@@ -1,49 +1,150 @@
 <?php
+
 require_once __DIR__ . "/../php/validaciones.php";
 validarEstructuraSolicitud();
 
-require_once __DIR__ . '/../includes/verificarRol.php';
+require_once __DIR__ . "/../includes/verificarRol.php";
 verificarRol(["usuario", "ceo", "administrador"]);
 
 require_once __DIR__ . "/../php/consultasReservas.php";
+require_once __DIR__ . "/../php/paginacion.php";
 
 $codUsuario = (int) $_SESSION["codUsuario"];
 
 
-// CONFIGURAR PAGINACIÓN
+// FUNCIONES DE PRESENTACIÓN
 
-$comprasPorPagina = 10;
+function escaparHistorial($valor)
+{
+    return htmlspecialchars(
+        (string) $valor,
+        ENT_QUOTES,
+        "UTF-8"
+    );
+}
 
-$pagina = max(1, (int) ($_GET["pagina"] ?? 1));
 
-
-// CONTAR VIAJES CONFIRMADOS
+// OBTENER RESERVAS CONFIRMADAS
 
 $totalCompras = contarHistorialCompras(
     $conexion,
     $codUsuario
 );
 
-$totalPaginas = max(
-    1,
-    (int) ceil($totalCompras / $comprasPorPagina)
+$grupos = [];
+
+if ($totalCompras > 0) {
+
+    $resultado = obtenerHistorialCompras(
+        $conexion,
+        $codUsuario,
+        $totalCompras,
+        0
+    );
+
+    while ($compra = $resultado->fetch_assoc()) {
+
+        $clave = $compra["codReservaIda"] === null
+
+            ? "s" . $compra["codReserva"]
+
+            : "g" . $compra["codReservaIda"];
+
+        $grupos[$clave][] = $compra;
+
+    }
+
+    $resultado->free();
+
+}
+
+
+// AGRUPAR LOS TRAMOS DE CADA VIAJE
+
+$viajes = [];
+
+foreach ($grupos as $grupo) {
+
+    usort(
+        $grupo,
+        fn($a, $b) =>
+            (int) $a["codReserva"]
+            <=> (int) $b["codReserva"]
+    );
+
+    $tiposTramo = array_column(
+        $grupo,
+        "tramoReserva"
+    );
+
+    $esIdaVuelta =
+        $tiposTramo === ["ida", "vuelta"];
+
+    $esSoloIda =
+        $tiposTramo === ["soloIda"];
+
+    $totalCentavos = 0;
+
+    foreach ($grupo as $tramo) {
+
+        $totalCentavos += (int) round(
+            (float) $tramo["precioFinalReserva"] * 100
+        );
+
+    }
+
+    if ($esIdaVuelta) {
+
+        $tipoViaje = "Ida y vuelta";
+
+    } elseif ($esSoloIda) {
+
+        $tipoViaje = "Solo ida";
+
+    } else {
+
+        $tipoViaje = "Reserva individual";
+
+    }
+
+    $viajes[] = [
+
+        "id" => (int) $grupo[0]["codReserva"],
+
+        "tramos" => $grupo,
+
+        "tipoViaje" => $tipoViaje,
+
+        "esIdaVuelta" => $esIdaVuelta,
+
+        "total" => $totalCentavos / 100
+
+    ];
+
+}
+
+
+// PAGINACIÓN COMPARTIDA
+
+$totalViajes = count($viajes);
+
+$paginacion = configurarPaginacion(
+    $totalViajes,
+    10
 );
 
+$pagina = $paginacion["pagina"];
 
-// VALIDAR PÁGINA
+$porPagina = $paginacion["porPagina"];
 
-$pagina = min($pagina, $totalPaginas);
+$totalPaginas = $paginacion["totalPaginas"];
 
-$offset = ($pagina - 1) * $comprasPorPagina;
+$offset = $paginacion["offset"];
 
-
-// OBTENER VIAJES DE LA PÁGINA ACTUAL
-
-$resultado = obtenerHistorialCompras(
-    $conexion,
-    $codUsuario,
-    $comprasPorPagina,
-    $offset
+$viajesPaginados = array_slice(
+    $viajes,
+    $offset,
+    $porPagina
 );
 
 ?>
@@ -56,24 +157,39 @@ $resultado = obtenerHistorialCompras(
 
     <meta charset="UTF-8">
 
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
 
     <title>Nuvia - Mis viajes</title>
 
-    <link rel="icon" type="image/png" href="../imagenes/logo.png">
+    <link
+        rel="icon"
+        type="image/png"
+        href="../imagenes/logo.png"
+    >
 
-    <link rel="stylesheet" href="../css/bootstrap.min.css">
+    <link
+        rel="stylesheet"
+        href="../css/bootstrap.min.css"
+    >
 
-    <link rel="stylesheet" href="../css/bootstrap-icons.css">
+    <link
+        rel="stylesheet"
+        href="../css/bootstrap-icons.css"
+    >
 
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261209">
+    <link
+        rel="stylesheet"
+        href="<?= escaparHistorial(urlApp('css/estilos.css')) ?>?v=20261213"
+    >
 
 </head>
 
 <body class="nuvia-panel nuvia-navbar nuvia-historial">
 
     <?php include __DIR__ . "/../includes/navbar.php"; ?>
-
 
     <main class="contenido-admin">
 
@@ -87,7 +203,10 @@ $resultado = obtenerHistorialCompras(
                 <h1>Mis viajes</h1>
 
                 <p>
-                    Consultá tus vuelos confirmados y accedé a los detalles de cada reserva.
+
+                    Consultá tus viajes confirmados y accedé
+                    a los detalles y comprobantes de tus reservas.
+
                 </p>
 
             </div>
@@ -97,19 +216,34 @@ $resultado = obtenerHistorialCompras(
 
         <!-- MENSAJE DE COMPRA EXITOSA -->
 
-        <?php if (($_GET["confirmada"] ?? "") === "1") { ?>
+        <?php if (($_GET["confirmada"] ?? "") === "1"): ?>
 
             <div class="alert alert-success" role="status">
 
-                <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
+                <i
+                    class="bi bi-check-circle-fill"
+                    aria-hidden="true"
+                ></i>
 
-                ¡Pago realizado con éxito! Tu reserva está confirmada.
+                ¡Pago realizado con éxito!
+                Tu viaje está confirmado.
 
-                Ya podés consultar los detalles de tu viaje.
+                Ya podés consultar sus detalles.
 
             </div>
 
-        <?php } ?>
+        <?php endif; ?>
+
+
+        <!-- CANTIDAD DE VIAJES -->
+
+        <p class="mb-3">
+
+            <strong>Viajes confirmados:</strong>
+
+            <?= $totalViajes ?>
+
+        </p>
 
 
         <!-- TABLA DE VIAJES CONFIRMADOS -->
@@ -140,11 +274,12 @@ $resultado = obtenerHistorialCompras(
 
                 </thead>
 
-
                 <tbody>
 
 
-                    <?php if ($resultado->num_rows === 0) { ?>
+                    <!-- HISTORIAL VACÍO -->
+
+                    <?php if ($totalViajes === 0): ?>
 
                         <tr class="historial-vacio">
 
@@ -157,7 +292,8 @@ $resultado = obtenerHistorialCompras(
 
                                 <br>
 
-                                Si tenés una reserva sin pagar, podés consultarla en
+                                Si tenés una reserva sin pagar,
+                                podés consultarla en
 
                                 <a href="reservas/gestionReservas.php">
 
@@ -169,69 +305,202 @@ $resultado = obtenerHistorialCompras(
 
                         </tr>
 
-                    <?php } ?>
+                    <?php endif; ?>
 
 
-                    <?php while ($compra = $resultado->fetch_assoc()) { ?>
+                    <!-- VIAJES CONFIRMADOS -->
+
+                    <?php foreach ($viajesPaginados as $viaje): ?>
 
                         <tr class="fila-historial">
 
 
-                            <!-- CÓDIGO DE RESERVA -->
+                            <!-- CÓDIGOS DE RESERVA -->
 
                             <td data-label="Reserva">
 
-                                <?php echo (int) $compra["codReserva"]; ?>
+                                <?php foreach ($viaje["tramos"] as $indice => $tramo): ?>
+
+                                    <?php if ($indice > 0): ?>
+
+                                        <hr class="my-2">
+
+                                    <?php endif; ?>
+
+                                    <div>
+
+                                        <?= (int) $tramo["codReserva"] ?>
+
+                                        <?php if ($viaje["esIdaVuelta"]): ?>
+
+                                            <small class="d-block text-muted">
+
+                                                <?= $tramo["tramoReserva"] === "ida"
+                                                    ? "Ida"
+                                                    : "Vuelta" ?>
+
+                                            </small>
+
+                                        <?php endif; ?>
+
+                                    </div>
+
+                                <?php endforeach; ?>
 
                             </td>
 
 
-                            <!-- AEROLÍNEA -->
+                            <!-- AEROLÍNEAS -->
 
-                            <td data-label="Aerolínea">
+                            <td
+                                data-label="Aerolínea"
+                                class="text-break"
+                            >
 
-                                <?php echo htmlspecialchars(
-                                    $compra["nombreAerolinea"]
-                                ); ?>
+                                <?php foreach ($viaje["tramos"] as $indice => $tramo): ?>
+
+                                    <?php if ($indice > 0): ?>
+
+                                        <hr class="my-2">
+
+                                    <?php endif; ?>
+
+                                    <div>
+
+                                        <?php if ($viaje["esIdaVuelta"]): ?>
+
+                                            <small class="d-block text-muted">
+
+                                                <?= $tramo["tramoReserva"] === "ida"
+                                                    ? "Ida"
+                                                    : "Vuelta" ?>
+
+                                            </small>
+
+                                        <?php endif; ?>
+
+                                        <?= escaparHistorial(
+                                            $tramo["nombreAerolinea"]
+                                        ) ?>
+
+                                    </div>
+
+                                <?php endforeach; ?>
 
                             </td>
 
 
-                            <!-- VUELO -->
+                            <!-- VUELOS -->
 
-                            <td data-label="Vuelo">
+                            <td
+                                data-label="Vuelo"
+                                class="text-break"
+                            >
 
-                                <?php echo htmlspecialchars(
-                                    $compra["origenVuelo"]
-                                    . " - "
-                                    . $compra["destinoVuelo"]
-                                ); ?>
+                                <?php foreach ($viaje["tramos"] as $indice => $tramo): ?>
+
+                                    <?php if ($indice > 0): ?>
+
+                                        <hr class="my-2">
+
+                                    <?php endif; ?>
+
+                                    <div>
+
+                                        <?php if ($viaje["esIdaVuelta"]): ?>
+
+                                            <small class="d-block text-muted">
+
+                                                <?= $tramo["tramoReserva"] === "ida"
+                                                    ? "Ida"
+                                                    : "Vuelta" ?>
+
+                                            </small>
+
+                                        <?php endif; ?>
+
+                                        <?= escaparHistorial(
+                                            $tramo["origenVuelo"]
+                                        ) ?>
+
+                                        <i
+                                            class="bi bi-arrow-right mx-1"
+                                            aria-hidden="true"
+                                        ></i>
+
+                                        <?= escaparHistorial(
+                                            $tramo["destinoVuelo"]
+                                        ) ?>
+
+                                    </div>
+
+                                <?php endforeach; ?>
 
                             </td>
 
 
-                            <!-- FECHA DE SALIDA -->
+                            <!-- FECHAS DE SALIDA -->
 
                             <td data-label="Salida">
 
-                                <?php echo date(
-                                    "d/m/Y",
-                                    strtotime($compra["fechaSalidaVuelo"])
-                                ); ?>
+                                <?php foreach ($viaje["tramos"] as $indice => $tramo): ?>
+
+                                    <?php if ($indice > 0): ?>
+
+                                        <hr class="my-2">
+
+                                    <?php endif; ?>
+
+                                    <div>
+
+                                        <?php if ($viaje["esIdaVuelta"]): ?>
+
+                                            <small class="d-block text-muted">
+
+                                                <?= $tramo["tramoReserva"] === "ida"
+                                                    ? "Ida"
+                                                    : "Vuelta" ?>
+
+                                            </small>
+
+                                        <?php endif; ?>
+
+                                        <?= date(
+                                            "d/m/Y",
+                                            strtotime(
+                                                $tramo["fechaSalidaVuelo"]
+                                            )
+                                        ) ?>
+
+                                    </div>
+
+                                <?php endforeach; ?>
 
                             </td>
 
 
-                            <!-- IMPORTE -->
+                            <!-- IMPORTE TOTAL -->
 
                             <td data-label="Importe">
 
-                                $<?php echo number_format(
-                                    (float) $compra["precioFinalReserva"],
-                                    2,
-                                    ",",
-                                    "."
-                                ); ?>
+                                <strong class="text-nowrap">
+
+                                    $ <?= number_format(
+                                        $viaje["total"],
+                                        2,
+                                        ",",
+                                        "."
+                                    ) ?>
+
+                                </strong>
+
+                                <small class="d-block text-muted">
+
+                                    <?= escaparHistorial(
+                                        $viaje["tipoViaje"]
+                                    ) ?>
+
+                                </small>
 
                             </td>
 
@@ -255,10 +524,13 @@ $resultado = obtenerHistorialCompras(
 
                                 <a
                                     class="btn btn-sm btn-outline-secondary"
-                                    href="reservas/detalleReserva.php?id=<?= (int) $compra["codReserva"] ?>"
+                                    href="reservas/detalleReserva.php?id=<?= $viaje["id"] ?>"
                                 >
 
-                                    <i class="bi bi-eye" aria-hidden="true"></i>
+                                    <i
+                                        class="bi bi-eye"
+                                        aria-hidden="true"
+                                    ></i>
 
                                     Ver detalle
 
@@ -268,7 +540,7 @@ $resultado = obtenerHistorialCompras(
 
                         </tr>
 
-                    <?php } ?>
+                    <?php endforeach; ?>
 
                 </tbody>
 
@@ -277,26 +549,30 @@ $resultado = obtenerHistorialCompras(
         </section>
 
 
-        <!-- PAGINACIÓN -->
+        <!-- PAGINACIÓN COMPARTIDA -->
 
         <?php
 
-            $parametroPaginacion = "pagina";
+        $parametroPaginacion = "pagina";
 
-            $anclaPaginacion = "";
+        $anclaPaginacion = "";
 
-            include __DIR__ . "/../php/paginacionVista.php";
+        require __DIR__ . "/../php/paginacionVista.php";
 
         ?>
 
     </main>
 
-
     <script src="../js/bootstrap.bundle.min.js"></script>
-
 
     <?php include __DIR__ . "/../includes/footer.php"; ?>
 
 </body>
 
 </html>
+
+<?php
+
+$conexion->close();
+
+?>

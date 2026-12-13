@@ -442,91 +442,7 @@ function obtenerUsuariosPaginados($conexion, $porPagina, $inicio)
     }
 }
 
-function obtenerPerfilUsuario($conexion, $codUsuario)
-{
-    $consulta = $conexion->prepare(
-        "SELECT nombreUsuario,
-                emailUsuario,
-                telefonoUsuario
-         FROM usuarios
-         WHERE codUsuario = ?
-           AND tipoUsuario = 'usuario'"
-    );
 
-    if (!$consulta) {
-        $consulta = $conexion->prepare(
-            "SELECT nombreUsuario,
-                    emailUsuario,
-                    telefonoUsuario
-             FROM usuarios
-             WHERE codUsuario = ?
-               AND tipoUsuario = 'usuario'"
-        );
-    }
-
-    if (!$consulta) return null;
-
-    $consulta->bind_param("i", $codUsuario);
-    $consulta->execute();
-    $resultado = $consulta->get_result();
-
-    return $resultado ? $resultado->fetch_assoc() : null;
-}
-
-function actualizarPerfilUsuario($conexion, $codUsuario, $nombre, $email, $telefono, $claveNueva)
-{
-    exigirPostCsrf();
-    if ($claveNueva !== "") {
-        $hash = password_hash($claveNueva, PASSWORD_DEFAULT);
-        $actualizar = $conexion->prepare(
-            "UPDATE usuarios
-             SET nombreUsuario = ?,
-                 emailUsuario = ?,
-                 telefonoUsuario = ?,
-                 claveUsuario = ?
-             WHERE codUsuario = ?
-               AND tipoUsuario = 'usuario'"
-        );
-        if (!$actualizar) {
-            $actualizar = $conexion->prepare(
-                "UPDATE usuarios
-                 SET nombreUsuario = ?,
-                     emailUsuario = ?,
-                     telefonoUsuario = ?,
-                     claveUsuario = ?
-                 WHERE codUsuario = ?
-                   AND tipoUsuario = 'usuario'"
-            );
-        }
-        if (!$actualizar) return false;
-
-        $actualizar->bind_param("ssssi", $nombre, $email, $telefono, $hash, $codUsuario);
-    } else {
-        $actualizar = $conexion->prepare(
-            "UPDATE usuarios
-             SET nombreUsuario = ?,
-                 emailUsuario = ?,
-                 telefonoUsuario = ?
-             WHERE codUsuario = ?
-               AND tipoUsuario = 'usuario'"
-        );
-        if (!$actualizar) {
-            $actualizar = $conexion->prepare(
-                "UPDATE usuarios
-                 SET nombreUsuario = ?,
-                     emailUsuario = ?,
-                     telefonoUsuario = ?
-                 WHERE codUsuario = ?
-                   AND tipoUsuario = 'usuario'"
-            );
-        }
-        if (!$actualizar) return false;
-
-        $actualizar->bind_param("sssi", $nombre, $email, $telefono, $codUsuario);
-    }
-
-    return $actualizar->execute();
-}
 
 function contarEstadosRegistro($conexion)
 {
@@ -564,25 +480,41 @@ function contarEstadosRegistro($conexion)
     }
 }
 
-// ACTUALIZAR PERFIL DEL CEO
+// ACTUALIZAR PERFIL DE CUENTA
 
-function actualizarPerfilCeo(
+function actualizarPerfilCuenta(
     $conexion,
     $codUsuario,
     $nombre,
     $email,
     $telefono,
     $claveActual,
-    $claveNueva
+    $claveNueva,
+    $rol
 )
 {
     exigirPostCsrf();
+
+    if (!in_array($rol, ["usuario", "ceo"], true)) {
+
+        return "cuentaInvalida";
+
+    }
+
+    if (
+        (int) ($_SESSION["codUsuario"] ?? 0)
+        !== (int) $codUsuario
+    ) {
+
+        return "cuentaInvalida";
+
+    }
 
     $conexion->begin_transaction();
 
     try {
 
-        // Obtener y bloquear la cuenta durante la actualización.
+        // Obtener y bloquear la cuenta.
 
         $consulta = $conexion->prepare("
             SELECT emailUsuario, claveUsuario
@@ -590,7 +522,7 @@ function actualizarPerfilCeo(
             FROM usuarios
 
             WHERE codUsuario = ?
-              AND tipoUsuario = 'ceo'
+              AND tipoUsuario = ?
               AND activoUsuario = 1
               AND verificado = 1
 
@@ -599,11 +531,17 @@ function actualizarPerfilCeo(
 
         try {
 
-            $consulta->bind_param("i", $codUsuario);
+            $consulta->bind_param(
+                "is",
+                $codUsuario,
+                $rol
+            );
 
             $consulta->execute();
 
-            $ceo = $consulta->get_result()->fetch_assoc();
+            $cuenta = $consulta
+                ->get_result()
+                ->fetch_assoc();
 
         } finally {
 
@@ -611,7 +549,7 @@ function actualizarPerfilCeo(
 
         }
 
-        if (!$ceo) {
+        if (!$cuenta) {
 
             $conexion->rollback();
 
@@ -619,12 +557,14 @@ function actualizarPerfilCeo(
 
         }
 
-        $cambiaEmail = $email !== $ceo["emailUsuario"];
+        $cambiaEmail =
+            $email !== $cuenta["emailUsuario"];
 
-        $cambiaClave = $claveNueva !== "";
+        $cambiaClave =
+            $claveNueva !== "";
 
 
-        // Verificar contraseña actual para cambios sensibles.
+        // VERIFICAR CONTRASEÑA ACTUAL
 
         if ($cambiaEmail || $cambiaClave) {
 
@@ -640,7 +580,7 @@ function actualizarPerfilCeo(
                 strlen($claveActual) > 72
                 || !password_verify(
                     $claveActual,
-                    $ceo["claveUsuario"]
+                    $cuenta["claveUsuario"]
                 )
             ) {
 
@@ -653,7 +593,7 @@ function actualizarPerfilCeo(
         }
 
 
-        // Actualizar datos personales.
+        // ACTUALIZAR DATOS PERSONALES
 
         if (!modificarUsuario(
             $conexion,
@@ -670,7 +610,7 @@ function actualizarPerfilCeo(
         }
 
 
-        // Actualizar contraseña si corresponde.
+        // ACTUALIZAR CONTRASEÑA
 
         if ($cambiaClave) {
 
@@ -689,15 +629,14 @@ function actualizarPerfilCeo(
         }
 
 
-        // Invalidar enlaces anteriores de recuperación.
+        // INVALIDAR ENLACES DE RECUPERACIÓN
 
         if ($cambiaEmail || $cambiaClave) {
 
             $consulta = $conexion->prepare("
                 UPDATE usuarios
 
-                SET
-                    tokenRecuperacion = NULL,
+                SET tokenRecuperacion = NULL,
                     expiracionTokenRecuperacion = NULL
 
                 WHERE codUsuario = ?
@@ -705,7 +644,10 @@ function actualizarPerfilCeo(
 
             try {
 
-                $consulta->bind_param("i", $codUsuario);
+                $consulta->bind_param(
+                    "i",
+                    $codUsuario
+                );
 
                 if (!$consulta->execute()) {
 
@@ -742,4 +684,29 @@ function actualizarPerfilCeo(
         return "error";
 
     }
+}
+
+
+// COMPATIBILIDAD CON EL PERFIL DEL CEO
+
+function actualizarPerfilCeo(
+    $conexion,
+    $codUsuario,
+    $nombre,
+    $email,
+    $telefono,
+    $claveActual,
+    $claveNueva
+)
+{
+    return actualizarPerfilCuenta(
+        $conexion,
+        $codUsuario,
+        $nombre,
+        $email,
+        $telefono,
+        $claveActual,
+        $claveNueva,
+        "ceo"
+    );
 }
