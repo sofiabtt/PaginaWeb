@@ -563,3 +563,183 @@ function contarEstadosRegistro($conexion)
 
     }
 }
+
+// ACTUALIZAR PERFIL DEL CEO
+
+function actualizarPerfilCeo(
+    $conexion,
+    $codUsuario,
+    $nombre,
+    $email,
+    $telefono,
+    $claveActual,
+    $claveNueva
+)
+{
+    exigirPostCsrf();
+
+    $conexion->begin_transaction();
+
+    try {
+
+        // Obtener y bloquear la cuenta durante la actualización.
+
+        $consulta = $conexion->prepare("
+            SELECT emailUsuario, claveUsuario
+
+            FROM usuarios
+
+            WHERE codUsuario = ?
+              AND tipoUsuario = 'ceo'
+              AND activoUsuario = 1
+              AND verificado = 1
+
+            FOR UPDATE
+        ");
+
+        try {
+
+            $consulta->bind_param("i", $codUsuario);
+
+            $consulta->execute();
+
+            $ceo = $consulta->get_result()->fetch_assoc();
+
+        } finally {
+
+            $consulta->close();
+
+        }
+
+        if (!$ceo) {
+
+            $conexion->rollback();
+
+            return "cuentaInvalida";
+
+        }
+
+        $cambiaEmail = $email !== $ceo["emailUsuario"];
+
+        $cambiaClave = $claveNueva !== "";
+
+
+        // Verificar contraseña actual para cambios sensibles.
+
+        if ($cambiaEmail || $cambiaClave) {
+
+            if ($claveActual === "") {
+
+                $conexion->rollback();
+
+                return "claveRequerida";
+
+            }
+
+            if (
+                strlen($claveActual) > 72
+                || !password_verify(
+                    $claveActual,
+                    $ceo["claveUsuario"]
+                )
+            ) {
+
+                $conexion->rollback();
+
+                return "claveIncorrecta";
+
+            }
+
+        }
+
+
+        // Actualizar datos personales.
+
+        if (!modificarUsuario(
+            $conexion,
+            $codUsuario,
+            $nombre,
+            $email,
+            $telefono
+        )) {
+
+            $conexion->rollback();
+
+            return "error";
+
+        }
+
+
+        // Actualizar contraseña si corresponde.
+
+        if ($cambiaClave) {
+
+            if (!modificarContraseñaUsuario(
+                $conexion,
+                $codUsuario,
+                $claveNueva
+            )) {
+
+                $conexion->rollback();
+
+                return "error";
+
+            }
+
+        }
+
+
+        // Invalidar enlaces anteriores de recuperación.
+
+        if ($cambiaEmail || $cambiaClave) {
+
+            $consulta = $conexion->prepare("
+                UPDATE usuarios
+
+                SET
+                    tokenRecuperacion = NULL,
+                    expiracionTokenRecuperacion = NULL
+
+                WHERE codUsuario = ?
+            ");
+
+            try {
+
+                $consulta->bind_param("i", $codUsuario);
+
+                if (!$consulta->execute()) {
+
+                    $conexion->rollback();
+
+                    return "error";
+
+                }
+
+            } finally {
+
+                $consulta->close();
+
+            }
+
+        }
+
+        $conexion->commit();
+
+        return "correcto";
+
+    } catch (Throwable $e) {
+
+        $conexion->rollback();
+
+        if ((int) $e->getCode() === 1062) {
+
+            return "emailDuplicado";
+
+        }
+
+        error_log($e->getMessage());
+
+        return "error";
+
+    }
+}

@@ -1,88 +1,180 @@
 <?php
+
 require_once __DIR__ . "/../../php/controlEnvios.php";
 controlarEnvioFormulario();
 
 require_once __DIR__ . "/../../php/validaciones.php";
 validarEstructuraSolicitud();
-require_once __DIR__ . '/../../php/formularios.php';
-prepararFormulario('ceo/promociones/modificarPromocion.php');
 
-require_once __DIR__ . '/../../includes/verificarRol.php';
+require_once __DIR__ . "/../../includes/verificarRol.php";
 verificarRol('ceo');
 
-require_once __DIR__ . '/../../php/conexionBD.php';
-require_once __DIR__ . '/../../php/consultasCeos.php';
-require_once __DIR__ . '/../../php/consultasAerolineas.php';
-require_once __DIR__ . '/../../php/consultasPromociones.php';
+require_once __DIR__ . "/../../php/formularios.php";
+prepararFormulario('ceo/promociones/modificarPromocion.php');
+
+require_once __DIR__ . "/../../php/conexionBD.php";
+require_once __DIR__ . "/../../php/consultasCeos.php";
+require_once __DIR__ . "/../../php/consultasAerolineas.php";
+require_once __DIR__ . "/../../php/consultasPromociones.php";
+
+
+// VERIFICAR CEO
 
 verificarCeo();
+
 $codUsuario = obtenerCodCeo();
 
-$aerolinea = obtenerAerolineaPorCeo($conexion,$codUsuario);
+
+// OBTENER AEROLÍNEA
+
+$aerolinea = obtenerAerolineaPorCeo(
+    $conexion,
+    $codUsuario
+);
 
 if (!$aerolinea) {
 
-    echo "El CEO no tiene una aerolínea asignada.";
-    exit();
+    exit("El CEO no tiene una aerolínea asignada.");
 
 }
 
-$codAerolinea = $aerolinea["codAerolinea"];
+$codAerolinea = (int) $aerolinea["codAerolinea"];
 
 
 // OBTENER ID DE PROMOCIÓN
 
-if (!isset($_GET["id"])) {
+$id = $_GET["id"] ?? "";
 
-    echo "Promoción no especificada.";
+if (validarEnteroPositivo($id, 2147483647) !== "") {
+
+    header(
+        "Location: gestionPromocion.php?mensaje=promocionInvalida",
+        true,
+        303
+    );
+
     exit();
 
 }
 
-$codPromocion = intval($_GET["id"]);
+$codPromocion = (int) $id;
+
 
 // BUSCAR PROMOCIÓN
 
-$promocion = obtenerPromocion($conexion,$codPromocion,$codAerolinea);
+$promocion = obtenerPromocion(
+    $conexion,
+    $codPromocion,
+    $codAerolinea
+);
 
 if (!$promocion) {
 
-    echo "La promoción no existe o no pertenece a tu aerolínea.";
+    header(
+        "Location: gestionPromocion.php?mensaje=promocionInvalida",
+        true,
+        303
+    );
+
     exit();
 
 }
+
+
+// VALORES INICIALES
+
+$descripcion = $promocion["descripcionPromocion"];
+
+$descuento = (string) $promocion["descuentoPromocion"];
+
+$error = "";
+
+$errores = [];
 
 
 // PROCESAR MODIFICACIÓN
 
-if ($_SERVER["REQUEST_METHOD"] == "POST") {
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
-    $descripcion = trim(($_POST["descripcion"] ?? ""));
-    $descuento = ($_POST["descuento"] ?? "");
+    $descripcion = trim($_POST["descripcion"] ?? "");
+
+    $descuento = trim($_POST["descuento"] ?? "");
 
 
-    if (($error = erroresCampos([
-        'Descripción' => validarTexto($descripcion, 200),
-        'Descuento' => validarEnteroPositivo($descuento, 100)
-    ])) !== '') {
-    } elseif ($descuento <= 0) {
+    // VALIDAR DESCRIPCIÓN
 
-        $error = "El descuento debe ser mayor a 0.";
+    if ($descripcion === "") {
 
-    } elseif ($descuento > 100) {
+        $errores["descripcion"] =
+            "Ingrese una descripción para la promoción.";
 
-        $error = "El descuento no puede ser mayor a 100%.";
+    } elseif (mb_strlen($descripcion) > 200) {
 
-    } else {
+        $errores["descripcion"] =
+            "La descripción no puede superar los 200 caracteres.";
 
-        if (modificarPromocion($conexion, $codPromocion, $codAerolinea, $descripcion, $descuento)) {
+    } elseif (validarTexto($descripcion, 200) !== "") {
 
-            header("Location: gestionPromocion.php?mensaje=modificada");
-            exit();
+        $errores["descripcion"] =
+            "Ingrese una descripción válida.";
 
-        } else {
+    }
 
-            $error = "No se pudo modificar la promoción.";
+
+    // VALIDAR DESCUENTO
+
+    if ($descuento === "") {
+
+        $errores["descuento"] =
+            "Ingrese el porcentaje de descuento.";
+
+    } elseif (
+        validarEnteroPositivo($descuento, 100) !== ""
+        || (float) $descuento < 1
+        || (float) $descuento > 100
+    ) {
+
+        $errores["descuento"] =
+            "Ingrese un porcentaje entero entre 1 y 100.";
+
+    }
+
+
+    // MODIFICAR PROMOCIÓN
+
+    if (empty($errores)) {
+
+        try {
+
+            $modificada = modificarPromocion(
+                $conexion,
+                $codPromocion,
+                $codAerolinea,
+                $descripcion,
+                (int) $descuento
+            );
+
+            if ($modificada) {
+
+                header(
+                    "Location: gestionPromocion.php?mensaje=modificada",
+                    true,
+                    303
+                );
+
+                exit();
+
+            }
+
+            $error =
+                "No se pudo modificar la promoción.";
+
+        } catch (Throwable $e) {
+
+            error_log($e->getMessage());
+
+            $error =
+                "Ocurrió un error al modificar la promoción. Intente nuevamente.";
 
         }
 
@@ -90,16 +182,30 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
 }
 
-// PRG: recuperar sólo presentación y valores no sensibles.
-extract(terminarFormulario('ceo/promociones/modificarPromocion.php', [
-    'error' => $error ?? ''
-], ['descripcion', 'descuento'], ['id' => $codPromocion]), EXTR_OVERWRITE);
 
+// CONSERVAR VALORES Y ERRORES
+
+extract(
+    terminarFormulario(
+        'ceo/promociones/modificarPromocion.php',
+        [
+            "descripcion" => mb_substr($descripcion, 0, 200),
+            "descuento" => mb_substr($descuento, 0, 10),
+            "errores" => $errores,
+            "error" => $error
+        ],
+        [],
+        [
+            "id" => $codPromocion
+        ]
+    ),
+    EXTR_OVERWRITE
+);
 
 ?>
 
-
 <!DOCTYPE html>
+
 <html lang="es">
 
 <head>
@@ -111,34 +217,34 @@ extract(terminarFormulario('ceo/promociones/modificarPromocion.php', [
         content="width=device-width, initial-scale=1.0"
     >
 
-    <title>
-        Nuvia - Modificar promoción
-    </title>
+    <title>Nuvia - Modificar promoción</title>
 
+    <link rel="icon"
+          href="<?= htmlspecialchars(urlApp('imagenes/logo.png'), ENT_QUOTES, 'UTF-8') ?>"
+          type="image/png">
 
-    <link rel="icon" href="<?= htmlspecialchars(urlApp('imagenes/logo.png'), ENT_QUOTES, 'UTF-8') ?>" type="image/png">
+    <link rel="stylesheet"
+          href="<?= htmlspecialchars(urlApp('css/bootstrap.min.css'), ENT_QUOTES, 'UTF-8') ?>">
 
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/bootstrap.min.css'), ENT_QUOTES, 'UTF-8') ?>">
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/bootstrap-icons.css'), ENT_QUOTES, 'UTF-8') ?>">
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>">
+    <link rel="stylesheet"
+          href="<?= htmlspecialchars(urlApp('css/bootstrap-icons.css'), ENT_QUOTES, 'UTF-8') ?>">
+
+    <link rel="stylesheet"
+          href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>">
 
 </head>
 
 
 <body class="nuvia-panel nuvia-navbar">
 
-
     <?php include __DIR__ . "/../includes/navbarCeo.php"; ?>
 
 
     <main class="contenido-admin">
 
-
         <section class="bienvenida-admin">
 
-            <h1>
-                Modificar promoción
-            </h1>
+            <h1>Modificar promoción</h1>
 
             <p>
                 Edita los datos de la promoción.
@@ -149,21 +255,29 @@ extract(terminarFormulario('ceo/promociones/modificarPromocion.php', [
 
         <section class="perfil-card">
 
+            <!-- ERROR GENERAL -->
 
-            <?php if (isset($error)) { ?>
+            <?php if ($error !== "") { ?>
 
-                <div class="alert alert-danger">
+                <div class="alert alert-danger" role="alert">
 
-                    <?php
-                    echo htmlspecialchars($error);
-                    ?>
+                    <?= htmlspecialchars(
+                        $error,
+                        ENT_QUOTES,
+                        "UTF-8"
+                    ) ?>
 
                 </div>
 
             <?php } ?>
 
 
-            <form method="POST">
+            <form
+                method="POST"
+                action="modificarPromocion.php?id=<?= $codPromocion ?>"
+                novalidate
+            >
+
                 <?= campoTokenFormulario() ?>
 
 
@@ -175,28 +289,46 @@ extract(terminarFormulario('ceo/promociones/modificarPromocion.php', [
                         for="descripcion"
                         class="form-label"
                     >
+
                         Descripción
+
                     </label>
 
 
                     <textarea
-                        class="form-control"
+                        class="form-control <?= isset($errores["descripcion"]) ? "is-invalid" : "" ?>"
                         id="descripcion"
                         name="descripcion"
                         rows="2"
                         maxlength="200"
                         required
-                    ><?php
+                    ><?= htmlspecialchars(
+                        $descripcion,
+                        ENT_QUOTES,
+                        "UTF-8"
+                    ) ?></textarea>
 
-                        echo isset($_POST["descripcion"])
-                            ? htmlspecialchars(
-                                ($_POST["descripcion"] ?? "")
-                            )
-                            : htmlspecialchars(
-                                $promocion["descripcionPromocion"]
-                            );
 
-                    ?></textarea>
+                    <?php if (isset($errores["descripcion"])) { ?>
+
+                        <div class="text-danger small mt-1">
+
+                            <?= htmlspecialchars(
+                                $errores["descripcion"],
+                                ENT_QUOTES,
+                                "UTF-8"
+                            ) ?>
+
+                        </div>
+
+                    <?php } ?>
+
+
+                    <small class="text-muted">
+
+                        Máximo 200 caracteres.
+
+                    </small>
 
                 </div>
 
@@ -209,53 +341,80 @@ extract(terminarFormulario('ceo/promociones/modificarPromocion.php', [
                         for="descuento"
                         class="form-label"
                     >
+
                         Descuento (%)
+
                     </label>
 
 
                     <input
                         type="number"
-                        class="form-control"
+                        class="form-control <?= isset($errores["descuento"]) ? "is-invalid" : "" ?>"
                         id="descuento"
                         name="descuento"
                         min="1"
                         max="100"
                         step="1"
-                        value="<?php
-
-                            echo isset($_POST["descuento"])
-                                ? htmlspecialchars(
-                                    ($_POST["descuento"] ?? "")
-                                )
-                                : htmlspecialchars(
-                                    $promocion["descuentoPromocion"]
-                                );
-
-                        ?>"
+                        value="<?= htmlspecialchars(
+                            $descuento,
+                            ENT_QUOTES,
+                            "UTF-8"
+                        ) ?>"
                         required
                     >
 
+
+                    <?php if (isset($errores["descuento"])) { ?>
+
+                        <div class="text-danger small mt-1">
+
+                            <?= htmlspecialchars(
+                                $errores["descuento"],
+                                ENT_QUOTES,
+                                "UTF-8"
+                            ) ?>
+
+                        </div>
+
+                    <?php } ?>
+
                 </div>
 
 
-                <div class="alert alert-info">
+                <!-- INFORMACIÓN -->
 
-                    Al modificar la promoción,
-                    volverá a estado
+                <div class="alert alert-info" role="alert">
+
+                    Al guardar la promoción,
+                    quedará en estado
                     <strong>Pendiente</strong>
-                    para ser revisada nuevamente.
+                    para ser revisada nuevamente
+                    por el administrador.
+
+                    <?php if ($promocion["estadoPromocion"] === "Aprobada") { ?>
+
+                        <br><br>
+
+                        El descuento de esta promoción dejará
+                        de aplicarse a nuevas reservas hasta
+                        que vuelva a ser aprobada.
+
+                    <?php } ?>
 
                 </div>
 
+
+                <!-- BOTONES -->
 
                 <div class="perfil-acciones">
-
 
                     <a
                         href="gestionPromocion.php"
                         class="btn btn-outline-secondary me-2"
                     >
+
                         Cancelar
+
                     </a>
 
 
@@ -270,19 +429,17 @@ extract(terminarFormulario('ceo/promociones/modificarPromocion.php', [
 
                     </button>
 
-
                 </div>
-
 
             </form>
 
-
         </section>
-
 
     </main>
 
+
     <?php include __DIR__ . "/../../includes/footer.php"; ?>
+
 
     <script src="<?= htmlspecialchars(urlApp('js/bootstrap.bundle.min.js'), ENT_QUOTES, 'UTF-8') ?>"></script>
 
@@ -290,9 +447,8 @@ extract(terminarFormulario('ceo/promociones/modificarPromocion.php', [
 
 </html>
 
-
 <?php
 
 $conexion->close();
 
-?> 
+?>
