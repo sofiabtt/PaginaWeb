@@ -79,36 +79,23 @@ if (!$reserva) {
 }
 
 
-// DATOS DEL PROCESO DE IDA Y VUELTA
-
+// Recuperar el viaje desde la base de datos, no desde la URL.
+$tramosPago = obtenerTramosReserva($conexion, $id, $codUsuario);
+$esIdaVuelta = count($tramosPago) === 2;
+$totalPago = array_sum(array_column($tramosPago, 'precioFinalReserva'));
 $contexto = [];
-
-if (
-    ($datos["desdeReserva"] ?? "") === "1"
-    && ($datos["tipoViaje"] ?? "") === "idaVuelta"
-) {
-
-    $contexto = [
-        "desdeReserva" => "1",
-        "tipoViaje"    => "idaVuelta",
-        "tramo"        => "vuelta",
-        "reservaIda"   => (int) ($datos["reservaIda"] ?? 0),
-        "reserva"      => (int) ($datos["reserva"] ?? 0),
-    ];
+if ($esIdaVuelta && count($tramosPago) === 2) {
+    $contexto = ['desdeReserva' => '1', 'tipoViaje' => 'idaVuelta', 'tramo' => 'vuelta',
+        'reservaIda' => (int)$tramosPago[0]['codReserva'], 'reserva' => (int)$tramosPago[1]['codReserva']];
 }
-
-
-$esPendiente = $reserva["estadoReserva"] === "pendiente de pago";
-
-
-// SI YA ESTÁ PAGA, NO SE MUESTRA EL FORMULARIO
-
-if (!$esPendiente && $_SERVER["REQUEST_METHOD"] === "GET") {
-
-    header("Location: detalleReserva.php?id=" . $id);
+$esPendiente = count($tramosPago) === 2 || (count($tramosPago) === 1 && $reserva['tramoReserva'] !== 'vuelta');
+foreach ($tramosPago as $tramoPago) {
+    if ($tramoPago['estadoReserva'] !== 'pendiente de pago' || !$tramoPago['plazoVigente']) $esPendiente = false;
+}
+if (!$esPendiente && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    header('Location: gestionReservas.php');
     exit();
 }
-
 
 // MEDIO DE PAGO GUARDADO POR EL USUARIO
 
@@ -263,61 +250,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $guardar->close();
 
 
-            // VERIFICAR SI QUEDAN TRAMOS PENDIENTES DE PAGO
-
-            $quedanTramosPendientes = false;
-
-            if (!empty($contexto)) {
-
-                $codigosTramos = array_unique([
-                    (int) $contexto["reservaIda"],
-                    (int) $contexto["reserva"]
-                ]);
-
-                foreach ($codigosTramos as $codigoTramo) {
-
-                    if ($codigoTramo <= 0) {
-
-                        continue;
-                    }
-
-                    $reservaTramo = obtenerDetalleReserva(
-                        $conexion,
-                        $codigoTramo,
-                        $codUsuario
-                    );
-
-                    if (
-                        $reservaTramo
-                        && $reservaTramo["estadoReserva"] === "pendiente de pago"
-                    ) {
-
-                        $quedanTramosPendientes = true;
-
-                        break;
-                    }
-                }
-            }
-
-
-            // REDIRECCIONAR SEGÚN EL ESTADO DEL VIAJE
-
-            if ($quedanTramosPendientes) {
-
-                header(
-                    "Location: gestionReservas.php?"
-                    . http_build_query(
-                        ["confirmada" => 1] + $contexto
-                    )
-                );
-
-            } else {
-
-                header(
-                    "Location: ../historialCompras.php?confirmada=1"
-                );
-            }
-
+            header("Location: ../historialCompras.php?confirmada=1");
             exit();
         }
     }
@@ -403,7 +336,7 @@ $queryVolver = $contexto
 
             <h1 id="tituloPago">
 
-                Pagar reserva <?= (int) $reserva["codReserva"] ?>
+                <?= $esIdaVuelta ? "Pagar viaje de ida y vuelta" : "Pagar reserva " . (int)$reserva["codReserva"] ?>
 
             </h1>
 
@@ -415,57 +348,19 @@ $queryVolver = $contexto
 
 
             <dl class="pago-resumen">
-
-                <div>
-
-                    <dt>Vuelo</dt>
-
-                    <dd>
-
-                        <?= htmlspecialchars($reserva["origenVuelo"]) ?>
-
-                        <i class="bi bi-arrow-right" aria-label="a"></i>
-
-                        <?= htmlspecialchars($reserva["destinoVuelo"]) ?>
-
-                    </dd>
-
-                </div>
-
-
-                <div>
-
-                    <dt>Fecha de salida</dt>
-
-                    <dd>
-
-                        <?= date("d/m/Y", strtotime($reserva["fechaSalidaVuelo"])) ?>
-
-                    </dd>
-
-                </div>
-
-
-                <div>
-
-                    <dt>Aerolínea</dt>
-
-                    <dd>
-
-                        <?= htmlspecialchars($reserva["nombreAerolinea"]) ?>
-
-                    </dd>
-
-                </div>
-
-
+                <?php foreach ($tramosPago as $tramoPago): ?>
+                    <div><dt><?= $esIdaVuelta ? ucfirst($tramoPago['tramoReserva']) : 'Vuelo' ?></dt>
+                    <dd><?= htmlspecialchars($tramoPago['origenVuelo']) ?> → <?= htmlspecialchars($tramoPago['destinoVuelo']) ?></dd></div>
+                    <div><dt>Salida y aerolínea</dt><dd><?= date('d/m/Y', strtotime($tramoPago['fechaSalidaVuelo'])) ?> · <?= htmlspecialchars($tramoPago['nombreAerolinea']) ?></dd></div>
+                    <div><dt>Precio del tramo</dt><dd>$<?= number_format((float)$tramoPago['precioFinalReserva'], 2, ',', '.') ?></dd></div>
+                <?php endforeach; ?>
                 <div class="pago-resumen-total">
 
                     <dt>Total a pagar</dt>
 
                     <dd class="pago-total">
 
-                        $<?= number_format((float) $reserva["precioFinalReserva"], 2, ",", ".") ?>
+                        $<?= number_format((float) $totalPago, 2, ",", ".") ?>
 
                     </dd>
 
@@ -890,7 +785,7 @@ $queryVolver = $contexto
 
                     <button class="pago-boton" type="submit">
 
-                        Pagar $<?= number_format((float) $reserva["precioFinalReserva"], 2, ",", ".") ?>
+                        Pagar $<?= number_format((float) $totalPago, 2, ",", ".") ?>
 
                     </button>
 

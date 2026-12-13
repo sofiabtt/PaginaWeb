@@ -133,7 +133,7 @@ if ($esPendiente) {
 
     $consultaTiempo->bind_param(
         "s",
-        $reserva["fechaReserva"]
+        $reserva["inicioPlazoPago"]
     );
 
     $consultaTiempo->execute();
@@ -190,6 +190,8 @@ $paramsPago = [
 
 ] + $contexto;
 
+$tramosDetalle = obtenerTramosReserva($conexion, $codReserva, $codUsuario);
+$puedePagarViaje = !empty($tramosDetalle) && (count($tramosDetalle) === 2 || (count($tramosDetalle) === 1 && $reserva["tramoReserva"] !== "vuelta")) && count(array_filter($tramosDetalle, fn($r) => $r["estadoReserva"] === "pendiente de pago" && $r["plazoVigente"])) === count($tramosDetalle);
 $rutaPago = "pagarReserva.php?"
     . http_build_query($paramsPago);
 
@@ -539,7 +541,7 @@ $rutaPago = "pagarReserva.php?"
 
         <!-- ACCIONES SEGÚN EL ESTADO -->
 
-        <?php if ($esConfirmada || ($esPendiente && !$reservaVencida)) { ?>
+        <?php if ($esConfirmada || ($esPendiente && !$reservaVencida && $puedePagarViaje)) { ?>
 
             <hr>
 
@@ -583,7 +585,7 @@ $rutaPago = "pagarReserva.php?"
 
                         <i class="bi bi-credit-card"></i>
 
-                        Pagar y confirmar
+                        <?= count($tramosDetalle) === 2 ? "Pagar y confirmar ida y vuelta" : "Pagar y confirmar" ?>
 
                     </a>
 

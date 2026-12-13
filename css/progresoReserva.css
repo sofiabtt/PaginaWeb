@@ -434,3 +434,8 @@ body {
     }
 
 }
+/* Separación entre reservas de distintos viajes */
+.gestion-reservas .table > tbody.grupo-reserva
++ tbody.grupo-reserva > tr:first-child > td {
+    border-top: 2px solid rgb(143, 135, 135) !important;
+}

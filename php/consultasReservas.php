@@ -72,12 +72,13 @@ function cancelarReservasVencidas($conexion)
         // y las bloqueamos mientras se procesan.
 
         $consulta = $conexion->prepare(
-            "SELECT codReserva,
-                    codVuelo,
-                    cantidadPasajerosReserva
-             FROM reservas
-             WHERE estadoReserva = 'pendiente de pago'
-               AND fechaReserva <= DATE_SUB(NOW(), INTERVAL 30 MINUTE)
+            "SELECT r.codReserva,
+                    r.codVuelo,
+                    r.cantidadPasajerosReserva
+             FROM reservas r
+             LEFT JOIN reservas ida ON ida.codReserva = r.codReservaIda AND ida.codUsuario = r.codUsuario
+             WHERE r.estadoReserva = 'pendiente de pago'
+               AND COALESCE(ida.fechaReserva, r.fechaReserva) <= DATE_SUB(NOW(), INTERVAL 30 MINUTE)
              FOR UPDATE"
         );
 
@@ -180,6 +181,9 @@ function obtenerReservasPendientes($conexion, $codUsuario)
     $consulta = $conexion->prepare(
         "SELECT r.codReserva,
                 r.fechaReserva,
+                r.codReservaIda, r.tramoReserva,
+                COALESCE(ida.fechaReserva, r.fechaReserva) AS inicioPlazoPago,
+                (COALESCE(ida.fechaReserva, r.fechaReserva) > DATE_SUB(NOW(), INTERVAL 30 MINUTE)) AS plazoVigente,
                 r.estadoReserva,
                 v.origenVuelo,
                 v.destinoVuelo,
@@ -188,6 +192,7 @@ function obtenerReservasPendientes($conexion, $codUsuario)
                 r.precioFinalReserva,
                 a.nombreAerolinea
          FROM reservas r
+          LEFT JOIN reservas ida ON ida.codReserva = r.codReservaIda AND ida.codUsuario = r.codUsuario
          INNER JOIN vuelos v ON v.codVuelo = r.codVuelo
          INNER JOIN aerolineas a ON a.codAerolinea = v.codAerolinea
          WHERE r.codUsuario = ?
@@ -214,6 +219,9 @@ function obtenerDetalleReserva($conexion, $codReserva, $codUsuario)
         "SELECT
             r.codReserva,
             r.fechaReserva,
+                r.codReservaIda, r.tramoReserva,
+                COALESCE(ida.fechaReserva, r.fechaReserva) AS inicioPlazoPago,
+                (COALESCE(ida.fechaReserva, r.fechaReserva) > DATE_SUB(NOW(), INTERVAL 30 MINUTE)) AS plazoVigente,
             r.estadoReserva,
             r.precioFinalReserva,
             v.codVuelo,
@@ -223,6 +231,7 @@ function obtenerDetalleReserva($conexion, $codReserva, $codUsuario)
             v.horaSalidaVuelo,
             a.nombreAerolinea
          FROM reservas r
+          LEFT JOIN reservas ida ON ida.codReserva = r.codReservaIda AND ida.codUsuario = r.codUsuario
          INNER JOIN vuelos v
             ON v.codVuelo = r.codVuelo
          INNER JOIN aerolineas a
@@ -245,134 +254,104 @@ function obtenerDetalleReserva($conexion, $codReserva, $codUsuario)
 }
 
 
-// CONFIRMAR RESERVA
+// Obtener todos los tramos vinculados a una reserva del usuario.
+function obtenerTramosReserva($conexion, $codReserva, $codUsuario)
+{
+    $base = obtenerDetalleReserva($conexion, $codReserva, $codUsuario);
+    if (!$base) return [];
+    if ($base['codReservaIda'] === null) return [$base];
+    $grupo = (int) $base['codReservaIda'];
+    $q = $conexion->prepare("SELECT codReserva FROM reservas
+        WHERE codUsuario = ? AND codReservaIda = ? ORDER BY codReserva");
+    $q->bind_param('ii', $codUsuario, $grupo);
+    $q->execute();
+    $filas = $q->get_result()->fetch_all(MYSQLI_ASSOC);
+    $q->close();
+    return array_map(fn($f) => obtenerDetalleReserva($conexion, (int)$f['codReserva'], $codUsuario), $filas);
+}
+
+// Bloquear el grupo completo antes de cualquier cambio. La relación viene de la BD.
+function modificarEstadoViaje($conexion, $codReserva, $codUsuario, $confirmar)
+{
+    exigirPostCsrf();
+    $conexion->begin_transaction();
+    try {
+        $q = $conexion->prepare("SELECT codReserva, codReservaIda FROM reservas
+            WHERE codReserva = ? AND codUsuario = ?");
+        $q->bind_param('ii', $codReserva, $codUsuario);
+        $q->execute();
+        $base = $q->get_result()->fetch_assoc();
+        $q->close();
+        if (!$base) throw new RuntimeException('Reserva inexistente.');
+        $grupo = $base['codReservaIda'];
+        $clave = (int) ($grupo ?? $codReserva);
+        $condicion = $grupo === null ? 'r.codReserva = ?' : 'r.codReservaIda = ?';
+        $q = $conexion->prepare("SELECT r.codReserva, r.codVuelo, r.estadoReserva,
+            r.tramoReserva, r.cantidadPasajerosReserva,
+            (r.fechaReserva > DATE_SUB(NOW(), INTERVAL 30 MINUTE)) AS vigente,
+            (TIMESTAMP(v.fechaSalidaVuelo, v.horaSalidaVuelo) >= DATE_ADD(NOW(), INTERVAL 72 HOUR)) AS cancelable,
+            (TIMESTAMP(v.fechaSalidaVuelo, v.horaSalidaVuelo) > NOW()) AS futuro
+            FROM reservas r JOIN vuelos v ON v.codVuelo = r.codVuelo
+            WHERE r.codUsuario = ? AND $condicion ORDER BY r.codReserva FOR UPDATE");
+        $q->bind_param('ii', $codUsuario, $clave);
+        $q->execute();
+        $filas = $q->get_result()->fetch_all(MYSQLI_ASSOC);
+        $q->close();
+        if (!$filas || ($confirmar && (count($filas) > 2 || (count($filas) === 1 && $filas[0]['tramoReserva'] === 'vuelta')))) {
+            throw new RuntimeException('Viaje incompleto.');
+        }
+        foreach ($filas as $fila) {
+            if ($fila['estadoReserva'] !== 'pendiente de pago' ||
+                ($confirmar && (!$fila['vigente'] || !$fila['futuro'])) ||
+                (!$confirmar && !$fila['cancelable'])) {
+                throw new RuntimeException('El viaje no está disponible para esta operación.');
+            }
+        }
+        $estado = $confirmar ? 'confirmada' : 'cancelada';
+        $actualizar = $conexion->prepare("UPDATE reservas SET estadoReserva = ?
+            WHERE codReserva = ? AND codUsuario = ? AND estadoReserva = 'pendiente de pago'");
+        foreach ($filas as $fila) {
+            $codigo = (int)$fila['codReserva'];
+            $actualizar->bind_param('sii', $estado, $codigo, $codUsuario);
+            $actualizar->execute();
+            if ($actualizar->affected_rows !== 1) throw new RuntimeException('Estado modificado.');
+            if (!$confirmar) {
+                $devolver = $conexion->prepare("UPDATE vuelos SET asientosDisponibles = asientosDisponibles + ? WHERE codVuelo = ?");
+                $cantidad = (int)$fila['cantidadPasajerosReserva'];
+                $vuelo = (int)$fila['codVuelo'];
+                $devolver->bind_param('ii', $cantidad, $vuelo);
+                $devolver->execute();
+                if ($devolver->affected_rows !== 1) throw new RuntimeException('No se devolvieron los asientos.');
+                $devolver->close();
+            }
+        }
+        $actualizar->close();
+        // Una ida pagada sin vuelta pasa a ser una reserva de solo ida.
+        if ($confirmar && count($filas) === 1 && $filas[0]['tramoReserva'] === 'ida') {
+            $convertir = $conexion->prepare("UPDATE reservas SET codReservaIda = NULL, tramoReserva = 'soloIda' WHERE codReserva = ? AND codUsuario = ?");
+            $convertir->bind_param('ii', $codReserva, $codUsuario);
+            $convertir->execute();
+            if ($convertir->affected_rows !== 1) throw new RuntimeException('No se pudo convertir la reserva.');
+            $convertir->close();
+        }
+        $conexion->commit();
+        return true;
+    } catch (Throwable $e) {
+        $conexion->rollback();
+        return false;
+    }
+}
 
 function confirmarReserva($conexion, $codReserva, $codUsuario)
 {
     exigirPostCsrf();
-    // Primero cancelamos las reservas que ya vencieron
-
-    cancelarReservasVencidas($conexion);
-
-    $consulta = $conexion->prepare(
-        "UPDATE reservas
-         SET estadoReserva = 'confirmada'
-         WHERE codReserva = ?
-           AND codUsuario = ?
-           AND estadoReserva = 'pendiente de pago'
-           AND fechaReserva > DATE_SUB(NOW(), INTERVAL 30 MINUTE)"
-    );
-
-    $consulta->bind_param(
-        "ii",
-        $codReserva,
-        $codUsuario
-    );
-
-    $consulta->execute();
-
-    return $consulta->affected_rows === 1;
+    if (!cancelarReservasVencidas($conexion)) return false;
+    return modificarEstadoViaje($conexion, $codReserva, $codUsuario, true);
 }
-
-
-// CANCELAR RESERVA
 
 function cancelarReserva($conexion, $codReserva, $codUsuario)
 {
-    exigirPostCsrf();
-    $conexion->begin_transaction();
-
-    try {
-
-        $consulta = $conexion->prepare(
-            "SELECT r.codVuelo,
-                    r.estadoReserva,
-                    r.cantidadPasajerosReserva,
-                    v.fechaSalidaVuelo,
-                    v.horaSalidaVuelo
-             FROM reservas r
-             INNER JOIN vuelos v
-                ON v.codVuelo = r.codVuelo
-             WHERE r.codReserva = ?
-               AND r.codUsuario = ?
-             FOR UPDATE"
-        );
-
-        $consulta->bind_param(
-            "ii",
-            $codReserva,
-            $codUsuario
-        );
-
-        $consulta->execute();
-
-        $reserva = $consulta
-            ->get_result()
-            ->fetch_assoc();
-
-
-        $salida = $reserva
-            ? strtotime(
-                $reserva["fechaSalidaVuelo"]
-                . " "
-                . $reserva["horaSalidaVuelo"]
-            )
-            : 0;
-
-
-        if (
-            !$reserva ||
-            $reserva["estadoReserva"] !== "pendiente de pago" ||
-            ($salida - time()) < 72 * 60 * 60
-        ) {
-            throw new RuntimeException(
-                "La reserva no puede cancelarse."
-            );
-        }
-
-
-        $cancelar = $conexion->prepare(
-            "UPDATE reservas
-             SET estadoReserva = 'cancelada'
-             WHERE codReserva = ?
-               AND codUsuario = ?"
-        );
-
-        $cancelar->bind_param(
-            "ii",
-            $codReserva,
-            $codUsuario
-        );
-
-        $cancelar->execute();
-
-
-        $devolver = $conexion->prepare(
-            "UPDATE vuelos
-             SET asientosDisponibles =
-                 asientosDisponibles + ?
-             WHERE codVuelo = ?"
-        );
-
-        $devolver->bind_param(
-            "ii",
-            $reserva["cantidadPasajerosReserva"],
-            $reserva["codVuelo"]
-        );
-
-        $devolver->execute();
-
-
-        $conexion->commit();
-
-        return true;
-
-    } catch (Throwable $e) {
-
-        $conexion->rollback();
-
-        return false;
-    }
+    return modificarEstadoViaje($conexion, $codReserva, $codUsuario, false);
 }
 
 
@@ -383,7 +362,10 @@ function crearReserva(
     $codUsuario,
     $codVuelo,
     $adultos,
-    $menores = 0
+    $menores = 0,
+    $tipoViaje = "soloIda",
+    $tramo = "ida",
+    $reservaIda = 0
 )
 {
     exigirPostCsrf();
@@ -397,13 +379,40 @@ function crearReserva(
     $conexion->begin_transaction();
     try {
 
+        $grupo = null;
+        $tramoGuardado = 'soloIda';
+        $ida = null;
+        if ($tipoViaje === 'idaVuelta') {
+            if (!in_array($tramo, ['ida', 'vuelta'], true)) throw new RuntimeException('Tramo inválido.');
+            $tramoGuardado = $tramo;
+            if ($tramo === 'vuelta') {
+                $grupo = (int)$reservaIda;
+                $q = $conexion->prepare("SELECT r.codReserva, r.cantidadPasajerosReserva,
+                    v.origenVuelo, v.destinoVuelo, v.fechaSalidaVuelo, v.horaSalidaVuelo
+                    FROM reservas r JOIN vuelos v ON v.codVuelo = r.codVuelo
+                    WHERE r.codReserva = ? AND r.codUsuario = ? AND r.codReservaIda = r.codReserva
+                    AND r.tramoReserva = 'ida' AND r.estadoReserva = 'pendiente de pago'
+                    AND r.fechaReserva > DATE_SUB(NOW(), INTERVAL 30 MINUTE)
+                    AND TIMESTAMP(v.fechaSalidaVuelo, v.horaSalidaVuelo) > NOW() FOR UPDATE");
+                $q->bind_param('ii', $grupo, $codUsuario);
+                $q->execute();
+                $ida = $q->get_result()->fetch_assoc();
+                $q->close();
+                if (!$ida || (int)$ida['cantidadPasajerosReserva'] !== $cantidadPasajeros) {
+                    throw new RuntimeException('La ida venció o no coincide la cantidad de pasajeros.');
+                }
+            }
+        } elseif ($tipoViaje !== 'soloIda') {
+            throw new RuntimeException('Tipo de viaje inválido.');
+        }
+
         // OBTENER Y BLOQUEAR EL VUELO
 
         $consultaVuelo = $conexion->prepare(
             "SELECT
                 v.precioVuelo,
                 v.asientosDisponibles,
-                v.codAerolinea
+                v.codAerolinea, v.origenVuelo, v.destinoVuelo, v.fechaSalidaVuelo, v.horaSalidaVuelo
 
              FROM vuelos v
 
@@ -442,6 +451,12 @@ function crearReserva(
             );
         }
 
+
+        if ($ida && ($ida['origenVuelo'] !== $vuelo['destinoVuelo'] ||
+            $ida['destinoVuelo'] !== $vuelo['origenVuelo'] ||
+            ($vuelo['fechaSalidaVuelo'].' '.$vuelo['horaSalidaVuelo']) <= ($ida['fechaSalidaVuelo'].' '.$ida['horaSalidaVuelo']))) {
+            throw new RuntimeException('La vuelta no corresponde al viaje de ida.');
+        }
 
         // VALIDAR ASIENTOS DISPONIBLES
 
@@ -502,23 +517,31 @@ function crearReserva(
                 fechaReserva,
                 estadoReserva,
                 precioFinalReserva,
-                cantidadPasajerosReserva
+                cantidadPasajerosReserva, codReservaIda, tramoReserva
             )
-            VALUES (?, ?, NOW(), ?, ?, ?)"
+            VALUES (?, ?, NOW(), ?, ?, ?, ?, ?)"
         );
 
         $consulta->bind_param(
-            "iisdi",
+            "iisdiis",
             $codUsuario,
             $codVuelo,
             $estado,
             $precioFinal,
-            $cantidadPasajeros
+            $cantidadPasajeros,
+            $grupo,
+            $tramoGuardado
         );
 
         $consulta->execute();
 
         $codReserva = $conexion->insert_id;
+        if ($tramoGuardado === "ida") {
+            $q = $conexion->prepare("UPDATE reservas SET codReservaIda = codReserva WHERE codReserva = ?");
+            $q->bind_param("i", $codReserva);
+            $q->execute();
+            $q->close();
+        }
 
 
         // =========================================

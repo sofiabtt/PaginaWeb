@@ -117,7 +117,10 @@ $resultado = crearReserva(
     $codUsuario,
     $codVuelo,
     $adultos,
-    $menores
+    $menores,
+    $tipoViaje,
+    $tramo,
+    $reservaIda
 );
 
 

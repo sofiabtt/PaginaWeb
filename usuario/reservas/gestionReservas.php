@@ -177,38 +177,30 @@ if ($desdeReserva && $reservaDestacada > 0) {
 
 // PAGINACIÓN
 
+$grupos = [];
+foreach ($reservas as $r) {
+    $clave = $r['codReservaIda'] === null ? 's'.$r['codReserva'] : 'g'.$r['codReservaIda'];
+    $grupos[$clave][] = $r;
+}
+foreach ($grupos as &$grupo) {
+    usort($grupo, fn($a,$b) => (int)$a['codReserva'] <=> (int)$b['codReserva']);
+}
+unset($grupo);
 $porPagina = 10;
-
-$totalRegistros = count($reservas);
-
-$totalPaginas = max(
-    1,
-    (int) ceil($totalRegistros / $porPagina)
-);
-
-$pagina = filter_input(
-    INPUT_GET,
-    'pagina',
-    FILTER_VALIDATE_INT
-);
-
-$pagina = (
-    $pagina !== false
-    && $pagina !== null
-    && $pagina > 0
-)
-    ? $pagina
-    : 1;
-
-$pagina = min($pagina, $totalPaginas);
-
-$offset = ($pagina - 1) * $porPagina;
-
-$reservasPaginadas = array_slice(
-    $reservas,
-    $offset,
-    $porPagina
-);
+$totalPaginas = max(1, (int)ceil(count($grupos)/$porPagina));
+$pagina = max(1, min($totalPaginas, (int)($_GET['pagina'] ?? 1)));
+$gruposPagina = array_slice($grupos, ($pagina-1)*$porPagina, $porPagina);
+$reservasPaginadas = [];
+foreach ($gruposPagina as $grupo) {
+    foreach ($grupo as $indice => $r) {
+        $r['primeraFila'] = $indice === 0;
+        $r['ultimaFila'] = $indice === count($grupo) - 1;
+        $r['filasGrupo'] = count($grupo);
+        $r['totalGrupo'] = array_sum(array_column($grupo, 'precioFinalReserva'));
+        $r['cancelableGrupo'] = count(array_filter($grupo, fn($t) => strtotime($t['fechaSalidaVuelo'].' '.$t['horaSalidaVuelo']) - time() >= 72*3600)) === count($grupo);
+        $reservasPaginadas[] = $r;
+    }
+}
 
 ?>
 
@@ -232,7 +224,53 @@ $reservasPaginadas = array_slice(
 
     <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261207">
 
-    <link rel="stylesheet" href="../../css/progresoReserva.css?v=5">
+    <link rel="stylesheet" href="../../css/progresoReserva.css?v=6">
+
+    <style>
+        /* Cada viaje ocupa un tbody independiente. */
+        .gestion-reservas .table > tbody.grupo-reserva > tr > td {
+            transition: background-color .15s ease;
+        }
+        .gestion-reservas .table > tbody.grupo-ida-vuelta:hover > tr > td,
+        .gestion-reservas .table > tbody.grupo-ida-vuelta:focus-within > tr > td {
+            --bs-table-accent-bg: #f5eee7;
+            --bs-table-bg-state: #f5eee7;
+            background-color: #f5eee7 !important;
+            box-shadow: none !important;
+        }
+        .gestion-reservas .table > tbody.grupo-reserva + tbody.grupo-reserva {
+            border-top: 2px solid #dcd5ce;
+        }
+        .gestion-reservas .table > tbody.grupo-ida-vuelta > tr:first-child > td:not([rowspan]) {
+            border-bottom: 1px dashed #ded8d1;
+        }
+        .gestion-reservas .table .estado-grupo,
+        .gestion-reservas .table .acciones-grupo {
+            vertical-align: middle;
+            text-align: center;
+        }
+        .gestion-reservas .total-viaje-conjunto {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            margin-bottom: 6px;
+            color: #684028;
+        }
+        .gestion-reservas .total-viaje-conjunto span { font-size: 12px; }
+        .gestion-reservas .total-viaje-conjunto strong { font-size: 16px; }
+        .gestion-reservas .marca-reserva-nueva {
+            display: inline-block;
+            max-width: 100%;
+            white-space: normal !important;
+            overflow-wrap: normal;
+            word-break: normal;
+            text-align: center;
+        }
+        .gestion-reservas .grupo-ida-vuelta .marca-reserva-nueva {
+            padding: 3px 7px;
+        }
+    </style>
 
 </head>
 
@@ -657,10 +695,8 @@ $reservasPaginadas = array_slice(
                 </thead>
 
 
+                <?php if ($cantidadReservas === 0) { ?>
                 <tbody>
-
-
-                    <?php if ($cantidadReservas === 0) { ?>
 
                         <tr>
 
@@ -685,10 +721,13 @@ $reservasPaginadas = array_slice(
 
                         </tr>
 
-                    <?php } ?>
-
+                </tbody>
+                <?php } ?>
 
                     <?php foreach ($reservasPaginadas as $reserva) { ?>
+                        <?php if ($reserva["primeraFila"]) { ?>
+                            <tbody class="grupo-reserva <?= $reserva["filasGrupo"] === 2 ? 'grupo-ida-vuelta' : 'grupo-individual' ?>">
+                        <?php } ?>
 
 
                         <?php
@@ -732,7 +771,7 @@ $reservasPaginadas = array_slice(
 
                             $consultaTiempo->bind_param(
                                 "s",
-                                $reserva["fechaReserva"]
+                                $reserva["inicioPlazoPago"]
                             );
 
                             $consultaTiempo->execute();
@@ -801,7 +840,7 @@ $reservasPaginadas = array_slice(
                                 <?php echo $codReservaActual; ?>
 
 
-                                <?php if ($esReservaDestacada) { ?>
+                                <?php if ($esReservaDestacada || $reserva["codReservaIda"] !== null) { ?>
 
                                     <br>
 
@@ -809,22 +848,9 @@ $reservasPaginadas = array_slice(
 
                                         <?php
 
-                                            if (
-                                                $esReservaIda
-                                                && $tipoViajeProceso === "idaVuelta"
-                                            ) {
-
-                                                echo "Ida recién reservada";
-
-                                            } elseif (
-                                                $esReservaVuelta
-                                                && $tipoViajeProceso === "idaVuelta"
-                                            ) {
-
-                                                echo "Vuelta recién reservada";
-
+                                            if ($reserva["codReservaIda"] !== null) {
+                                                echo ucfirst($reserva["tramoReserva"]);
                                             } else {
-
                                                 echo "Recién reservada";
                                             }
 
@@ -909,7 +935,8 @@ $reservasPaginadas = array_slice(
                             </td>
 
 
-                            <td class="align-middle">
+                            <?php if ($reserva["primeraFila"]) { ?>
+                            <td class="align-middle estado-grupo" rowspan="<?= (int)$reserva["filasGrupo"] ?>" onclick="event.stopPropagation();">
 
 
                                 <?php if ($reservaVencida) { ?>
@@ -949,7 +976,7 @@ $reservasPaginadas = array_slice(
                             </td>
 
 
-                            <td class="align-middle">
+                            <td class="align-middle acciones-grupo" rowspan="<?= (int)$reserva["filasGrupo"] ?>" onclick="event.stopPropagation();">
 
                                 <div
                                     class="acciones-reserva"
@@ -958,6 +985,10 @@ $reservasPaginadas = array_slice(
 
 
                                     <?php if (!$reservaVencida) { ?>
+                                        <?php if ($reserva["filasGrupo"] === 2) { ?>
+                                            <div class="total-viaje-conjunto"><span>Total ida y vuelta</span><strong>$ <?= number_format($reserva["totalGrupo"], 2, ",", ".") ?></strong></div>
+                                        <?php } ?>
+                                        
 
 
                                         <!-- PAGAR Y CONFIRMAR -->
@@ -975,7 +1006,9 @@ $reservasPaginadas = array_slice(
                                         </a>
 
 
+                                        
                                         <!-- CANCELAR -->
+                                        <?php if ($reserva["cancelableGrupo"]) { ?>
 
                                         <button
 
@@ -983,13 +1016,16 @@ $reservasPaginadas = array_slice(
 
                                             class="btn btn-sm btn-outline-danger"
 
-                                            onclick="abrirModalCancelar(<?php echo $codReservaActual; ?>)"
+                                            onclick="abrirModalCancelar(<?php echo $codReservaActual; ?>, <?= (int)$reserva["filasGrupo"] ?>)"
 
                                         >
 
                                             Cancelar
 
                                         </button>
+                                        <?php } else { ?>
+                                            <small class="text-muted">Cancelación no disponible (menos de 72 h).</small>
+                                        <?php } ?>
 
 
                                     <?php } else { ?>
@@ -1008,11 +1044,12 @@ $reservasPaginadas = array_slice(
 
                             </td>
 
+                            <?php } ?>
                         </tr>
-
+                        <?php if ($reserva["ultimaFila"]) { ?>
+                            </tbody>
+                        <?php } ?>
                     <?php } ?>
-
-                </tbody>
 
             </table>
 
@@ -1132,7 +1169,7 @@ $reservasPaginadas = array_slice(
 
             <p>
 
-                ¿Estás segura de que querés cancelar esta reserva?
+                <span id="textoCancelarReserva">¿Estás segura de que querés cancelar esta reserva?</span>
 
             </p>
 
@@ -1212,7 +1249,10 @@ $reservasPaginadas = array_slice(
 
     <script>
 
-        function abrirModalCancelar(idReserva) {
+        function abrirModalCancelar(idReserva, cantidad = 1) {
+            document.getElementById("textoCancelarReserva").textContent = cantidad === 2
+                ? "¿Querés cancelar los vuelos de ida y vuelta?"
+                : "¿Querés cancelar esta reserva?";
 
             document.getElementById(
 
