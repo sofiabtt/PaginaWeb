@@ -127,24 +127,6 @@ $resultado = obtenerAerolineasActivasPaginadas(
 
         <?php } ?>
 
-
-        <?php if (isset($_GET["modificada"])) { ?>
-
-            <div class="alert alert-success">
-                La aerolínea se modificó correctamente.
-            </div>
-
-        <?php } ?>
-
-
-        <?php if (isset($_GET["eliminada"])) { ?>
-
-            <div class="alert alert-success">
-                La aerolínea se eliminó correctamente.
-            </div>
-
-        <?php } ?>
-
         <!-- TABLA -->
 
         <section class="tabla-contenedor tabla-tarjetas tabla-cinco-columnas">
