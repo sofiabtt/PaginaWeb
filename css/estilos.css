@@ -2033,14 +2033,25 @@ html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
    MODAL DE OFERTAS
 ========================================= */
 
-:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) .modal-oferta {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.45);
+:where(body.nuvia-home) dialog.modal-oferta {
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
     justify-content: center;
     align-items: center;
-    z-index: 9999;
+}
+
+:where(body.nuvia-home) dialog.modal-oferta[open] {
+    display: flex;
+}
+
+:where(body.nuvia-home) dialog.modal-oferta::backdrop {
+    background: rgba(0, 0, 0, 0.45);
 }
 
 :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) .modal-oferta-contenido {

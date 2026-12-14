@@ -302,7 +302,7 @@ $consultaOrigenes = $conexion->query("
                 <button
                     type="button"
                     class="tarjeta-destino"
-                    onclick="abrirOferta('Río de Janeiro - GIG - Aeropuerto Internacional de Río de Janeiro-Galeão')"
+                    onclick="abrirOferta('Río de Janeiro - GIG - Aeropuerto Internacional de Río de Janeiro-Galeão', this)"
                     aria-label="Buscar vuelos a Río de Janeiro, Brasil"
                 >
 
@@ -324,7 +324,7 @@ $consultaOrigenes = $conexion->query("
                 <button
                     type="button"
                     class="tarjeta-destino"
-                    onclick="abrirOferta('Buenos Aires - EZE - Aeropuerto Internacional Ministro Pistarini')"
+                    onclick="abrirOferta('Buenos Aires - EZE - Aeropuerto Internacional Ministro Pistarini', this)"
                     aria-label="Buscar vuelos a Buenos Aires, Argentina"
                 >
 
@@ -346,7 +346,7 @@ $consultaOrigenes = $conexion->query("
                 <button
                     type="button"
                     class="tarjeta-destino"
-                    onclick="abrirOferta('Madrid - MAD - Aeropuerto Adolfo Suárez Madrid-Barajas')"
+                    onclick="abrirOferta('Madrid - MAD - Aeropuerto Adolfo Suárez Madrid-Barajas', this)"
                     aria-label="Buscar vuelos a Madrid, España"
                 >
 
@@ -368,7 +368,7 @@ $consultaOrigenes = $conexion->query("
                 <button
                     type="button"
                     class="tarjeta-destino"
-                    onclick="abrirOferta('Roma - FCO - Aeropuerto Internacional Leonardo da Vinci')"
+                    onclick="abrirOferta('Roma - FCO - Aeropuerto Internacional Leonardo da Vinci', this)"
                     aria-label="Buscar vuelos a Roma, Italia"
                 >
 
@@ -451,141 +451,152 @@ $consultaOrigenes = $conexion->query("
      MODAL DE DESTINOS
 ========================================= -->
 
-<div id="modalOferta" class="modal-oferta">
+<div class="modal-oferta"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="tituloOferta"
+    aria-hidden="true"
+>
 
-    <div class="modal-oferta-contenido">
+    <dialog id="modalOferta" class="modal-oferta" aria-labelledby="tituloOferta">
 
-        <!-- CERRAR MODAL -->
-
-        <button
-            type="button"
-            class="cerrar-oferta"
-            onclick="cerrarOferta()"
-            aria-label="Cerrar formulario"
-        >
-            ×
-        </button>
-
-
-        <h2>
-            Encontrá tu vuelo
-        </h2>
-
-        <p class="destino-oferta">
-            Destino:
-            <strong id="nombreDestinoOferta"></strong>
-        </p>
-
-
-        <form action="resultadosVuelos.php" method="GET">
-
-            <!-- SOLO IDA -->
-
-            <input
-                type="hidden"
-                name="tipoViaje"
-                value="soloIda"
-            >
-
-
-            <!-- DESTINO ELEGIDO -->
-
-            <input maxlength="200"
-                type="hidden"
-                name="destino"
-                id="destinoOferta"
-            >
-
-
-            <!-- ORIGEN -->
-
-            <div class="campo-oferta">
-
-                <label for="origenOferta">
-                    ¿Desde dónde viajás?
-                </label>
-
-                <select
-                    name="origen"
-                    id="origenOferta"
-                    required
-                >
-
-                    <option value="">
-                        Seleccioná un aeropuerto
-                    </option>
-
-                    <?php while ($origenBD = $consultaOrigenes->fetch_assoc()) {
-
-                        $origenCompleto =
-                            $origenBD["nombreCiudad"]
-                            . " - "
-                            . $origenBD["codigoIATA"]
-                            . " - "
-                            . $origenBD["nombreAeropuerto"];
-
-                    ?>
-
-                        <option
-                            value="<?= htmlspecialchars(
-                                $origenCompleto,
-                                ENT_QUOTES,
-                                'UTF-8'
-                            ) ?>"
-                        >
-                            <?= htmlspecialchars(
-                                $origenCompleto,
-                                ENT_QUOTES,
-                                'UTF-8'
-                            ) ?>
-                        </option>
-
-                    <?php } ?>
-
-                </select>
-
-            </div>
-
-
-            <!-- FECHA -->
-
-            <div class="campo-oferta">
-
-                <label for="fechaOferta">
-                    Fecha de ida
-                </label>
-
-                <input
-                    type="date"
-                    name="fechaIda"
-                    id="fechaOferta"
-                    required
-                >
-
-            </div>
-
-
-            <div class="campo-oferta">
-                <label for="cantidadOferta">Cantidad de pasajeros</label>
-                <select name="cantidadPasajeros" id="cantidadOferta" required>
-                    <?php for ($i = 1; $i <= 10; $i++) { ?>
-                        <option value="<?= $i ?>"><?= $i ?> <?= $i === 1 ? 'pasajero' : 'pasajeros' ?></option>
-                    <?php } ?>
-                </select>
-            </div>
-
-            <!-- BUSCAR -->
-
+        <div class="modal-oferta-contenido">
+    
+            <!-- CERRAR MODAL -->
+    
             <button
-                type="submit"
-                class="boton-buscar-oferta"
+                type="button"
+                class="cerrar-oferta"
+                onclick="cerrarOferta()"
+                aria-label="Cerrar"
             >
-                Buscar vuelos
+
+                <span aria-hidden="true">×</span>
+
             </button>
+    
+    
+            <h2 id="tituloOferta">
+                Encontrá tu vuelo
+            </h2>
+    
+            <p class="destino-oferta">
+                Destino:
+                <strong id="nombreDestinoOferta"></strong>
+            </p>
+    
+    
+            <form action="resultadosVuelos.php" method="GET">
+    
+                <!-- SOLO IDA -->
+    
+                <input
+                    type="hidden"
+                    name="tipoViaje"
+                    value="soloIda"
+                >
+    
+    
+                <!-- DESTINO ELEGIDO -->
+    
+                <input maxlength="200"
+                    type="hidden"
+                    name="destino"
+                    id="destinoOferta"
+                >
+    
+    
+                <!-- ORIGEN -->
+    
+                <div class="campo-oferta">
+    
+                    <label for="origenOferta">
+                        ¿Desde dónde viajás?
+                    </label>
+    
+                    <select
+                        name="origen"
+                        id="origenOferta"
+                        required
+                    >
+    
+                        <option value="">
+                            Seleccioná un aeropuerto
+                        </option>
+    
+                        <?php while ($origenBD = $consultaOrigenes->fetch_assoc()) {
+    
+                            $origenCompleto =
+                                $origenBD["nombreCiudad"]
+                                . " - "
+                                . $origenBD["codigoIATA"]
+                                . " - "
+                                . $origenBD["nombreAeropuerto"];
+    
+                        ?>
+    
+                            <option
+                                value="<?= htmlspecialchars(
+                                    $origenCompleto,
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ) ?>"
+                            >
+                                <?= htmlspecialchars(
+                                    $origenCompleto,
+                                    ENT_QUOTES,
+                                    'UTF-8'
+                                ) ?>
+                            </option>
+    
+                        <?php } ?>
+    
+                    </select>
+    
+                </div>
+    
+    
+                <!-- FECHA -->
+    
+                <div class="campo-oferta">
+    
+                    <label for="fechaOferta">
+                        Fecha de ida
+                    </label>
+    
+                    <input
+                        type="date"
+                        name="fechaIda"
+                        id="fechaOferta"
+                        required
+                    >
+    
+                </div>
+    
+    
+                <div class="campo-oferta">
+                    <label for="cantidadOferta">Cantidad de pasajeros</label>
+                    <select name="cantidadPasajeros" id="cantidadOferta" required>
+                        <?php for ($i = 1; $i <= 10; $i++) { ?>
+                            <option value="<?= $i ?>"><?= $i ?> <?= $i === 1 ? 'pasajero' : 'pasajeros' ?></option>
+                        <?php } ?>
+                    </select>
+                </div>
+    
+                <!-- BUSCAR -->
+    
+                <button
+                    type="submit"
+                    class="boton-buscar-oferta"
+                >
+                    Buscar vuelos
+                </button>
+    
+            </form>
+    
+        </div>
 
-        </form>
-
-    </div>
+    </dialog>
 
 </div>
 
@@ -930,17 +941,17 @@ actualizarBotonLimpiarFecha();
 // ABRIR MODAL DE DESTINO
 // =========================================
 
-function abrirOferta(destino) {
+let botonQueAbrioOferta = null;
 
-    document.getElementById("destinoOferta").value =
-        destino;
+function abrirOferta(destino, boton) {
+    const modal = document.getElementById("modalOferta");
 
-    document.getElementById("nombreDestinoOferta").textContent =
-        destino;
+    botonQueAbrioOferta = boton;
+    document.getElementById("destinoOferta").value = destino;
+    document.getElementById("nombreDestinoOferta").textContent = destino;
 
-    document.getElementById("modalOferta").style.display =
-        "flex";
-
+    modal.showModal();
+    document.getElementById("origenOferta").focus();
 }
 
 
@@ -949,11 +960,12 @@ function abrirOferta(destino) {
 // =========================================
 
 function cerrarOferta() {
-
-    document.getElementById("modalOferta").style.display =
-        "none";
-
+    document.getElementById("modalOferta").close();
 }
+
+document.getElementById("modalOferta").addEventListener("close", () => {
+    botonQueAbrioOferta?.focus();
+});
 
 
 // =========================================
