@@ -191,7 +191,7 @@ body:where(.nuvia-registro) > main {
 
     background-color: white;
 
-    border: 1px solid #dddddd;
+    border: 1px solid #767676;
     border-radius: 12px;
 
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
@@ -297,7 +297,7 @@ body:where(.nuvia-registro) > main {
 ========================================= */
 
 :where(body.nuvia-registro) .alerta-en-rojo {
-    color: red;
+    color: #b02a37;
     font-size: 12px;
 }
 
@@ -834,7 +834,7 @@ body:where(.nuvia-usuario) {
 
  :where(body.nuvia-usuario, body.nuvia-panel) .campo-icono .form-control {
     padding-left: 42px;
-    border: 1px solid #ddd;
+    border: 1px solid #767676;
     border-radius: 10px;
     min-height: 45px;
 }
@@ -954,7 +954,7 @@ body:where(.nuvia-usuario) {
 
 :where(body.nuvia-usuario) .modal-cancelar-icono {
     font-size: 50px;
-    color: #a56f48;
+    color: #835a40;
     margin-bottom: 15px;
 }
 
@@ -999,12 +999,12 @@ body:where(.nuvia-usuario) {
 }
 
 :where(body.nuvia-usuario) .btn-confirmar-cancelacion {
-    background: #a56f48;
+    background: #835a40;
     color: white;
 }
 
 :where(body.nuvia-usuario) .btn-volver:hover {
-    background: #dddddd;
+    background: #767676;
 }
 
 :where(body.nuvia-usuario) .btn-confirmar-cancelacion:hover {
@@ -1797,7 +1797,7 @@ html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
 
 :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) .form-control {
     border: none;
-    border-right: 1px solid #ddd;
+    border-right: 1px solid #767676;
     height: 60px;
     min-width: 140px;
 }
@@ -1822,7 +1822,7 @@ html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
 }
 
 :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) .buscar:hover {
-    background: #b1917d;
+    background: #684028;
 }
 
 
@@ -1991,7 +1991,7 @@ html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
 
 .footer .separator {
     margin: 0 10px;
-    color: #ccc;
+    color: #d8d8d8;
 }
 
 
@@ -2000,11 +2000,11 @@ html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
 ========================================= */
 
 :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) .flatpickr-day.inRange {
-    background: #dddddd;
-    border-color: #dddddd;
+    background: #767676;
+    border-color: #767676;
     box-shadow:
-        -5px 0 0 #dddddd,
-        5px 0 0 #dddddd;
+        -5px 0 0 #767676,
+        5px 0 0 #767676;
 }
 
 :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) .flatpickr-day.startRange,
@@ -2087,7 +2087,7 @@ html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
 :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) .campo-oferta input {
     width: 100%;
     padding: 11px 12px;
-    border: 1px solid #ccc;
+    border: 1px solid #d8d8d8;
     border-radius: 8px;
     font-size: 15px;
 }
@@ -2179,11 +2179,11 @@ html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
     }
 
     :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) #buscador-ing-datos .row > div:nth-child(odd) {
-        border-right: 1px solid #ddd;
+        border-right: 1px solid #767676;
     }
 
     :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) #buscador-ing-datos .row > div:nth-child(-n+2) {
-        border-bottom: 1px solid #ddd;
+        border-bottom: 1px solid #767676;
     }
 
     :where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion) #buscador-ing-datos .buscar {
@@ -2521,7 +2521,7 @@ html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
         border: none;
         border-radius: 50%;
 
-        background: #c5b6aa;
+        background: #8a6a57;
 
         cursor: pointer;
 
@@ -3379,7 +3379,7 @@ html:has(:where(body.nuvia-home, body.nuvia-vuelos, body.nuvia-recuperacion)) {
      :where(body.nuvia-panel) .tabla-actividad tr,
 :where(body.nuvia-panel) .tabla-promociones tr {
         background: #ffffff;
-        border: 1px solid #dddddd;
+        border: 1px solid #767676;
         border-radius: 12px;
         padding: 12px;
         margin-bottom: 15px;
@@ -3976,7 +3976,7 @@ html:has(body.nuvia-navbar) {
 
 :where(body.nuvia-navbar) .menu-usuarios .dropdown-divider {
     margin: 6px 0;
-    border-color: #ddd;
+    border-color: #767676;
 }
 
 /* =========================================
@@ -4028,7 +4028,7 @@ html:has(body.nuvia-navbar) {
     :where(body.nuvia-navbar) .navbar-toggler {
         margin-left: 0;
         padding: 6px 9px;
-        border: 1px solid #ddd;
+        border: 1px solid #767676;
         border-radius: 8px;
         box-shadow: none;
         cursor: pointer;
@@ -4111,7 +4111,7 @@ html:has(body.nuvia-navbar) {
 
     :where(body.nuvia-navbar) .usuario-mobile hr {
         margin: 6px 0;
-        border-color: #ddd;
+        border-color: #767676;
     }
 
     :where(body.nuvia-navbar) .opciones-cuenta {
@@ -6214,7 +6214,7 @@ body.nuvia-pago .pago-opcion > i { font-size: 22px !important; }
 
     body.nuvia-detalle-reserva .detalle-reserva-card {
         box-shadow: none !important;
-        border: 1px solid #ddd;
+        border: 1px solid #767676;
         margin-top: 15px;
         padding: 20px;
         break-inside: avoid;
@@ -6347,7 +6347,7 @@ body.nuvia-pago .pago-opcion > i { font-size: 22px !important; }
 .reporte-filtros .form-select,
 .reporte-filtros .input-group-text {
     min-height: 43px;
-    border-color: #dddddd;
+    border-color: #767676;
 }
 
 .reporte-filtros .input-group-text {
@@ -6455,7 +6455,7 @@ body.nuvia-pago .pago-opcion > i { font-size: 22px !important; }
 
 .reporte-paginacion .page-link {
     color: #684028;
-    border: 1px solid #dddddd;
+    border: 1px solid #767676;
     border-radius: 8px;
     padding: 8px 12px;
 }
@@ -6818,7 +6818,7 @@ body.nuvia-pago .pago-opcion > i { font-size: 22px !important; }
         display: table-cell !important;
         width: auto !important;
         padding: 7px 8px !important;
-        border: 1px solid #cccccc !important;
+        border: 1px solid #d8d8d8 !important;
         text-align: left !important;
         vertical-align: middle !important;
         color: black !important;
@@ -7078,6 +7078,16 @@ body.nuvia-pago .pago-opcion > i { font-size: 22px !important; }
     line-height: 1.6;
 }
 
+.estado-contacto {
+    margin: 15px 0 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.estado-exito {
+    color: #276738;
+}
+
 .estado-error {
     color: #a12b2b;
 }
@@ -7280,7 +7290,7 @@ body.nuvia-pago .pago-opcion > i { font-size: 22px !important; }
     width: 100%;
     height: 38px;
     padding: 6px 12px;
-    border: 1px solid #ccc;
+    border: 1px solid #d8d8d8;
     border-radius: 12px;
     font-size: 16px;
     outline: none;
@@ -7721,7 +7731,7 @@ textarea { resize: vertical; }
 #datos-pasajeros .error-campo {
     display: block;
     width: 100%;
-    color: #dc3545;
+    color: #b02a37;
     font-size: 12px;
     font-weight: 400;
     line-height: 1.4;
@@ -7731,7 +7741,7 @@ textarea { resize: vertical; }
 }
 
 #datos-pasajeros input.campo-invalido {
-    border-color: #dc3545 !important;
+    border-color: #b02a37 !important;
 }
 
 /* =========================================
@@ -7785,7 +7795,7 @@ textarea { resize: vertical; }
     min-height: 46px;
     max-height: 46px;
     padding: 10px 14px;
-    border: 1px solid #ccc;
+    border: 1px solid #d8d8d8;
     border-radius: 8px;
     font-family: inherit;
     font-size: 14px;
@@ -7864,7 +7874,7 @@ textarea { resize: vertical; }
     transform: translateY(-50%);
     border: none;
     background: transparent;
-    color: #6c757d;
+    color: #5c636a;
     font-size: 18px;
     cursor: pointer;
     padding: 5px;
@@ -7877,7 +7887,7 @@ textarea { resize: vertical; }
 }
 
 .cvv-ojito:focus-visible {
-    outline: 2px solid #6c757d;
+    outline: 2px solid #5c636a;
     border-radius: 4px;
 }
 /* Cantidad de pasajeros del buscador principal */
@@ -7886,7 +7896,7 @@ body.nuvia-home #buscador-ing-datos .campo-cantidad-buscador .form-select {
     min-width: 0;
     height: 60px;
     border: 0;
-    border-right: 1px solid #ddd;
+    border-right: 1px solid #767676;
     border-radius: 0;
     font-family: inherit;
     font-size: 14px;

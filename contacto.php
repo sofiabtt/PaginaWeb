@@ -220,9 +220,18 @@ extract(terminarFormulario('contacto.php', [
                         <i class="bi bi-arrow-right"></i>
                     </button>
 
-                    <p id="estadoContacto" class="estado-contacto" role="status" aria-live="polite"></p>
-
-                </form>
+                    <?php if ($estadoContacto !== ''): ?>
+                        <p
+                            id="estadoContacto"
+                            class="estado-contacto <?= htmlspecialchars($claseEstado, ENT_QUOTES, 'UTF-8') ?>"
+                            role="<?= $claseEstado === 'estado-error' ? 'alert' : 'status' ?>"
+                            aria-atomic="true"
+                        >
+                            <?= htmlspecialchars($estadoContacto, ENT_QUOTES, 'UTF-8') ?>
+                        </p>
+                    <?php endif; ?>
+                    
+                    </form>
             </div>
 
             <!-- INFORMACIÓN DE AYUDA -->
@@ -294,6 +303,6 @@ extract(terminarFormulario('contacto.php', [
 
 </body>
 
-<script src="/js/bootstrap.bundle.min.js"></script>
+<script src="js/bootstrap.bundle.min.js"></script>
 
 </html>
