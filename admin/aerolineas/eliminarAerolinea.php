@@ -237,7 +237,9 @@ if ($tieneReservasVigentes) {
                 </h1>
 
                 <p>
-                    Confirmá la eliminación de la aerolínea.
+                    <?= $tieneReservasVigentes
+                        ? "Consultá si es posible dar de baja la aerolínea."
+                        : "Confirmá la eliminación de la aerolínea." ?>
                 </p>
 
             </div>
@@ -247,7 +249,7 @@ if ($tieneReservasVigentes) {
 
         <!-- MENSAJE DE ERROR -->
 
-        <?php if ($mensaje !== "") { ?>
+        <?php if ($mensaje !== "" && !$tieneReservasVigentes) { ?>
 
             <div class="alert alert-danger text-break">
 
@@ -261,6 +263,31 @@ if ($tieneReservasVigentes) {
 
         <?php } ?>
 
+
+        <?php if ($tieneReservasVigentes): ?>
+            <section class="container-fluid px-0">
+                <div class="card border-0 shadow-sm rounded-4 mx-auto"
+                     style="max-width: 850px;">
+                    <div class="card-body p-4 p-md-5">
+                        <div class="alert alert-warning text-break" role="alert">
+                            <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
+                            Esta aerolínea tiene vuelos futuros con reservas vigentes.
+                            No puede eliminarse mientras existan reservas confirmadas
+                            o pendientes de pago vigentes.
+                        </div>
+                        <p class="text-break"><strong>Aerolínea:</strong>
+                            <?= htmlspecialchars($aerolinea["nombreAerolinea"], ENT_QUOTES, 'UTF-8') ?>
+                        </p>
+                        <p><strong>Estado:</strong> Activa</p>
+                        <div class="text-end mt-4">
+                            <a href="gestionAerolineas.php" class="btn btn-outline-secondary">
+                                Volver
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        <?php else: ?>
 
         <!-- CONFIRMACIÓN -->
 
@@ -358,9 +385,7 @@ if ($tieneReservasVigentes) {
                             class="btn btn-secondary"
                         >
 
-                            <?= $tieneReservasVigentes
-                                ? "Volver"
-                                : "Cancelar" ?>
+                            Cancelar
 
                         </a>
 
@@ -375,9 +400,6 @@ if ($tieneReservasVigentes) {
                             <button
                                 type="submit"
                                 class="btn btn-danger"
-                                <?= $tieneReservasVigentes
-                                    ? "disabled"
-                                    : "" ?>
                             >
 
                                 <i class="bi bi-trash"></i>
@@ -395,6 +417,8 @@ if ($tieneReservasVigentes) {
             </div>
 
         </section>
+
+        <?php endif; ?>
 
     </main>
 
