@@ -480,13 +480,13 @@ if ($esPost) {
 
                 if (
                     !preg_match(
-                        "/^[0-9]{13,19}$/D",
+                        "/^[0-9]{16}$/D",
                         $digitos
                     )
                 ) {
 
                     $errores["numeroTarjeta"] =
-                        "Ingresá un número de tarjeta válido.";
+                        "Ingresá los 16 dígitos de la tarjeta.";
                 }
 
                 // Fecha de vencimiento
@@ -713,6 +713,31 @@ extract(
     EXTR_OVERWRITE
 );
 
+// TIEMPO RESTANTE: se toma el tramo que vence primero
+$segundosRestantes = 0;
+
+if ($esPendiente) {
+
+    $vencimientos = [];
+
+    foreach ($tramosPago as $tramoPago) {
+
+        $detalleTramo = obtenerDetalleReserva(
+            $conexion,
+            (int) $tramoPago["codReserva"],
+            $codUsuario
+        );
+
+        if ($detalleTramo) {
+            $vencimientos[] = strtotime($detalleTramo["fechaReserva"]) + 1800;
+        }
+    }
+
+    if ($vencimientos) {
+        $segundosRestantes = max(0, min($vencimientos) - time());
+    }
+}
+
 ?>
 
 <!DOCTYPE html>
@@ -805,6 +830,15 @@ extract(
                 <?php endif; ?>
 
             </p>
+
+
+            <!-- TIEMPO RESTANTE -->
+
+            <?php if ($esPendiente): ?>
+                <p class="pago-ayuda" id="tiempoPago" data-segundos="<?= (int) $segundosRestantes ?>">
+                    Te quedan <?= (int) ceil($segundosRestantes / 60) ?> min para pagar.
+                </p>
+            <?php endif; ?>
 
 
             <!-- RESUMEN DEL VIAJE -->
@@ -1475,22 +1509,68 @@ extract(
 
         if (formularioPago) {
 
-            formularioPago.addEventListener(
-                "submit",
-                function () {
+            formularioPago.addEventListener("submit", function (e) {
 
-                    const boton =
-                        formularioPago.querySelector(".pago-boton");
+                // Simulación de procesamiento de 1 segundo
+                e.preventDefault();
 
-                    if (boton) {
+                const boton =
+                    formularioPago.querySelector(".pago-boton");
 
-                        boton.disabled = true;
+                boton.disabled = true;
+                boton.textContent = "Confirmando reserva...";
 
-                        boton.textContent =
-                            "Confirmando reserva...";
-                    }
+                setTimeout(function () {
+                    formularioPago.submit();
+                }, 1000);
+            });
+
+            // Al volver atrás, recargar para no dejar el botón bloqueado
+            window.addEventListener("pageshow", function (e) {
+                if (e.persisted) location.reload();
+            });
+        }
+
+
+        // Cuenta regresiva: solo informativa
+        const tiempo = document.getElementById("tiempoPago");
+
+        if (tiempo) {
+            const limite = Date.now() + Number(tiempo.dataset.segundos) * 1000;
+
+            const actualizar = function () {
+                const s = Math.max(0, Math.round((limite - Date.now()) / 1000));
+
+                tiempo.textContent = s > 0
+                    ? "Tiempo para pagar: " + Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0")
+                    : "Se venció el plazo para pagar esta reserva.";
+
+                if (s === 0) {
+                    clearInterval(reloj);
                 }
-            );
+            };
+
+            const reloj = setInterval(actualizar, 1000);
+            actualizar();
+        }
+
+        // Solo formato
+        const numero = document.getElementById("numeroTarjeta");
+
+        if (numero) {
+            numero.addEventListener("input", function () {
+                const d = numero.value.replace(/\D/g, "").slice(0, 16);
+                numero.value = (d.match(/.{1,4}/g) || []).join(" ");
+            });
+        }
+
+        const vencimiento = document.getElementById("vencimiento");
+
+        if (vencimiento) {
+            vencimiento.addEventListener("input", function () {
+                const d = vencimiento.value.replace(/\D/g, "").slice(0, 4);
+                vencimiento.value = d.length > 2 ? d.slice(0, 2) + "/" + d.slice(2) : d;
+            });
         }
 
     </script>

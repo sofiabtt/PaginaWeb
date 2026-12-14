@@ -4,15 +4,16 @@ controlarEnvioFormulario();
 
 require_once __DIR__ . "/php/validaciones.php";
 validarEstructuraSolicitud();
-require_once __DIR__ . '/php/formularios.php';
-prepararFormulario('vueloElegido.php');
+
+require_once __DIR__ . "/php/formularios.php";
+prepararFormulario("vueloElegido.php");
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-include "php/conexionBD.php";
-include "php/consultasVuelos.php";
+require_once __DIR__ . "/php/conexionBD.php";
+require_once __DIR__ . "/php/consultasVuelos.php";
 require_once __DIR__ . "/php/consultasPromociones.php";
 require_once __DIR__ . "/php/procesarVueloElegido.php";
 
@@ -73,25 +74,86 @@ $reservaIda = (int) (
     ?? 0
 );
 
-// La cantidad del buscador no sustituye la clasificación de pasajeros.
-$cantidadBuscada = $_GET['cantidadPasajeros'] ?? $_POST['cantidadPasajeros'] ?? null;
+
+// =========================
+// CANTIDAD DE PASAJEROS
+// =========================
+
+$cantidadBuscada = $_GET["cantidadPasajeros"]
+    ?? $_POST["cantidadPasajeros"]
+    ?? null;
+
 if ($cantidadBuscada !== null) {
-    $cantidadBuscada = (int) $cantidadBuscada;
-}
-$cantidadObligatoria = null;
-// Al elegir regreso, la cantidad real de la reserva de ida prevalece.
-if ($tipoViaje === 'idaVuelta' && $tramo === 'vuelta' && $reservaIda > 0 && isset($_SESSION['codUsuario'])) {
-    $consultaCantidadIda = $conexion->prepare("SELECT cantidadPasajerosReserva FROM reservas WHERE codReserva = ? AND codUsuario = ?");
-    $usuarioCantidadIda = (int) $_SESSION['codUsuario'];
-    $consultaCantidadIda->bind_param('ii', $reservaIda, $usuarioCantidadIda);
-    $consultaCantidadIda->execute();
-    $cantidadIdaBD = $consultaCantidadIda->get_result()->fetch_assoc();
-    $consultaCantidadIda->close();
-    if ($cantidadIdaBD) {
-        $cantidadBuscada = (int) $cantidadIdaBD['cantidadPasajerosReserva'];
-        $cantidadObligatoria = $cantidadBuscada;
+    if (!esEnteroEnRango($cantidadBuscada, 1, 10)) {
+        $cantidadBuscada = null;
+    } else {
+        $cantidadBuscada = (int) $cantidadBuscada;
     }
 }
+
+$cantidadObligatoria = null;
+
+// En el regreso prevalece la cantidad de pasajeros
+// registrada en la reserva de ida.
+
+if ($tipoViaje === "idaVuelta" && $tramo === "vuelta") {
+
+    if ($reservaIda <= 0 || empty($_SESSION["codUsuario"])) {
+        http_response_code(400);
+        exit("La reserva de ida no es válida.");
+    }
+
+    $consultaCantidadIda = $conexion->prepare(
+        "SELECT cantidadPasajerosReserva
+         FROM reservas
+         WHERE codReserva = ?
+           AND codUsuario = ?
+           AND tramoReserva = 'ida'
+           AND codReservaIda = codReserva
+           AND estadoReserva = 'Pendiente de pago'
+           AND fechaReserva > DATE_SUB(NOW(), INTERVAL 30 MINUTE)"
+    );
+
+    $usuarioCantidadIda = (int) $_SESSION["codUsuario"];
+
+    try {
+
+        $consultaCantidadIda->bind_param(
+            "ii",
+            $reservaIda,
+            $usuarioCantidadIda
+        );
+
+        $consultaCantidadIda->execute();
+
+        $cantidadIdaBD = $consultaCantidadIda
+            ->get_result()
+            ->fetch_assoc();
+
+    } finally {
+        $consultaCantidadIda->close();
+    }
+
+    if (
+        !$cantidadIdaBD
+        || !esEnteroEnRango(
+            $cantidadIdaBD["cantidadPasajerosReserva"],
+            1,
+            10
+        )
+    ) {
+        http_response_code(409);
+        exit("La reserva de ida ya no está disponible.");
+    }
+
+    $cantidadBuscada = (int) $cantidadIdaBD["cantidadPasajerosReserva"];
+    $cantidadObligatoria = $cantidadBuscada;
+}
+
+
+// =========================
+// OBTENER VUELO
+// =========================
 
 $codVuelo = (int) (
     $_GET["codVuelo"]
@@ -100,13 +162,15 @@ $codVuelo = (int) (
 );
 
 if ($codVuelo <= 0) {
-    die("No se seleccionó ningún vuelo.");
+    http_response_code(400);
+    exit("No se seleccionó ningún vuelo.");
 }
 
 $vuelo = obtenerVueloElegido($conexion, $codVuelo);
 
 if (!$vuelo) {
-    die("No se encontró el vuelo seleccionado.");
+    http_response_code(404);
+    exit("No se encontró el vuelo seleccionado.");
 }
 
 
@@ -123,6 +187,7 @@ function escaparVuelo($valor)
     );
 }
 
+
 function camposContextoVuelo(
     $codVuelo,
     $tipoViaje,
@@ -134,6 +199,7 @@ function camposContextoVuelo(
     $reservaIda
 ) {
     global $cantidadBuscada;
+
     $campos = [
         "codVuelo" => $codVuelo,
         "tipoViaje" => $tipoViaje,
@@ -146,9 +212,11 @@ function camposContextoVuelo(
     ];
 
     if ($cantidadBuscada !== null) {
-        $campos['cantidadPasajeros'] = $cantidadBuscada;
+        $campos["cantidadPasajeros"] = $cantidadBuscada;
     }
+
     foreach ($campos as $nombre => $valor) {
+
         echo '<input type="hidden" name="'
             . escaparVuelo($nombre)
             . '" value="'
@@ -157,8 +225,12 @@ function camposContextoVuelo(
     }
 }
 
-function campoPasajeroVuelo($nombre, $indice, $tipo = "text")
-{
+
+function campoPasajeroVuelo(
+    $nombre,
+    $indice,
+    $tipo = "text"
+) {
     global $erroresAdultos, $erroresMenores;
 
     $valores = $_POST[$nombre] ?? [];
@@ -183,9 +255,46 @@ function campoPasajeroVuelo($nombre, $indice, $tipo = "text")
 
     $errorCampo = $errores[$indice][$campo] ?? "";
 
-    $atributos = $tipo === "email"
-        ? ' maxlength="254"'
-        : ' maxlength="100"';
+    $id = $nombre . "-" . $indice;
+
+    $atributos = "";
+
+    if ($tipo === "email") {
+
+        $atributos = ' maxlength="254"';
+
+    } elseif ($tipo === "date") {
+
+        if ($esAdulto) {
+
+            $fechaMaxima = date(
+                "Y-m-d",
+                strtotime($indice === 0 ? "-18 years" : "-12 years")
+            );
+
+            $fechaMinima = date(
+                "Y-m-d",
+                strtotime("-116 years +1 day")
+            );
+
+        } else {
+
+            $fechaMaxima = date("Y-m-d");
+
+            $fechaMinima = date(
+                "Y-m-d",
+                strtotime("-12 years +1 day")
+            );
+        }
+
+        $atributos =
+            ' min="' . escaparVuelo($fechaMinima) . '"'
+            . ' max="' . escaparVuelo($fechaMaxima) . '"';
+
+    } else {
+
+        $atributos = ' maxlength="100"';
+    }
 
     $clases = $tipo === "date"
         ? "form-control"
@@ -197,6 +306,8 @@ function campoPasajeroVuelo($nombre, $indice, $tipo = "text")
 
     echo '<input type="'
         . escaparVuelo($tipo)
+        . '" id="'
+        . escaparVuelo($id)
         . '" name="'
         . escaparVuelo($nombre)
         . '[]" value="'
@@ -205,15 +316,23 @@ function campoPasajeroVuelo($nombre, $indice, $tipo = "text")
         . escaparVuelo(trim($clases))
         . '"'
         . $atributos
-        . ($errorCampo !== "" ? ' aria-invalid="true"' : '')
+        . ' aria-invalid="'
+        . ($errorCampo !== "" ? "true" : "false")
+        . '"'
+        . (
+            $errorCampo !== ""
+                ? ' aria-describedby="' . escaparVuelo($id) . '-error"'
+                : ""
+        )
         . ' required>';
 
     if ($errorCampo !== "") {
 
-        echo '<span class="error-campo">'
+        echo '<span class="error-campo" id="'
+            . escaparVuelo($id)
+            . '-error">'
             . escaparVuelo($errorCampo)
             . '</span>';
-
     }
 }
 
@@ -224,8 +343,20 @@ function campoPasajeroVuelo($nombre, $indice, $tipo = "text")
 
 $pasoFormulario = 1;
 
-$limitePasajeros = min(10, (int) $vuelo['asientosDisponibles'], $cantidadObligatoria ?? 10);
-$adultos = max(1, min($cantidadBuscada ?? 1, $limitePasajeros));
+$limitePasajeros = min(
+    10,
+    (int) $vuelo["asientosDisponibles"],
+    $cantidadObligatoria ?? 10
+);
+
+$adultos = max(
+    1,
+    min(
+        $cantidadBuscada ?? 1,
+        $limitePasajeros
+    )
+);
+
 $menores = 0;
 
 $error = "";
@@ -240,17 +371,19 @@ $codReservaCreada = 0;
 // GUARDAR DATOS POR VUELO
 // =========================
 
-// Se usa una clave distinta por vuelo y tramo.
-// Así no se mezclan pasajeros de vuelos diferentes.
-
-$claveDatosVuelo = $codVuelo . "_" . $tramo . "_" . $reservaIda;
+$claveDatosVuelo = $codVuelo
+    . "_"
+    . $tramo
+    . "_"
+    . $reservaIda;
 
 if (!isset($_SESSION["datosPasajerosVuelo"])) {
     $_SESSION["datosPasajerosVuelo"] = [];
 }
 
 $datosGuardados =
-    $_SESSION["datosPasajerosVuelo"][$claveDatosVuelo] ?? [];
+    $_SESSION["datosPasajerosVuelo"][$claveDatosVuelo]
+    ?? [];
 
 
 // =========================
@@ -261,12 +394,18 @@ if (
     !empty($_SESSION["restaurarReservaTemporal"])
     && isset($_SESSION["reservaTemporal"])
 ) {
+
     $reservaTemporal = $_SESSION["reservaTemporal"];
 
-    if ((int) ($reservaTemporal["codVuelo"] ?? 0) === $codVuelo) {
+    if (
+        (int) ($reservaTemporal["codVuelo"] ?? 0) === $codVuelo
+        && ($reservaTemporal["tramo"] ?? "ida") === $tramo
+        && (int) ($reservaTemporal["reservaIda"] ?? 0) === $reservaIda
+    ) {
 
         $adultos = (int) ($reservaTemporal["adultos"] ?? 1);
         $menores = (int) ($reservaTemporal["menores"] ?? 0);
+
         $cantidadBuscada = $adultos + $menores;
 
         $datosGuardados = [
@@ -290,6 +429,7 @@ if (
 }
 
 foreach ($datosGuardados as $campo => $valores) {
+
     if (!isset($_POST[$campo])) {
         $_POST[$campo] = $valores;
     }
@@ -303,10 +443,62 @@ foreach ($datosGuardados as $campo => $valores) {
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     $accion = $_POST["accion"] ?? "";
-    foreach (["adultos", "menores"] as $campoCantidad) {
-        if (isset($_POST[$campoCantidad]) && !preg_match('/^(?:[0-9]|10)$/D', $_POST[$campoCantidad])) {
-            http_response_code(400);
-            exit('<p style="color:red">Cantidad de pasajeros inválida.</p>');
+
+    $accionesPermitidas = [
+        "volverCantidad",
+        "volverDatos",
+        "volverResumen",
+        "cantidad",
+        "datos",
+        "reservar"
+    ];
+
+    if (!in_array($accion, $accionesPermitidas, true)) {
+        http_response_code(400);
+        exit("La operación solicitada no es válida.");
+    }
+
+    $adultosIngresados = $_POST["adultos"] ?? null;
+    $menoresIngresados = $_POST["menores"] ?? null;
+
+    $errorCantidad = validarCantidadesReserva(
+        $adultosIngresados,
+        $menoresIngresados
+    );
+
+    if ($errorCantidad === "") {
+
+        $adultos = (int) $adultosIngresados;
+        $menores = (int) $menoresIngresados;
+
+        $totalPasajeros = $adultos + $menores;
+
+        if (
+            $cantidadObligatoria !== null
+            && $totalPasajeros !== $cantidadObligatoria
+        ) {
+
+            $errorCantidad =
+                "La suma de adultos y menores debe ser de "
+                . $cantidadObligatoria
+                . " pasajeros.";
+
+        } elseif (
+            $totalPasajeros > (int) $vuelo["asientosDisponibles"]
+        ) {
+
+            $errorCantidad =
+                "No hay suficientes asientos disponibles.";
+        }
+
+    } else {
+
+        if (esEnteroEnRango($adultosIngresados, 0, 10)) {
+            $adultos = (int) $adultosIngresados;
+        }
+
+        if (esEnteroEnRango($menoresIngresados, 0, 10)) {
+            $menores = (int) $menoresIngresados;
         }
     }
 
@@ -315,89 +507,38 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if ($accion === "volverCantidad") {
 
-        $adultos = (int) ($_POST["adultos"] ?? 1);
-        $menores = (int) ($_POST["menores"] ?? 0);
-
         $pasoFormulario = 1;
-    }
+
+    } elseif ($errorCantidad !== "") {
+
+        $error = $errorCantidad;
+        $pasoFormulario = 1;
 
 
     // VOLVER A DATOS DE PASAJEROS
 
-    if (
+    } elseif (
         $accion === "volverDatos"
         || $accion === "volverResumen"
     ) {
-
-        $adultos = (int) ($_POST["adultos"] ?? 1);
-        $menores = (int) ($_POST["menores"] ?? 0);
-
-        if (isset($_SESSION["reservaTemporal"])) {
-
-            $temporal = $_SESSION["reservaTemporal"];
-
-            if ((int) ($temporal["codVuelo"] ?? 0) === $codVuelo) {
-
-                $adultos = (int) ($temporal["adultos"] ?? $adultos);
-                $menores = (int) ($temporal["menores"] ?? $menores);
-            }
-        }
 
         foreach ($datosGuardados as $campo => $valores) {
             $_POST[$campo] = $valores;
         }
 
         $pasoFormulario = 2;
-    }
 
 
     // PASO 1 - CANTIDAD
 
-    if ($accion === "cantidad") {
+    } elseif ($accion === "cantidad") {
 
-        $adultos = (int) ($_POST["adultos"] ?? 0);
-        $menores = (int) ($_POST["menores"] ?? 0);
-
-        $totalPasajeros = $adultos + $menores;
-
-        if ($adultos < 1) {
-
-            $error = "Debe viajar al menos un adulto.";
-            $pasoFormulario = 1;
-
-        } elseif ($menores < 0) {
-
-            $error = "La cantidad de menores no es válida.";
-            $pasoFormulario = 1;
-
-        } elseif ($cantidadObligatoria !== null && $totalPasajeros !== $cantidadObligatoria) {
-
-            $error = "La suma de adultos y menores debe ser de " . $cantidadObligatoria . " pasajeros.";
-            $pasoFormulario = 1;
-
-        } elseif ($totalPasajeros > (int) $vuelo['asientosDisponibles']) {
-
-            $error = "No hay suficientes asientos disponibles.";
-            $pasoFormulario = 1;
-
-        } elseif ($totalPasajeros > 10) {
-
-            $error = "La reserva puede tener como máximo 10 pasajeros.";
-            $pasoFormulario = 1;
-
-        } else {
-
-            $pasoFormulario = 2;
-        }
-    }
+        $pasoFormulario = 2;
 
 
     // PASO 2 - DATOS DE PASAJEROS
 
-    if ($accion === "datos") {
-
-        $adultos = (int) ($_POST["adultos"] ?? 0);
-        $menores = (int) ($_POST["menores"] ?? 0);
+    } elseif ($accion === "datos") {
 
         $nombresAdultos = $_POST["nombreAdulto"] ?? [];
         $apellidosAdultos = $_POST["apellidoAdulto"] ?? [];
@@ -427,9 +568,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             false
         );
 
-
-        // CONSERVAR LOS DATOS INGRESADOS
-
         $datosGuardados = [
             "nombreAdulto" => $nombresAdultos,
             "apellidoAdulto" => $apellidosAdultos,
@@ -441,54 +579,93 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             "fechaMenor" => $fechasMenores
         ];
 
-        // La validación común incluye cantidades, todos los pasajeros y contexto.
-        $error = '';
+        $datosValidacion = array_merge(
+            $_POST,
+            $datosGuardados,
+            [
+                "codVuelo" => $codVuelo,
+                "cantidadPasajeros" => $cantidadObligatoria,
+                "tipoViaje" => $tipoViaje,
+                "origen" => $origen,
+                "destino" => $destino,
+                "fechaIda" => $fechaIda,
+                "fechaVuelta" => $fechaVuelta,
+                "tramo" => $tramo,
+                "reservaIda" => $reservaIda
+            ]
+        );
+
+        $error = validarDatosReserva($datosValidacion);
 
         if ($error === "") {
-            $error = validarDatosReserva(array_merge($_POST, $datosGuardados, ['codVuelo' => $codVuelo, 'cantidadPasajeros' => $cantidadObligatoria]));
+
+            $error = validarDisponibilidadReserva(
+                $conexion,
+                $datosValidacion
+            );
         }
+
         if ($error === "") {
-            $error = validarDisponibilidadReserva($conexion, array_merge($_POST, ['codVuelo' => $codVuelo]));
-        }
-        if ($error === "") {
+
             foreach ($datosGuardados as $campo => $valores) {
-                $datosGuardados[$campo] = array_map('trim', $valores);
+
+                $datosGuardados[$campo] = array_map(
+                    "trim",
+                    $valores
+                );
+
                 $_POST[$campo] = $datosGuardados[$campo];
             }
-            $_SESSION["datosPasajerosVuelo"][$claveDatosVuelo] = $datosGuardados;
+
+            $_SESSION["datosPasajerosVuelo"][$claveDatosVuelo] =
+                $datosGuardados;
+
             $pasoFormulario = 3;
+
         } else {
+
             $pasoFormulario = 2;
         }
-    }
 
 
-        // PASO 3 - RESERVAR
+    // PASO 3 - RESERVAR
 
-    if ($accion === "reservar") {
+    } elseif ($accion === "reservar") {
 
-        $adultos = (int) ($_POST["adultos"] ?? 0);
-        $menores = (int) ($_POST["menores"] ?? 0);
+        $camposPasajeros = [
+            "nombreAdulto",
+            "apellidoAdulto",
+            "emailAdulto",
+            "fechaAdulto",
+            "nombreMenor",
+            "apellidoMenor",
+            "emailMenor",
+            "fechaMenor"
+        ];
 
-        foreach ($datosGuardados as $campo => $valores) {
-            $_POST[$campo] = $valores;
+        foreach ($camposPasajeros as $campo) {
+
+            $_POST[$campo] = $datosGuardados[$campo] ?? [];
         }
 
         $error = guardarReservaTemporal(
             $conexion,
-            array_merge($_POST, [
-                'codVuelo' => $codVuelo,
-                'cantidadPasajeros' => $cantidadObligatoria,
-                'adultos' => $_POST['adultos'] ?? null,
-                'menores' => $_POST['menores'] ?? null,
-                'tipoViaje' => $tipoViaje,
-                'origen' => $origen,
-                'destino' => $destino,
-                'fechaIda' => $fechaIda,
-                'fechaVuelta' => $fechaVuelta,
-                'tramo' => $tramo,
-                'reservaIda' => $reservaIda
-            ])
+            array_merge(
+                $_POST,
+                [
+                    "codVuelo" => $codVuelo,
+                    "cantidadPasajeros" => $cantidadObligatoria,
+                    "adultos" => $adultos,
+                    "menores" => $menores,
+                    "tipoViaje" => $tipoViaje,
+                    "origen" => $origen,
+                    "destino" => $destino,
+                    "fechaIda" => $fechaIda,
+                    "fechaVuelta" => $fechaVuelta,
+                    "tramo" => $tramo,
+                    "reservaIda" => $reservaIda
+                ]
+            )
         );
 
         if ($error !== "") {
@@ -497,11 +674,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         } else {
 
-            // SI NECESITA INICIAR SESIÓN
-
             if (
                 !isset($_SESSION["codUsuario"])
-                || !isset($_SESSION["tipoUsuario"])
                 || !in_array(
                     $_SESSION["tipoUsuario"] ?? null,
                     ["usuario", "ceo", "administrador"],
@@ -526,39 +700,85 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 }
 
 
+// =========================
+// PRG
+// =========================
+
+extract(
+    terminarFormulario(
+        "vueloElegido.php",
+        [
+            "error" => $error,
+            "cantidadBuscada" => $cantidadBuscada,
+            "erroresAdultos" => $erroresAdultos,
+            "erroresMenores" => $erroresMenores,
+            "pasoFormulario" => $pasoFormulario,
+            "adultos" => $adultos,
+            "menores" => $menores,
+            "tipoViaje" => $tipoViaje,
+            "origen" => $origen,
+            "destino" => $destino,
+            "fechaIda" => $fechaIda,
+            "fechaVuelta" => $fechaVuelta,
+            "tramo" => $tramo,
+            "reservaIda" => $reservaIda
+        ],
+        [
+            "nombreAdulto",
+            "apellidoAdulto",
+            "emailAdulto",
+            "fechaAdulto",
+            "nombreMenor",
+            "apellidoMenor",
+            "emailMenor",
+            "fechaMenor",
+            "tipoViaje",
+            "origen",
+            "destino",
+            "fechaIda",
+            "fechaVuelta",
+            "tramo",
+            "reservaIda",
+            "cantidadPasajeros"
+        ],
+        [
+            "codVuelo" => $codVuelo
+        ]
+    ),
+    EXTR_OVERWRITE
+);
 
 
 // =========================
-
-// PRG: recuperar sólo presentación y valores no sensibles.
-extract(terminarFormulario('vueloElegido.php', [
-    'error' => $error ?? '',
-    'cantidadBuscada' => $cantidadBuscada,
-    'erroresAdultos' => $erroresAdultos,
-    'erroresMenores' => $erroresMenores,
-    'pasoFormulario' => $pasoFormulario ?? '',
-    'adultos' => $adultos ?? '',
-    'menores' => $menores ?? '',
-    'tipoViaje' => $tipoViaje ?? '',
-    'origen' => $origen ?? '',
-    'destino' => $destino ?? '',
-    'fechaIda' => $fechaIda ?? '',
-    'fechaVuelta' => $fechaVuelta ?? '',
-    'tramo' => $tramo ?? '',
-    'reservaIda' => $reservaIda ?? ''
-], ['nombreAdulto', 'apellidoAdulto', 'emailAdulto', 'fechaAdulto', 'nombreMenor', 'apellidoMenor', 'emailMenor', 'fechaMenor', 'tipoViaje', 'origen', 'destino', 'fechaIda', 'fechaVuelta', 'tramo', 'reservaIda', 'cantidadPasajeros'], ['codVuelo' => $codVuelo]), EXTR_OVERWRITE);
-
 // PRECIO
 // =========================
 
 $totalPasajeros = $adultos + $menores;
 
 $precioOriginal = (float) $vuelo["precioVuelo"];
+
 $descuento = (float) ($vuelo["descuentoPromocion"] ?? 0);
-$precioConDescuento = calcularImporteReserva($precioOriginal, $descuento);
+
+$precioConDescuento = calcularImporteReserva(
+    $precioOriginal,
+    $descuento
+);
+
 $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
-    ? calcularImporteReserva($precioOriginal, $descuento, $totalPasajeros)
+    ? calcularImporteReserva(
+        $precioOriginal,
+        $descuento,
+        $totalPasajeros
+    )
     : 0;
+
+$usuarioIdentificado =
+    isset($_SESSION["codUsuario"])
+    && in_array(
+        $_SESSION["tipoUsuario"] ?? null,
+        ["usuario", "ceo", "administrador"],
+        true
+    );
 
 ?>
 
@@ -585,25 +805,13 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
     <link rel="stylesheet" href="css/bootstrap.min.css">
     <link rel="stylesheet" href="css/bootstrap-icons.css">
 
-    <link rel="stylesheet" href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261108">
+    <link
+        rel="stylesheet"
+        href="<?= htmlspecialchars(urlApp('css/estilos.css'), ENT_QUOTES, 'UTF-8') ?>?v=20261108"
+    >
+
     <link rel="stylesheet" href="css/estilosVueloElegido.css">
     <link rel="stylesheet" href="css/progresoReserva.css?v=4">
-
-
-    <!-- AJUSTES DE LOS BOTONES VOLVER Y REGISTRO -->
-
-    <style>
-        #datos-pasajeros .error-campo {
-            display: block;
-            color: #b00020;
-            font-size: 13px;
-            margin-top: 6px;
-        }
-        #datos-pasajeros input.campo-invalido {
-            border-color: #b00020 !important;
-        }
-        #datos-pasajeros .error-campo:empty { display: none; }
-    </style>
 
 </head>
 
@@ -615,40 +823,40 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
     <div class="container">
 
-
         <!-- =========================
              BOTÓN VOLVER SUPERIOR
-        ========================= -->
+        ========================== -->
 
         <div class="mb-4">
 
             <?php if ($pasoFormulario === 1) { ?>
 
                 <a href="./" class="reporte-volver">
+
                     <i class="bi bi-arrow-left"></i>
+
                     Volver al inicio
+
                 </a>
 
             <?php } else { ?>
 
                 <form
                     method="POST"
-                    action="<?php
-                        echo $pasoFormulario === 2
-                            ? '#cantidad-pasajeros'
-                            : '#datos-pasajeros';
-                    ?>"
+                    action="<?= $pasoFormulario === 2
+                        ? '#cantidad-pasajeros'
+                        : '#datos-pasajeros' ?>"
+                    novalidate
                 >
+
                     <?= campoTokenFormulario() ?>
 
                     <input
                         type="hidden"
                         name="accion"
-                        value="<?php
-                            echo $pasoFormulario === 2
-                                ? 'volverCantidad'
-                                : 'volverDatos';
-                        ?>"
+                        value="<?= $pasoFormulario === 2
+                            ? 'volverCantidad'
+                            : 'volverDatos' ?>"
                     >
 
                     <?php
@@ -667,21 +875,24 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                     <input
                         type="hidden"
                         name="adultos"
-                        value="<?php echo $adultos; ?>"
+                        value="<?= $adultos ?>"
                     >
 
                     <input
                         type="hidden"
                         name="menores"
-                        value="<?php echo $menores; ?>"
+                        value="<?= $menores ?>"
                     >
 
                     <button
                         type="submit"
                         class="reporte-volver"
                     >
+
                         <i class="bi bi-arrow-left"></i>
+
                         Volver
+
                     </button>
 
                 </form>
@@ -693,16 +904,18 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
         <!-- =========================
              PROGRESO SOLO IDA
-        ========================= -->
+        ========================== -->
 
         <?php if ($tipoViaje === "soloIda") { ?>
 
             <div class="progreso-reserva mb-5">
 
                 <div class="progreso-titulo">
+
                     <h2 class="meta-valor">
                         Obtener vuelo
                     </h2>
+
                 </div>
 
                 <div class="timeline-pasos">
@@ -729,12 +942,9 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                     </div>
 
-
-                    <div class="timeline-paso <?php
-                        echo $reservaCreada
-                            ? 'completado'
-                            : 'activo';
-                    ?>">
+                    <div class="timeline-paso <?= $reservaCreada
+                        ? 'completado'
+                        : 'activo' ?>">
 
                         <span class="timeline-punto"></span>
 
@@ -757,10 +967,9 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                     </div>
 
-
-                    <div class="timeline-paso <?php
-                        echo $reservaCreada ? 'activo' : '';
-                    ?>">
+                    <div class="timeline-paso <?= $reservaCreada
+                        ? 'activo'
+                        : '' ?>">
 
                         <span class="timeline-punto"></span>
 
@@ -790,16 +999,18 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
         <!-- =========================
              PROGRESO IDA Y VUELTA
-        ========================= -->
+        ========================== -->
 
         <?php } elseif ($tipoViaje === "idaVuelta") { ?>
 
             <div class="progreso-reserva progreso-ida-vuelta mb-5">
 
                 <div class="progreso-titulo">
+
                     <h2 class="meta-valor">
                         Obtener vuelo
                     </h2>
+
                 </div>
 
                 <div class="timeline-pasos cinco-pasos">
@@ -831,11 +1042,9 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                     <!-- PASO 2 -->
 
-                    <div class="timeline-paso <?php
-                        echo $tramo === 'ida'
-                            ? 'activo'
-                            : 'completado';
-                    ?>">
+                    <div class="timeline-paso <?= $tramo === 'ida'
+                        ? 'activo'
+                        : 'completado' ?>">
 
                         <span class="timeline-punto"></span>
 
@@ -860,11 +1069,9 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                     <!-- PASO 3 -->
 
-                    <div class="timeline-paso <?php
-                        echo $tramo === 'vuelta'
-                            ? 'completado'
-                            : '';
-                    ?>">
+                    <div class="timeline-paso <?= $tramo === 'vuelta'
+                        ? 'completado'
+                        : '' ?>">
 
                         <span class="timeline-punto"></span>
 
@@ -889,11 +1096,9 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                     <!-- PASO 4 -->
 
-                    <div class="timeline-paso <?php
-                        echo $tramo === 'vuelta'
-                            ? 'activo'
-                            : '';
-                    ?>">
+                    <div class="timeline-paso <?= $tramo === 'vuelta'
+                        ? 'activo'
+                        : '' ?>">
 
                         <span class="timeline-punto"></span>
 
@@ -950,7 +1155,7 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
         <!-- =========================
              VUELO ELEGIDO
-        ========================= -->
+        ========================== -->
 
         <h1 class="titulo-vuelo-elegido">
             Confirmá tu vuelo
@@ -968,14 +1173,9 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                             <i class="bi bi-airplane"></i>
 
-                            <?php
-                            echo escaparVuelo(
-                                $vuelo["nombreAerolinea"]
-                            );
-                            ?>
+                            <?= escaparVuelo($vuelo["nombreAerolinea"]) ?>
 
                         </div>
-
 
                         <div class="row align-items-center">
 
@@ -985,16 +1185,13 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                                     Origen
                                 </span>
 
-                                <h4>
-                                    <?php
-                                    echo escaparVuelo(
-                                        $vuelo["origenVuelo"]
-                                    );
-                                    ?>
+                                <h4 class="text-break">
+
+                                    <?= escaparVuelo($vuelo["origenVuelo"]) ?>
+
                                 </h4>
 
                             </div>
-
 
                             <div class="col-md-2 text-center">
 
@@ -1002,64 +1199,55 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                             </div>
 
-
                             <div class="col-md-5">
 
                                 <span class="texto-secundario">
                                     Destino
                                 </span>
 
-                                <h4>
-                                    <?php
-                                    echo escaparVuelo(
-                                        $vuelo["destinoVuelo"]
-                                    );
-                                    ?>
+                                <h4 class="text-break">
+
+                                    <?= escaparVuelo($vuelo["destinoVuelo"]) ?>
+
                                 </h4>
 
                             </div>
 
                         </div>
 
-
                         <div class="datos-secundarios mt-4">
 
                             <span>
+
                                 <i class="bi bi-calendar3"></i>
 
-                                <?php
-                                echo escaparVuelo(
-                                    $vuelo["fechaSalidaVuelo"]
-                                );
-                                ?>
+                                <?= escaparVuelo($vuelo["fechaSalidaVuelo"]) ?>
+
                             </span>
 
                             <span>
+
                                 <i class="bi bi-clock"></i>
 
-                                <?php
-                                echo escaparVuelo(
+                                <?= escaparVuelo(
                                     substr($vuelo["horaSalidaVuelo"], 0, 5)
-                                );
-                                ?>
+                                ) ?>
+
                             </span>
 
                             <span>
+
                                 <i class="bi bi-person"></i>
 
-                                <?php
-                                echo escaparVuelo(
-                                    $vuelo["asientosDisponibles"]
-                                );
-                                ?>
+                                <?= escaparVuelo($vuelo["asientosDisponibles"]) ?>
 
                                 asientos disponibles
+
                             </span>
 
                         </div>
 
                     </div>
-
 
                     <div class="col-md-4 text-end">
 
@@ -1068,16 +1256,35 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                         </span>
 
                         <?php if ($descuento > 0) { ?>
+
                             <div class="text-muted text-decoration-line-through">
-                                $ <?php echo number_format($precioOriginal, 2, ",", "."); ?>
+
+                                $ <?= number_format(
+                                    $precioOriginal,
+                                    2,
+                                    ",",
+                                    "."
+                                ) ?>
+
                             </div>
+
                             <span class="badge bg-success">
-                                <?php echo escaparVuelo($descuento); ?>% OFF
+
+                                <?= escaparVuelo($descuento) ?>% OFF
+
                             </span>
+
                         <?php } ?>
 
                         <h2 class="precio-vuelo-elegido">
-                            $ <?php echo number_format($precioConDescuento, 2, ",", "."); ?>
+
+                            $ <?= number_format(
+                                $precioConDescuento,
+                                2,
+                                ",",
+                                "."
+                            ) ?>
+
                         </h2>
 
                     </div>
@@ -1091,14 +1298,14 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
         <!-- =========================
              FORMULARIO DE RESERVA
-        ========================= -->
+        ========================== -->
 
         <div class="contenedor-reserva">
 
 
             <!-- =========================
                  PASO 1 - CANTIDAD
-            ========================= -->
+            ========================== -->
 
             <?php if ($pasoFormulario === 1) { ?>
 
@@ -1108,24 +1315,37 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                 >
 
                     <h2>Pasajeros</h2>
-                    <p>Seleccioná cuántos adultos y menores viajan.</p>
+
+                    <p>
+                        Seleccioná cuántos adultos y menores viajan.
+                    </p>
+
                     <?php if ($cantidadObligatoria !== null) { ?>
-                        <p>Para el regreso, deben viajar los mismos <?= $cantidadObligatoria ?> pasajeros de la ida.</p>
-                    <?php } ?>
 
-                    <?php if ($error !== "") { ?>
-
-                        <p class="mensaje-error">
-                            <?php echo escaparVuelo($error); ?>
+                        <p>
+                            Para el regreso, deben viajar los mismos
+                            <?= $cantidadObligatoria ?>
+                            pasajeros de la ida.
                         </p>
 
                     <?php } ?>
 
+                    <?php if ($error !== "") { ?>
+
+                        <p class="mensaje-error" role="alert">
+
+                            <?= escaparVuelo($error) ?>
+
+                        </p>
+
+                    <?php } ?>
 
                     <form
                         method="POST"
                         action="#datos-pasajeros"
+                        novalidate
                     >
+
                         <?= campoTokenFormulario() ?>
 
                         <input
@@ -1147,7 +1367,6 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                         );
                         ?>
 
-
                         <div class="fila-pasajeros">
 
                             <div class="campo-pasajero">
@@ -1161,8 +1380,9 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                                     id="adultos"
                                     name="adultos"
                                     min="1"
-                                    max="<?= max(1, $limitePasajeros - $menores) ?>"
-                                    value="<?php echo $adultos; ?>"
+                                    max="<?= max(1, $limitePasajeros) ?>"
+                                    step="1"
+                                    value="<?= $adultos ?>"
                                     required
                                 >
 
@@ -1171,7 +1391,6 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                                 </small>
 
                             </div>
-
 
                             <div class="campo-pasajero">
 
@@ -1184,8 +1403,9 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                                     id="menores"
                                     name="menores"
                                     min="0"
-                                    max="<?= max(0, $limitePasajeros - $adultos) ?>"
-                                    value="<?php echo $menores; ?>"
+                                    max="<?= max(0, $limitePasajeros - 1) ?>"
+                                    step="1"
+                                    value="<?= $menores ?>"
                                     required
                                 >
 
@@ -1197,20 +1417,34 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                         </div>
 
+                        <p class="mt-3 mb-2">
 
-                        <p class="mt-3 mb-2" aria-live="polite">
                             <i class="bi bi-person"></i>
-                            Asientos restantes después de tu selección:
-                            <strong id="asientos-restantes"><?= max(0, (int) $vuelo['asientosDisponibles'] - $adultos - $menores) ?></strong>
+
+                            Asientos disponibles:
+
+                            <strong>
+
+                                <?= (int) $vuelo["asientosDisponibles"] ?>
+
+                            </strong>
+
                         </p>
-                        <p id="aviso-cantidad" class="mensaje-error" aria-live="polite" hidden></p>
-                        <small class="d-block mb-3">Máximo 10 pasajeros por reserva.</small>
+
+                        <small class="d-block mb-3">
+
+                            Máximo 10 pasajeros por reserva.
+                            Debe viajar al menos un adulto.
+
+                        </small>
 
                         <button
                             type="submit"
                             class="boton-principal"
                         >
+
                             Siguiente
+
                         </button>
 
                     </form>
@@ -1222,7 +1456,7 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
             <!-- =========================
                  PASO 2 - PASAJEROS
-            ========================= -->
+            ========================== -->
 
             <?php if ($pasoFormulario === 2) { ?>
 
@@ -1234,34 +1468,54 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                     <h2>Datos de los pasajeros</h2>
 
                     <?php
+
                     $hayErroresIndividuales = false;
 
-                    foreach ([$erroresAdultos, $erroresMenores] as $grupo) {
+                    foreach (
+                        [$erroresAdultos, $erroresMenores]
+                        as $grupo
+                    ) {
+
                         foreach ($grupo as $campos) {
+
                             if (is_array($campos)) {
+
                                 foreach ($campos as $mensaje) {
+
                                     if ($mensaje !== "") {
+
                                         $hayErroresIndividuales = true;
                                     }
                                 }
                             }
                         }
                     }
+
                     ?>
 
-                    <?php if ($error !== "" && !$hayErroresIndividuales) { ?>
+                    <?php if (
+                        $error !== ""
+                        && (
+                            !$hayErroresIndividuales
+                            || isset($erroresAdultos["general"])
+                            || isset($erroresMenores["general"])
+                        )
+                    ) { ?>
 
-                        <p class="mensaje-error">
+                        <p class="mensaje-error" role="alert">
+
                             <?= escaparVuelo($error) ?>
+
                         </p>
 
                     <?php } ?>
 
-
                     <form
                         method="POST"
                         action="#resumen-reserva"
+                        novalidate
                     >
+
                         <?= campoTokenFormulario() ?>
 
                         <input
@@ -1286,13 +1540,13 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                         <input
                             type="hidden"
                             name="adultos"
-                            value="<?php echo $adultos; ?>"
+                            value="<?= $adultos ?>"
                         >
 
                         <input
                             type="hidden"
                             name="menores"
-                            value="<?php echo $menores; ?>"
+                            value="<?= $menores ?>"
                         >
 
 
@@ -1303,14 +1557,16 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                             <div class="pasajero-card">
 
                                 <h3>
-                                    Adulto <?php echo $i + 1; ?>
+
+                                    Adulto <?= $i + 1 ?>
+
                                 </h3>
 
                                 <div class="grid-datos">
 
                                     <div>
 
-                                        <label>
+                                        <label for="nombreAdulto-<?= $i ?>">
                                             Nombre
                                         </label>
 
@@ -1323,10 +1579,9 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                                     </div>
 
-
                                     <div>
 
-                                        <label>
+                                        <label for="apellidoAdulto-<?= $i ?>">
                                             Apellido
                                         </label>
 
@@ -1339,10 +1594,9 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                                     </div>
 
-
                                     <div>
 
-                                        <label>
+                                        <label for="emailAdulto-<?= $i ?>">
                                             Email
                                         </label>
 
@@ -1356,43 +1610,19 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                                     </div>
 
-
                                     <div>
 
-                                        <label>
+                                        <label for="fechaAdulto-<?= $i ?>">
                                             Fecha de nacimiento
                                         </label>
 
-                                        <input
-                                            type="date"
-                                            name="fechaAdulto[]"
-                                            class="form-control <?= !empty($erroresAdultos[$i]['fecha']) ? 'campo-invalido' : '' ?>"
-
-                                            value="<?php
-                                                echo escaparVuelo(
-                                                    $_POST["fechaAdulto"][$i] ?? ""
-                                                );
-                                            ?>"
-
-                                            max="<?= date('Y-m-d', strtotime($i === 0 ? '-18 years' : '-12 years')) ?>"
-
-                                            min="<?php
-                                                echo date(
-                                                    'Y-m-d',
-                                                    strtotime('-116 years +1 day')
-                                                );
-                                            ?>"
-
-                                            required
-                                        >
-
-                                        <?php if (!empty($erroresAdultos[$i]["fecha"])) { ?>
-
-                                            <span class="error-campo">
-                                                <?= escaparVuelo($erroresAdultos[$i]["fecha"]) ?>
-                                            </span>
-
-                                        <?php } ?>
+                                        <?php
+                                        campoPasajeroVuelo(
+                                            "fechaAdulto",
+                                            $i,
+                                            "date"
+                                        );
+                                        ?>
 
                                     </div>
 
@@ -1410,14 +1640,16 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                             <div class="pasajero-card">
 
                                 <h3>
-                                    Menor <?php echo $i + 1; ?>
+
+                                    Menor <?= $i + 1 ?>
+
                                 </h3>
 
                                 <div class="grid-datos">
 
                                     <div>
 
-                                        <label>
+                                        <label for="nombreMenor-<?= $i ?>">
                                             Nombre
                                         </label>
 
@@ -1430,10 +1662,9 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                                     </div>
 
-
                                     <div>
 
-                                        <label>
+                                        <label for="apellidoMenor-<?= $i ?>">
                                             Apellido
                                         </label>
 
@@ -1446,10 +1677,9 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                                     </div>
 
-
                                     <div>
 
-                                        <label>
+                                        <label for="emailMenor-<?= $i ?>">
                                             Email
                                         </label>
 
@@ -1463,42 +1693,19 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                                     </div>
 
-
                                     <div>
 
-                                        <label>
+                                        <label for="fechaMenor-<?= $i ?>">
                                             Fecha de nacimiento
                                         </label>
 
-                                        <input
-                                            type="date"
-                                            name="fechaMenor[]"
-                                            class="form-control <?= !empty($erroresMenores[$i]['fecha']) ? 'campo-invalido' : '' ?>"
-
-                                            value="<?php
-                                                echo escaparVuelo(
-                                                    $_POST["fechaMenor"][$i] ?? ""
-                                                );
-                                            ?>"
-
-                                            max="<?php echo date('Y-m-d'); ?>"
-
-                                            min="<?php
-                                                echo date(
-                                                    'Y-m-d',
-                                                    strtotime('-12 years +1 day')
-                                                );
-                                            ?>"
-
-                                            required
-                                        >
-                                        <?php if (!empty($erroresMenores[$i]["fecha"])) { ?>
-
-                                            <span class="error-campo">
-                                                <?= escaparVuelo($erroresMenores[$i]["fecha"]) ?>
-                                            </span>
-
-                                        <?php } ?>
+                                        <?php
+                                        campoPasajeroVuelo(
+                                            "fechaMenor",
+                                            $i,
+                                            "date"
+                                        );
+                                        ?>
 
                                     </div>
 
@@ -1508,12 +1715,13 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                         <?php } ?>
 
-
                         <button
                             type="submit"
                             class="boton-principal"
                         >
-                            Continuar al pago
+
+                            Siguiente
+
                         </button>
 
                     </form>
@@ -1525,7 +1733,7 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
             <!-- =========================
                  PASO 3 - RESUMEN
-            ========================= -->
+            ========================== -->
 
             <?php if ($pasoFormulario === 3) { ?>
 
@@ -1540,7 +1748,9 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                         method="POST"
                         action="#datos-pasajeros"
                         class="mb-3"
+                        novalidate
                     >
+
                         <?= campoTokenFormulario() ?>
 
                         <input
@@ -1565,99 +1775,133 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                         <input
                             type="hidden"
                             name="adultos"
-                            value="<?php echo $adultos; ?>"
+                            value="<?= $adultos ?>"
                         >
 
                         <input
                             type="hidden"
                             name="menores"
-                            value="<?php echo $menores; ?>"
+                            value="<?= $menores ?>"
                         >
 
                         <button
                             type="submit"
                             class="reporte-volver"
                         >
+
                             <i class="bi bi-arrow-left"></i>
+
                             Volver a los pasajeros
+
                         </button>
 
                     </form>
 
-
                     <h2>Datos de la reserva</h2>
 
-
                     <div class="detalle-precio">
-                        <span><?php echo $descuento > 0 ? 'Precio original por pasajero' : 'Precio por pasajero'; ?></span>
+
+                        <span>
+
+                            <?= $descuento > 0
+                                ? "Precio original por pasajero"
+                                : "Precio por pasajero" ?>
+
+                        </span>
+
                         <strong>
-                            $ <?php echo number_format($precioOriginal, 2, ",", "."); ?>
+
+                            $ <?= number_format(
+                                $precioOriginal,
+                                2,
+                                ",",
+                                "."
+                            ) ?>
+
                         </strong>
+
                     </div>
 
                     <?php if ($descuento > 0) { ?>
-                        <div class="detalle-precio">
-                            <span>Descuento aplicado</span>
-                            <strong class="text-success">
-                                <?php echo escaparVuelo($descuento); ?>%
-                            </strong>
-                        </div>
-                        <div class="detalle-precio">
-                            <span>Precio con descuento por pasajero</span>
-                            <strong>
-                                $ <?php echo number_format($precioConDescuento, 2, ",", "."); ?>
-                            </strong>
-                        </div>
-                    <?php } ?>
 
+                        <div class="detalle-precio">
+
+                            <span>
+                                Descuento aplicado
+                            </span>
+
+                            <strong class="text-success">
+
+                                <?= escaparVuelo($descuento) ?>%
+
+                            </strong>
+
+                        </div>
+
+                        <div class="detalle-precio">
+
+                            <span>
+                                Precio con descuento por pasajero
+                            </span>
+
+                            <strong>
+
+                                $ <?= number_format(
+                                    $precioConDescuento,
+                                    2,
+                                    ",",
+                                    "."
+                                ) ?>
+
+                            </strong>
+
+                        </div>
+
+                    <?php } ?>
 
                     <div class="detalle-precio">
 
                         <span>Adultos</span>
 
                         <strong>
-                            <?php echo $adultos; ?>
+                            <?= $adultos ?>
                         </strong>
 
                     </div>
-
 
                     <div class="detalle-precio">
 
                         <span>Menores</span>
 
                         <strong>
-                            <?php echo $menores; ?>
+                            <?= $menores ?>
                         </strong>
 
                     </div>
-
 
                     <div class="detalle-precio">
 
                         <span>Total de pasajeros</span>
 
                         <strong>
-                            <?php echo $totalPasajeros; ?>
+                            <?= $totalPasajeros ?>
                         </strong>
 
                     </div>
-
 
                     <div class="detalle-precio total">
 
                         <span>Precio total</span>
 
                         <strong>
-                            $
-                            <?php
-                            echo number_format(
+
+                            $ <?= number_format(
                                 $precioTotal,
                                 2,
                                 ",",
                                 "."
-                            );
-                            ?>
+                            ) ?>
+
                         </strong>
 
                     </div>
@@ -1667,20 +1911,12 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                     <form
                         method="POST"
-                        action="<?php
-                            echo (
-                                !isset($_SESSION["codUsuario"])
-                                || !isset($_SESSION["tipoUsuario"])
-                                || !in_array(
-                                $_SESSION["tipoUsuario"] ?? null,
-                                ["usuario", "ceo", "administrador"],
-                                true
-                            )
-                            )
-                                ? '#necesitas-registrarte'
-                                : '';
-                        ?>"
+                        action="<?= !$usuarioIdentificado
+                            ? '#necesitas-registrarte'
+                            : '' ?>"
+                        novalidate
                     >
+
                         <?= campoTokenFormulario() ?>
 
                         <input
@@ -1705,79 +1941,23 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                         <input
                             type="hidden"
                             name="adultos"
-                            value="<?php echo $adultos; ?>"
+                            value="<?= $adultos ?>"
                         >
 
                         <input
                             type="hidden"
                             name="menores"
-                            value="<?php echo $menores; ?>"
+                            value="<?= $menores ?>"
                         >
-
-
-                        <!-- CONSERVAR ADULTOS -->
-
-                        <?php for ($i = 0; $i < $adultos; $i++) { ?>
-
-                            <?php foreach (
-                                [
-                                    "nombreAdulto",
-                                    "apellidoAdulto",
-                                    "emailAdulto",
-                                    "fechaAdulto"
-                                ] as $campo
-                            ) { ?>
-
-                                <input
-                                    type="hidden"
-                                    name="<?php echo escaparVuelo($campo); ?>[]"
-                                    value="<?php
-                                        echo escaparVuelo(
-                                            $_POST[$campo][$i] ?? ""
-                                        );
-                                    ?>"
-                                >
-
-                            <?php } ?>
-
-                        <?php } ?>
-
-
-                        <!-- CONSERVAR MENORES -->
-
-                        <?php for ($i = 0; $i < $menores; $i++) { ?>
-
-                            <?php foreach (
-                                [
-                                    "nombreMenor",
-                                    "apellidoMenor",
-                                    "emailMenor",
-                                    "fechaMenor"
-                                ] as $campo
-                            ) { ?>
-
-                                <input
-                                    type="hidden"
-                                    name="<?php echo escaparVuelo($campo); ?>[]"
-                                    value="<?php
-                                        echo escaparVuelo(
-                                            $_POST[$campo][$i] ?? ""
-                                        );
-                                    ?>"
-                                >
-
-                            <?php } ?>
-
-                        <?php } ?>
-
 
                         <button
                             type="submit"
                             class="boton-pagar"
                         >
-                            Reservar
-                        </button>
 
+                            Reservar
+
+                        </button>
 
                         <p class="mensaje-reserva">
 
@@ -1785,7 +1965,6 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
                             Una vez realizada la reserva,
                             tendrás 30 minutos para completar el pago.
-
                             Pasado ese tiempo, la reserva
                             se cancelará automáticamente.
 
@@ -1800,7 +1979,7 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
             <!-- =========================
                  PASO 4 - REGISTRO
-            ========================= -->
+            ========================== -->
 
             <?php if ($pasoFormulario === 4) { ?>
 
@@ -1809,13 +1988,13 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                     id="necesitas-registrarte"
                 >
 
-                    <!-- VOLVER A LOS PASAJEROS -->
-
                     <form
                         method="POST"
                         action="#datos-pasajeros"
                         class="form-volver-registro"
+                        novalidate
                     >
+
                         <?= campoTokenFormulario() ?>
 
                         <input
@@ -1840,45 +2019,49 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                         <input
                             type="hidden"
                             name="adultos"
-                            value="<?php echo $adultos; ?>"
+                            value="<?= $adultos ?>"
                         >
 
                         <input
                             type="hidden"
                             name="menores"
-                            value="<?php echo $menores; ?>"
+                            value="<?= $menores ?>"
                         >
 
                         <button
                             type="submit"
                             class="reporte-volver"
                         >
+
                             <i class="bi bi-arrow-left"></i>
+
                             Volver a los pasajeros
+
                         </button>
 
                     </form>
 
-
                     <div class="icono-registro">
-                        <i class="bi bi-person-circle"></i>
-                    </div>
 
+                        <i class="bi bi-person-circle"></i>
+
+                    </div>
 
                     <h2>Necesitás registrarte</h2>
 
-
                     <p>
+
                         Para continuar con la reserva
                         tenés que crear una cuenta.
-                    </p>
 
+                    </p>
 
                     <p>
+
                         No vas a perder los datos de tu vuelo
                         ni los pasajeros ingresados.
-                    </p>
 
+                    </p>
 
                     <div class="modal-botones">
 
@@ -1886,14 +2069,18 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
                             href="registro.php"
                             class="btn-ir-registro"
                         >
+
                             Ir al registro
+
                         </a>
 
                         <a
                             href="inicioSesion.php"
                             class="btn-cancelar"
                         >
+
                             Ya tengo cuenta
+
                         </a>
 
                     </div>
@@ -1902,159 +2089,16 @@ $precioTotal = $totalPasajeros >= 1 && $totalPasajeros <= 10
 
             <?php } ?>
 
-
         </div>
 
     </div>
 
 </main>
 
-
 <?php include "includes/footer.php"; ?>
 
 <script src="js/bootstrap.bundle.min.js"></script>
 
-<script>
-(() => {
-    const formulario = document.querySelector('#datos-pasajeros form');
-    if (!formulario) return;
-
-    const campos = [...formulario.querySelectorAll('.grid-datos input')];
-    const principal = formulario.querySelector('input[name="fechaAdulto[]"]');
-
-    function validarCampo(campo) {
-        const mensaje = document.getElementById(campo.id + '-error');
-        if (campo.dataset.errorServidor === 'true') return false;
-        let error = '';
-        const valor = campo.value.trim();
-        const estado = campo.validity;
-
-        if (estado.badInput) {
-            error = 'Fecha de nacimiento inválida.';
-        } else if (!valor) {
-            error = 'Este campo es obligatorio.';
-        } else if (campo.type === 'email' &&
-                   (estado.typeMismatch || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor))) {
-            error = 'Correo electrónico inválido.';
-        } else if (campo.type === 'date') {
-            if (valor > '<?= date('Y-m-d') ?>') {
-                error = 'La fecha no puede ser futura.';
-            } else if (estado.rangeOverflow) {
-                error = campo === principal
-                    ? 'El pasajero principal debe tener al menos 18 años.'
-                    : 'El pasajero adulto debe tener al menos 12 años.';
-            } else if (estado.rangeUnderflow) {
-                error = campo.name === 'fechaMenor[]'
-                    ? 'El pasajero menor debe tener menos de 12 años.'
-                    : 'Fecha de nacimiento fuera del rango permitido.';
-            }
-        }
-        if (!error && !estado.valid) error = 'Dato inválido.';
-
-        mensaje.textContent = error ? '* ' + error : '';
-        campo.classList.toggle('campo-invalido', Boolean(error));
-        campo.setAttribute('aria-invalid', String(Boolean(error)));
-        return !error;
-    }
-
-    campos.forEach((campo, indice) => {
-        campo.id = 'pasajero-campo-' + indice;
-        const etiqueta = campo.parentElement.querySelector('label');
-        if (etiqueta) etiqueta.htmlFor = campo.id;
-        // Reutilizar el mensaje generado por PHP, si existe.
-        let mensaje = campo.nextElementSibling;
-        if (!mensaje || !mensaje.classList.contains('error-campo')) {
-            mensaje = document.createElement('span');
-            mensaje.className = 'error-campo';
-            campo.after(mensaje);
-        }
-        mensaje.id = campo.id + '-error';
-        mensaje.setAttribute('aria-live', 'polite');
-        campo.setAttribute('aria-describedby', mensaje.id);
-        if (mensaje.textContent.trim()) {
-            campo.dataset.errorServidor = 'true';
-            campo.classList.add('campo-invalido');
-            campo.setAttribute('aria-invalid', 'true');
-        }
-
-        if (campo.type === 'email' || campo.type === 'date') {
-            campo.addEventListener('blur', () => validarCampo(campo));
-            campo.addEventListener('change', () => {
-                delete campo.dataset.errorServidor;
-                validarCampo(campo);
-            });
-        }
-        campo.addEventListener('input', () => {
-            delete campo.dataset.errorServidor;
-            if (campo.classList.contains('campo-invalido')) validarCampo(campo);
-        });
-    });
-
-    formulario.addEventListener('submit', evento => {
-        const invalidos = campos.filter(campo => !validarCampo(campo));
-        if (invalidos.length) {
-            evento.preventDefault();
-            invalidos[0].focus();
-        }
-    });
-
-    // Desactivar los avisos nativos solo cuando la validación propia está lista.
-    formulario.noValidate = true;
-})();
-</script>
-
-<script>
-(() => {
-    const adultos = document.getElementById('adultos');
-    const menores = document.getElementById('menores');
-    if (!adultos || !menores) return;
-    const formulario = adultos.form;
-    const restantes = document.getElementById('asientos-restantes');
-    const aviso = document.getElementById('aviso-cantidad');
-    const disponibles = <?= (int) $vuelo['asientosDisponibles'] ?>;
-    const obligatorio = <?= json_encode($cantidadObligatoria) ?>;
-    const limite = Math.min(10, disponibles, obligatorio ?? 10);
-    const boton = formulario.querySelector('button[type="submit"]');
-
-    function actualizar(campo) {
-        const otro = campo === adultos ? menores : adultos;
-        const minimo = campo === adultos ? 1 : 0;
-        const minimoOtro = otro === adultos ? 1 : 0;
-        if (campo && campo.value !== '' && Number.isInteger(campo.valueAsNumber)) {
-            const maximo = Math.max(minimo, limite - Math.max(minimoOtro, Number(otro.value) || 0));
-            campo.value = Math.max(minimo, Math.min(maximo, campo.valueAsNumber));
-        }
-        const a = adultos.valueAsNumber;
-        const m = menores.valueAsNumber;
-        adultos.max = Math.max(1, limite - (Number.isInteger(m) ? m : 0));
-        menores.max = Math.max(0, limite - (Number.isInteger(a) ? a : 1));
-        const total = (Number.isInteger(a) ? a : 0) + (Number.isInteger(m) ? m : 0);
-        restantes.textContent = Math.max(0, disponibles - total);
-        let error = '';
-        if (!Number.isInteger(a) || !Number.isInteger(m) || a < 1 || m < 0) {
-            error = 'Ingresá cantidades válidas. Debe viajar al menos un adulto.';
-        } else if (total > disponibles) {
-            error = 'No hay suficientes asientos disponibles.';
-        } else if (total > 10) {
-            error = 'La reserva admite como máximo 10 pasajeros.';
-        } else if (obligatorio !== null && total !== obligatorio) {
-            error = 'La cantidad debe coincidir con la reserva de ida.';
-        }
-        aviso.textContent = error || (total === limite ? (total === disponibles ? 'No quedan más asientos para agregar.' : 'Alcanzaste el máximo de pasajeros permitido.') : '');
-        aviso.hidden = !aviso.textContent;
-        boton.disabled = Boolean(error);
-        return !error;
-    }
-    [adultos, menores].forEach(campo => {
-        campo.addEventListener('input', () => actualizar(campo));
-        campo.addEventListener('change', () => actualizar(campo));
-    });
-    formulario.addEventListener('submit', evento => {
-        if (!actualizar(null)) evento.preventDefault();
-    });
-    actualizar(null);
-})();
-</script>
-
 </body>
+
 </html>

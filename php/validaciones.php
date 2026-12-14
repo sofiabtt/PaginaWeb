@@ -193,17 +193,23 @@ function validarAeropuerto($conexion, $valor): string {
 
 function validarTarjetaSimulada($numero, $vencimiento, $codigo): string {
     $errores = [];
-    if (!is_string($numero) || !preg_match('/^[0-9]{13,19}$/D', $numero)) {
-        $errores['Número de tarjeta'] = 'Ingrese entre 13 y 19 dígitos, sin espacios ni letras.';
+
+    $numero = is_string($numero) ? str_replace(' ', '', $numero) : '';
+
+    if (!preg_match('/^[0-9]{16}$/D', $numero)) {
+        $errores['Número de tarjeta'] = 'Ingrese los 16 dígitos de la tarjeta.';
     }
+
     if (!is_string($vencimiento) || !preg_match('/^(0[1-9]|1[0-2])\/([0-9]{2})$/D', $vencimiento, $partes)) {
         $errores['Vencimiento'] = 'Use MM/AA.';
     } elseif ('20' . $partes[2] . '-' . $partes[1] < date('Y-m')) {
         $errores['Vencimiento'] = 'La tarjeta está vencida.';
     }
+
     if (!is_string($codigo) || !preg_match('/^[0-9]{3,4}$/D', $codigo)) {
         $errores['Código de seguridad'] = 'Ingrese 3 o 4 dígitos.';
     }
+
     return erroresCampos($errores);
 }
 
