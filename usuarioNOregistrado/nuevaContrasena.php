@@ -191,7 +191,7 @@ $errorConfirmar = $estado['errorConfirmar'];
 
     <?php include __DIR__ . "/../includes/navbar.php"; ?>
 
-    <main class="contenedor-nueva-contrasena">
+    <main id="contenido-principal" tabindex="-1" class="contenedor-nueva-contrasena">
 
         <section class="tarjeta-nueva-contrasena">
 

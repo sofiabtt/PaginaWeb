@@ -291,7 +291,7 @@ $stmtImpresion->close();
 
     <?php include __DIR__ . '/../includes/navbarAdmin.php'; ?>
 
-    <main class="container reporte-contenido">
+    <main id="contenido-principal" tabindex="-1" class="container reporte-contenido">
 
         <!-- ENCABEZADO -->
 

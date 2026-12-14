@@ -320,7 +320,7 @@ $email = $_POST["email"] ?? "";
 
 <?php include __DIR__ . "/../includes/navbar.php"; ?>
 
-<main class="contenedor-recuperacion">
+<main id="contenido-principal" tabindex="-1" class="contenedor-recuperacion">
 
     <section class="tarjeta-recuperacion">
 

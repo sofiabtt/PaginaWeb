@@ -99,7 +99,7 @@ $errorContrasena = $estado['errorContrasena'];
 
     <?php include("includes/navbar.php"); ?>
 
-    <main class="d-flex justify-content-center align-items-center">
+    <main id="contenido-principal" tabindex="-1" class="d-flex justify-content-center align-items-center">
 
         <section class="rectangulo-formulario">
 

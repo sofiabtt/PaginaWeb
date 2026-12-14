@@ -68,7 +68,7 @@ $consultaOrigenes = $conexion->query("
      HERO
 ========================================= -->
 
-<div class="hero">
+<div id="contenido-principal" tabindex="-1" class="hero">
 
     <!-- =====================================
          BUSCADOR DE VUELOS

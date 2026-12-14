@@ -54,7 +54,7 @@ if (!$aerolinea) {
 
     <?php include __DIR__ . '/../includes/navbarCeo.php'; ?>
 
-    <main class="container reporte-contenido">
+    <main id="contenido-principal" tabindex="-1" class="container reporte-contenido">
 
         <section class="reporte-encabezado">
 

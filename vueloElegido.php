@@ -819,7 +819,7 @@ $usuarioIdentificado =
 
 <?php include "includes/navbar.php"; ?>
 
-<main class="contenedor-vuelo-elegido">
+<main id="contenido-principal" tabindex="-1" class="contenedor-vuelo-elegido">
 
     <div class="container">
 

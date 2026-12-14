@@ -48,6 +48,12 @@ function activoNavbarAdmin($ruta)
 
 ?>
 
+
+<a class="salto-contenido" href="#contenido-principal">
+    Saltar al contenido principal
+</a>
+
+
 <nav class="navbar navbar-expand-xl">
 
     <div class="container-fluid">

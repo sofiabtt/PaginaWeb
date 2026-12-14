@@ -146,7 +146,7 @@ extract(terminarFormulario('contacto.php', [
 
     <?php include("includes/navbar.php"); ?>
 
-    <main class="contacto">
+    <main id="contenido-principal" class="contacto">
 
         <!-- ENCABEZADO -->
         <section class="contacto-encabezado">

@@ -68,6 +68,30 @@ body:where(.nuvia-registro) {
     font-family: "Montserrat", sans-serif;
 }
 
+/* =========================================
+   SALTO DEL CONTENIDO 
+========================================= */
+
+.salto-contenido {
+    position: absolute;
+    z-index: 10000;
+    top: 0;
+    left: 1rem;
+    padding: 0.75rem 1rem;
+    color: #fff;
+    background: #222;
+    transform: translateY(-150%);
+}
+
+.salto-contenido:focus {
+    transform: translateY(0);
+}
+
+#contenido-principal:focus {
+    outline: 3px solid #222;
+    outline-offset: 4px;
+}
+
 
 /* =========================================
    MAIN

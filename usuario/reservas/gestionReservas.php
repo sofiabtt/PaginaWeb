@@ -381,7 +381,7 @@ if ($viajeDestacado) {
 
     <?php include __DIR__ . "/../../includes/navbar.php"; ?>
 
-    <main class="contenido-admin gestion-reservas">
+    <main id="contenido-principal" tabindex="-1" class="contenido-admin gestion-reservas">
 
 
         <!-- PROGRESO DE LA RESERVA -->

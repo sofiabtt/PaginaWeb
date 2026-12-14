@@ -60,7 +60,7 @@ $resultado = obtenerUsuariosPaginados(
 
     <?php include __DIR__ . '/../includes/navbarAdmin.php'; ?>
 
-    <main class="contenido-admin">
+    <main id="contenido-principal" tabindex="-1" class="contenido-admin">
 
         <section class="encabezado-contenido mb-3">
 

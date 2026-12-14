@@ -101,7 +101,7 @@ $resultado = obtenerVuelosPorAerolineaPaginados(
     <?php include __DIR__ . "/../includes/navbarCeo.php"; ?>
 
 
-    <main class="contenido-admin">
+    <main id="contenido-principal" tabindex="-1" class="contenido-admin">
 
         <!-- ENCABEZADO -->
 

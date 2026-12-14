@@ -90,7 +90,7 @@ $seleccionandoVuelta =
 
 <?php include ("includes/navbar.php"); ?>
 
-<main class="contenido-resultados">
+<main id="contenido-principal" tabindex="-1" class="contenido-resultados">
 
     <div class="volver-buscador">
         <a href="index.php#buscador-vuelos">

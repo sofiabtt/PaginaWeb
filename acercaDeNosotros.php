@@ -20,7 +20,7 @@
 
     <?php include __DIR__ . "/includes/navbar.php"; ?>
 
-    <main class="contenedor-nosotros">
+    <main id="contenido-principal" class="contenedor-nosotros">
 
         <!-- Presentación -->
         <section class="presentacion-nosotros">

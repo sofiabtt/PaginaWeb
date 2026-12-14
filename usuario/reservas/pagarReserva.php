@@ -782,7 +782,7 @@ if ($esPendiente) {
 
     <?php include __DIR__ . "/../../includes/navbar.php"; ?>
 
-    <main class="pago-contenedor" id="contenido">
+    <main id="contenido-principal" tabindex="-1" class="pago-contenedor" id="contenido">
 
         <section
             class="pago-card"

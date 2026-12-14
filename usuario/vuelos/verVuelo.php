@@ -108,7 +108,7 @@ function hDetalleVuelo($valor)
     <?php include __DIR__ . "/../../includes/navbar.php"; ?>
 
 
-    <main class="contenido-admin">
+    <main id="contenido-principal" tabindex="-1" class="contenido-admin">
 
 
         <!-- ENCABEZADO -->

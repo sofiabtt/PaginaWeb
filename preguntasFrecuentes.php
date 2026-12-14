@@ -18,7 +18,7 @@
 
     <?php include __DIR__ . "/includes/navbar.php"; ?>
 
-    <main class="contenedor-preguntas">
+    <main id="contenido-principal" tabindex="-1" class="contenedor-preguntas">
 
         <section class="encabezado-preguntas">
             <h1>Preguntas frecuentes</h1>

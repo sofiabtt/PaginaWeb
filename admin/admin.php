@@ -49,7 +49,7 @@ $resultadoActividad = obtenerActividadesRecientes($conexion);
 <body class="nuvia-panel nuvia-navbar">
     <?php include "includes/navbarAdmin.php"; ?>
 
-    <main class="contenido-admin">
+    <main id="contenido-principal" tabindex="-1" class="contenido-admin">
         <section class="bienvenida-admin">
             <h1>
                 Bienvenido, Administrador

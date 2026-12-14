@@ -93,7 +93,7 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     <?php include __DIR__ . '/../includes/navbarAdmin.php'; ?>
 
-    <main class="contenido-admin">
+    <main id="contenido-principal" tabindex="-1" class="contenido-admin">
 
         <section class="encabezado-contenido">
 

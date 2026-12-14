@@ -280,7 +280,7 @@ $clasesEstado = [
     <?php } ?>
 
 
-    <main class="contenido-admin container py-4" id="contenido">
+    <main id="contenido-principal" tabindex="-1" class="contenido-admin container py-4" id="contenido">
 
         <?php if (!$imprimir) { ?>
 
