@@ -197,7 +197,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             <?php if ($tieneReservas) { ?>
 
-                <div class="alert alert-warning" role="alert">
+                <div class="alert alert-danger" role="alert">
 
                     <i class="bi bi-exclamation-triangle me-2"></i>
 
