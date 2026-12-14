@@ -151,7 +151,7 @@ extract(terminarFormulario('contacto.php', [
         <!-- ENCABEZADO -->
         <section class="contacto-encabezado">
 
-            <h2>Contactate con nosotros</h2>
+            <h1>Contactate con nosotros</h1>
 
             <p>
                 ¿Tenés alguna consulta sobre tu viaje?

@@ -126,7 +126,7 @@ function activoNavbarGeneral($ruta)
                 title="Logo Nuvia"
             >
 
-            <h1>Nuvia</h1>
+            <span class="nombre-sitio">Nuvia</span>
 
         </a>
 
