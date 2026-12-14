@@ -309,13 +309,13 @@ $tipoUsuario = $_SESSION["tipoUsuario"] ?? null;
                                 </li>
 
                                 <li>
-                                    <a href="<?= htmlspecialchars(urlApp('admin/promociones/gestionPromocion.php'), ENT_QUOTES, 'UTF-8') ?>">
+                                    <a href="<?= htmlspecialchars(urlApp('admin/promociones/gestionPromociones.php'), ENT_QUOTES, 'UTF-8') ?>">
                                         Aprobar promociones
                                     </a>
                                 </li>
 
                                 <li>
-                                    <a href="<?= htmlspecialchars(urlApp('admin/reportes.php'), ENT_QUOTES, 'UTF-8') ?>">
+                                    <a href="<?= htmlspecialchars(urlApp('admin/reportes/gestionReportes.php'), ENT_QUOTES, 'UTF-8') ?>">
                                         Reportes
                                     </a>
                                 </li>
@@ -360,7 +360,7 @@ $tipoUsuario = $_SESSION["tipoUsuario"] ?? null;
                         </li>
 
                         <li>
-                            <a href="<?= htmlspecialchars(urlApp('ceo/reportes.php'), ENT_QUOTES, 'UTF-8') ?>">
+                            <a href="<?= htmlspecialchars(urlApp('ceo/reportes/gestionReportes.php'), ENT_QUOTES, 'UTF-8') ?>">
                                 Reportes
                             </a>
                         </li>
