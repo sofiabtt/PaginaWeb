@@ -269,7 +269,7 @@ if ($tieneReservasVigentes) {
                 <div class="card border-0 shadow-sm rounded-4 mx-auto"
                      style="max-width: 850px;">
                     <div class="card-body p-4 p-md-5">
-                        <div class="alert alert-warning text-break" role="alert">
+                        <div class="alert alert-danger text-break" role="alert">
                             <i class="bi bi-exclamation-triangle me-2" aria-hidden="true"></i>
                             Esta aerolínea tiene vuelos futuros con reservas vigentes.
                             No puede eliminarse mientras existan reservas confirmadas
