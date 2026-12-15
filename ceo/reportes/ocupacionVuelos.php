@@ -73,7 +73,8 @@ if (
 
 }
 
-$imprimir = ($_GET["imprimir"] ?? "") === "1";
+// La impresión se realiza en la misma página, como en los reportes del administrador.
+$imprimir = false;
 
 
 // GENERAR ENLACES
@@ -141,6 +142,7 @@ $capacidadTotal = 0;
 $ocupacionGlobal = 0;
 
 $visibles = [];
+$visiblesImpresion = [];
 
 $pagina = 1;
 $totalPaginas = 1;
@@ -190,40 +192,47 @@ if ($error === "") {
 
     // OBTENER VUELOS
 
-    $resultado = obtenerOcupacionVuelosAerolinea(
-        $conexion,
-        $codAerolinea,
-        $desde,
-        $hasta,
-        $imprimir ? null : $porPagina,
-        $imprimir ? 0 : $offset
-    );
+    // Obtener los vuelos paginados y todos los vuelos para impresión.
+    foreach ([false, true] as $paraImpresion) {
+        $resultado = obtenerOcupacionVuelosAerolinea(
+            $conexion,
+            $codAerolinea,
+            $desde,
+            $hasta,
+            $paraImpresion ? null : $porPagina,
+            $paraImpresion ? 0 : $offset
+        );
 
-    while ($fila = $resultado->fetch_assoc()) {
+        while ($fila = $resultado->fetch_assoc()) {
 
-        $fila["confirmados"] =
-            (int) $fila["confirmados"];
+            $fila["confirmados"] =
+                (int) $fila["confirmados"];
 
-        $fila["pendientes"] =
-            (int) $fila["pendientes"];
+            $fila["pendientes"] =
+                (int) $fila["pendientes"];
 
-        $fila["asientosDisponibles"] =
-            (int) $fila["asientosDisponibles"];
+            $fila["asientosDisponibles"] =
+                (int) $fila["asientosDisponibles"];
 
-        $fila["capacidad"] =
-            $fila["confirmados"]
-            + $fila["pendientes"]
-            + $fila["asientosDisponibles"];
+            $fila["capacidad"] =
+                $fila["confirmados"]
+                + $fila["pendientes"]
+                + $fila["asientosDisponibles"];
 
-        $fila["ocupacion"] = $fila["capacidad"] > 0
-            ? $fila["confirmados"] * 100 / $fila["capacidad"]
-            : 0;
+            $fila["ocupacion"] = $fila["capacidad"] > 0
+                ? $fila["confirmados"] * 100 / $fila["capacidad"]
+                : 0;
 
-        $visibles[] = $fila;
+            if ($paraImpresion) {
+                $visiblesImpresion[] = $fila;
+            } else {
+                $visibles[] = $fila;
+            }
 
+        }
+
+        $resultado->free();
     }
-
-    $resultado->free();
 
 }
 
@@ -255,6 +264,30 @@ if ($error === "") {
     <link rel="stylesheet"
           href="<?= hReporte(urlApp('css/estilos.css')) ?>">
 
+    <style>
+        .ceo-reporte-impresion { display: none; }
+
+        @media print {
+            .ceo-reporte-pantalla { display: none !important; }
+            .ceo-reporte-impresion { display: block !important; }
+            body.nuvia-panel { background: #fff !important; color: #000 !important; padding: 0 !important; margin: 0 !important; }
+            main#contenido-principal { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+            .ceo-reporte-impresion .row { display: flex !important; flex-wrap: wrap !important; }
+            .ceo-reporte-impresion .row > .col-md-3 { width: 25% !important; flex: 0 0 25% !important; }
+            .ceo-reporte-impresion .card { break-inside: avoid; height: 100%; }
+            .ceo-reporte-impresion h2 { break-after: avoid; }
+            .ceo-reporte-impresion .tabla-contenedor,
+            .ceo-reporte-impresion .table-responsive { overflow: visible !important; padding: 0 !important; box-shadow: none !important; }
+            .ceo-reporte-impresion table { display: table !important; width: 100% !important; table-layout: auto !important; border-collapse: collapse !important; font-size: 9pt; }
+            .ceo-reporte-impresion thead { display: table-header-group !important; }
+            .ceo-reporte-impresion tbody { display: table-row-group !important; }
+            .ceo-reporte-impresion tr { display: table-row !important; break-inside: avoid; }
+            .ceo-reporte-impresion th, .ceo-reporte-impresion td { display: table-cell !important; border: 1px solid #aaa !important; padding: 4px !important; color: #000 !important; text-align: left !important; }
+            .ceo-reporte-impresion td::before { display: none !important; content: none !important; }
+            .ceo-reporte-impresion .badge { color: #000 !important; background: transparent !important; white-space: normal !important; }
+        }
+    </style>
+
 </head>
 
 
@@ -262,512 +295,497 @@ if ($error === "") {
 
     <?php if (!$imprimir) { ?>
 
-        <?php include __DIR__ . "/../includes/navbarCeo.php"; ?>
+        <div class="ceo-reporte-pantalla">
+            <?php include __DIR__ . "/../includes/navbarCeo.php"; ?>
+        </div>
 
     <?php } ?>
 
 
-    <main id="contenido-principal" tabindex="-1" class="contenido-admin container py-4" id="contenido">
-
-        <?php if (!$imprimir) { ?>
-
-            <div class="no-imprimir mb-3">
-
-                <a href="gestionReportes.php"
-                   class="btn btn-outline-secondary">
-
-                    <i class="bi bi-arrow-left"></i>
-
-                    Volver a reportes
-
-                </a>
-
-            </div>
-
-        <?php } ?>
+    <main id="contenido-principal" tabindex="-1" class="contenido-admin container py-4">
+        <?php foreach ([false, true] as $imprimir) { ?>
+            <?php if ($imprimir) {
+                $visibles = $visiblesImpresion;
+            } ?>
+            <div class="<?= $imprimir ? 'ceo-reporte-impresion' : 'ceo-reporte-pantalla' ?>">
 
 
-        <h1>Reporte de ocupación de vuelos</h1>
+                <?php if (!$imprimir) { ?>
 
-        <p>
+                    <div class="no-imprimir mb-3">
 
-            Aerolínea:
+                        <a href="gestionReportes.php"
+                           class="btn btn-outline-secondary">
 
-            <strong>
+                            <i class="bi bi-arrow-left"></i>
 
-                <?= hReporte($aerolinea["nombreAerolinea"]) ?>
-
-            </strong>
-
-        </p>
-
-        <p>
-
-            La ocupación cuenta únicamente pasajeros con
-            reserva confirmada. Las reservas pendientes
-            bloquean asientos, pero se muestran aparte.
-
-        </p>
-
-
-        <!-- MENSAJES -->
-
-        <?php if (!$imprimir) { ?>
-
-            <?php if (($_GET["mensaje"] ?? "") === "actualizado") { ?>
-
-                <div class="alert alert-success no-imprimir">
-
-                    La ocupación se actualizó correctamente.
-
-                </div>
-
-            <?php } elseif (($_GET["mensaje"] ?? "") === "errorActualizar") { ?>
-
-                <div class="alert alert-danger no-imprimir">
-
-                    No se pudo actualizar la ocupación.
-
-                </div>
-
-            <?php } ?>
-
-        <?php } ?>
-
-
-        <!-- FILTROS -->
-
-        <?php if (!$imprimir) { ?>
-
-            <form method="GET"
-                  class="row g-3 align-items-end no-imprimir mb-4">
-
-                <div class="col-md-4">
-
-                    <label for="desde" class="form-label">
-
-                        Salida desde
-
-                    </label>
-
-                    <input
-                        type="date"
-                        class="form-control"
-                        id="desde"
-                        name="desde"
-                        value="<?= hReporte($desde) ?>"
-                    >
-
-                </div>
-
-
-                <div class="col-md-4">
-
-                    <label for="hasta" class="form-label">
-
-                        Salida hasta
-
-                    </label>
-
-                    <input
-                        type="date"
-                        class="form-control"
-                        id="hasta"
-                        name="hasta"
-                        value="<?= hReporte($hasta) ?>"
-                    >
-
-                </div>
-
-
-                <div class="col-md-4 d-flex gap-2 flex-wrap">
-
-                    <button class="btn btn-primary" type="submit">
-
-                        Filtrar
-
-                    </button>
-
-                    <a class="btn btn-outline-secondary"
-                       href="ocupacionVuelos.php">
-
-                        Limpiar
-
-                    </a>
-
-                    <?php if ($error === "") { ?>
-
-                        <a
-                            class="btn btn-outline-primary"
-                            href="<?= enlaceOcupacion([
-                                "imprimir" => 1,
-                                "pagina" => null
-                            ]) ?>"
-                            target="_blank"
-                            rel="noopener"
-                        >
-
-                            Imprimir reporte
+                            Volver a reportes
 
                         </a>
 
-                    <?php } ?>
-
-                </div>
-
-            </form>
-
-
-            <?php if ($error === "") { ?>
-
-                <form
-                    method="POST"
-                    action="<?= enlaceOcupacion([
-                        "imprimir" => null
-                    ]) ?>"
-                    class="no-imprimir mb-4"
-                >
-
-                    <?= campoTokenFormulario() ?>
-
-                    <button type="submit"
-                            class="btn btn-outline-secondary">
-
-                        <i class="bi bi-arrow-clockwise"></i>
-
-                        Actualizar ocupación
-
-                    </button>
-
-                    <small class="text-muted d-block mt-2">
-
-                        Libera los asientos correspondientes
-                        a reservas pendientes de pago vencidas.
-
-                    </small>
-
-                </form>
-
-            <?php } ?>
-
-
-        <?php } else { ?>
-
-            <p>
-
-                Período de salida:
-
-                <?= hReporte($desde !== "" ? $desde : "Sin inicio") ?>
-
-                al
-
-                <?= hReporte($hasta !== "" ? $hasta : "Sin fin") ?>
-
-            </p>
-
-            <p>
-
-                Fecha de emisión: <?= date("d/m/Y H:i") ?>
-
-            </p>
-
-            <div class="no-imprimir mb-3">
-
-                <a
-                    href="<?= enlaceOcupacion([
-                        "imprimir" => null
-                    ]) ?>"
-                    class="btn btn-outline-secondary"
-                >
-
-                    Volver a la vista normal
-
-                </a>
-
-                <button
-                    type="button"
-                    class="btn btn-primary"
-                    onclick="window.print()"
-                >
-
-                    <i class="bi bi-printer"></i>
-
-                    Imprimir
-
-                </button>
-
-            </div>
-
-        <?php } ?>
-
-
-        <!-- ERROR -->
-
-        <?php if ($error !== "") { ?>
-
-            <div class="alert alert-danger" role="alert">
-
-                <?= hReporte($error) ?>
-
-            </div>
-
-        <?php } else { ?>
-
-
-            <!-- RESUMEN GENERAL -->
-
-            <section class="row g-3 mb-4"
-                     aria-label="Resumen de ocupación">
-
-                <div class="col-md-3">
-
-                    <div class="card p-3">
-
-                        <strong>Vuelos</strong>
-
-                        <span><?= $total ?></span>
-
                     </div>
 
-                </div>
+                <?php } ?>
 
 
-                <div class="col-md-3">
+                <?php if ($imprimir) { ?>
+                    <p class="fw-bold mb-2">Nuvia - Sistema de Reservas de Vuelos</p>
+                <?php } ?>
 
-                    <div class="card p-3">
+                <h1>Reporte de ocupación de vuelos</h1>
 
-                        <strong>Asientos confirmados</strong>
+                <p>
 
-                        <span><?= $confirmadosTotal ?></span>
+                    Aerolínea:
 
-                    </div>
+                    <strong>
 
-                </div>
+                        <?= hReporte($aerolinea["nombreAerolinea"]) ?>
 
+                    </strong>
 
-                <div class="col-md-3">
+                </p>
 
-                    <div class="card p-3">
+                <p>
 
-                        <strong>Asientos pendientes</strong>
+                    La ocupación cuenta únicamente pasajeros con
+                    reserva confirmada. Las reservas pendientes
+                    bloquean asientos, pero se muestran aparte.
 
-                        <span><?= $pendientesTotal ?></span>
+                </p>
 
-                    </div>
 
-                </div>
+                <!-- MENSAJES -->
 
+                <?php if (!$imprimir) { ?>
 
-                <div class="col-md-3">
+                    <?php if (($_GET["mensaje"] ?? "") === "actualizado") { ?>
 
-                    <div class="card p-3">
+                        <div class="alert alert-success no-imprimir">
 
-                        <strong>Ocupación global</strong>
-
-                        <span>
-
-                            <?= number_format(
-                                $ocupacionGlobal,
-                                1,
-                                ",",
-                                "."
-                            ) ?> %
-
-                        </span>
-
-                    </div>
-
-                </div>
-
-            </section>
-
-
-            <p>
-
-                <strong>Capacidad total estimada:</strong>
-
-                <?= $capacidadTotal ?> asientos
-
-                ·
-
-                <strong>Disponibles:</strong>
-
-                <?= $disponiblesTotal ?>
-
-            </p>
-
-
-            <!-- TABLA DE OCUPACIÓN -->
-
-            <section aria-labelledby="tituloTabla">
-
-                <h2 id="tituloTabla">
-
-                    Ocupación por vuelo
-
-                </h2>
-
-
-                <?php if (empty($visibles)) { ?>
-
-                    <p>
-
-                        No se encontraron vuelos
-                        para los filtros seleccionados.
-
-                    </p>
-
-                <?php } else { ?>
-
-                    <div class="tabla-contenedor tabla-tarjetas tabla-ocupacion">
-
-                        <div class="table-responsive">
-
-                            <table class="table table-striped align-middle">
-
-                                <thead>
-
-                                    <tr>
-
-                                        <th scope="col">Vuelo</th>
-                                        <th scope="col">Ruta</th>
-                                        <th scope="col">Salida</th>
-                                        <th scope="col">Capacidad</th>
-                                        <th scope="col">Confirmados</th>
-                                        <th scope="col">Pendientes</th>
-                                        <th scope="col">Disponibles</th>
-                                        <th scope="col">Ocupación</th>
-
-                                    </tr>
-
-                                </thead>
-
-
-                                <tbody>
-
-                                    <?php foreach ($visibles as $vuelo) { ?>
-
-                                        <tr>
-
-                                            <td data-label="Vuelo">
-
-                                                <?= (int) $vuelo["codVuelo"] ?>
-
-                                            </td>
-
-
-                                            <td data-label="Ruta"
-                                                class="text-break">
-
-                                                <?= hReporte($vuelo["origenVuelo"]) ?>
-
-                                                →
-
-                                                <?= hReporte($vuelo["destinoVuelo"]) ?>
-
-                                            </td>
-
-
-                                            <td data-label="Salida">
-
-                                                <?= hReporte(
-                                                    date(
-                                                        "d/m/Y",
-                                                        strtotime($vuelo["fechaSalidaVuelo"])
-                                                    )
-                                                ) ?>
-
-                                                <?= hReporte(
-                                                    substr(
-                                                        $vuelo["horaSalidaVuelo"],
-                                                        0,
-                                                        5
-                                                    )
-                                                ) ?>
-
-                                            </td>
-
-
-                                            <td data-label="Capacidad">
-
-                                                <?= $vuelo["capacidad"] ?>
-
-                                            </td>
-
-
-                                            <td data-label="Confirmados">
-
-                                                <?= $vuelo["confirmados"] ?>
-
-                                            </td>
-
-
-                                            <td data-label="Pendientes">
-
-                                                <?= $vuelo["pendientes"] ?>
-
-                                            </td>
-
-
-                                            <td data-label="Disponibles">
-
-                                                <?= $vuelo["asientosDisponibles"] ?>
-
-                                            </td>
-
-
-                                            <td data-label="Ocupación">
-
-                                                <?= number_format(
-                                                    $vuelo["ocupacion"],
-                                                    1,
-                                                    ",",
-                                                    "."
-                                                ) ?> %
-
-                                            </td>
-
-                                        </tr>
-
-                                    <?php } ?>
-
-                                </tbody>
-
-                            </table>
+                            La ocupación se actualizó correctamente.
 
                         </div>
 
-                    </div>
+                    <?php } elseif (($_GET["mensaje"] ?? "") === "errorActualizar") { ?>
 
+                        <div class="alert alert-danger no-imprimir">
 
-                    <!-- PAGINACIÓN CENTRALIZADA -->
+                            No se pudo actualizar la ocupación.
 
-                    <?php if (!$imprimir) { ?>
-
-                        <?php
-
-                        $parametroPaginacion = "pagina";
-
-                        $anclaPaginacion = "tituloTabla";
-
-                        include __DIR__ . "/../../php/paginacionVista.php";
-
-                        ?>
+                        </div>
 
                     <?php } ?>
 
                 <?php } ?>
 
-            </section>
 
+                <!-- FILTROS -->
+
+                <?php if (!$imprimir) { ?>
+
+                    <form method="GET"
+                          class="row g-3 align-items-end no-imprimir mb-4">
+
+                        <div class="col-md-4">
+
+                            <label for="desde" class="form-label">
+
+                                Salida desde
+
+                            </label>
+
+                            <input
+                                type="date"
+                                class="form-control"
+                                id="desde"
+                                name="desde"
+                                value="<?= hReporte($desde) ?>"
+                            >
+
+                        </div>
+
+
+                        <div class="col-md-4">
+
+                            <label for="hasta" class="form-label">
+
+                                Salida hasta
+
+                            </label>
+
+                            <input
+                                type="date"
+                                class="form-control"
+                                id="hasta"
+                                name="hasta"
+                                value="<?= hReporte($hasta) ?>"
+                            >
+
+                        </div>
+
+
+                        <div class="col-md-4 d-flex gap-2 flex-wrap">
+
+                            <button class="btn btn-primary" type="submit">
+
+                                Filtrar
+
+                            </button>
+
+                            <a class="btn btn-outline-secondary"
+                               href="ocupacionVuelos.php">
+
+                                Limpiar
+
+                            </a>
+
+                            <?php if ($error === "") { ?>
+
+                                <button type="button"
+                                        class="btn btn-primary reporte-btn-imprimir"
+                                        onclick="window.print()">
+                                    <i class="bi bi-printer"></i>
+                                    Imprimir reporte
+                                </button>
+
+                            <?php } ?>
+
+                        </div>
+
+                    </form>
+
+
+                    <?php if ($error === "") { ?>
+
+                        <form
+                            method="POST"
+                            action="<?= enlaceOcupacion([
+                                "imprimir" => null
+                            ]) ?>"
+                            class="no-imprimir mb-4"
+                        >
+
+                            <?= campoTokenFormulario() ?>
+
+                            <button type="submit"
+                                    class="btn btn-outline-secondary">
+
+                                <i class="bi bi-arrow-clockwise"></i>
+
+                                Actualizar ocupación
+
+                            </button>
+
+                            <small class="text-muted d-block mt-2">
+
+                                Libera los asientos correspondientes
+                                a reservas pendientes de pago vencidas.
+
+                            </small>
+
+                        </form>
+
+                    <?php } ?>
+
+
+                <?php } else { ?>
+
+                    <p>
+
+                        Período de salida:
+
+                        <?= hReporte($desde !== "" ? $desde : "Sin inicio") ?>
+
+                        al
+
+                        <?= hReporte($hasta !== "" ? $hasta : "Sin fin") ?>
+
+                    </p>
+
+                    <p>
+
+                        Fecha de emisión: <?= date("d/m/Y H:i") ?>
+
+                    </p>
+
+
+
+                <?php } ?>
+
+
+                <!-- ERROR -->
+
+                <?php if ($error !== "") { ?>
+
+                    <div class="alert alert-danger" role="alert">
+
+                        <?= hReporte($error) ?>
+
+                    </div>
+
+                <?php } else { ?>
+
+
+                    <!-- RESUMEN GENERAL -->
+
+                    <section class="row g-3 mb-4"
+                             aria-label="Resumen de ocupación">
+
+                        <div class="col-md-3">
+
+                            <div class="card p-3">
+
+                                <strong>Vuelos</strong>
+
+                                <span><?= $total ?></span>
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="col-md-3">
+
+                            <div class="card p-3">
+
+                                <strong>Asientos confirmados</strong>
+
+                                <span><?= $confirmadosTotal ?></span>
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="col-md-3">
+
+                            <div class="card p-3">
+
+                                <strong>Asientos pendientes</strong>
+
+                                <span><?= $pendientesTotal ?></span>
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="col-md-3">
+
+                            <div class="card p-3">
+
+                                <strong>Ocupación global</strong>
+
+                                <span>
+
+                                    <?= number_format(
+                                        $ocupacionGlobal,
+                                        1,
+                                        ",",
+                                        "."
+                                    ) ?> %
+
+                                </span>
+
+                            </div>
+
+                        </div>
+
+                    </section>
+
+
+                    <p>
+
+                        <strong>Capacidad total estimada:</strong>
+
+                        <?= $capacidadTotal ?> asientos
+
+                        ·
+
+                        <strong>Disponibles:</strong>
+
+                        <?= $disponiblesTotal ?>
+
+                    </p>
+
+
+                    <!-- TABLA DE OCUPACIÓN -->
+
+                    <section aria-labelledby="tituloTabla<?= $imprimir ? "-impresion" : "" ?>">
+
+                        <h2 id="tituloTabla<?= $imprimir ? "-impresion" : "" ?>">
+
+                            Ocupación por vuelo
+
+                        </h2>
+
+
+                        <?php if (empty($visibles)) { ?>
+
+                            <p>
+
+                                No se encontraron vuelos
+                                para los filtros seleccionados.
+
+                            </p>
+
+                        <?php } else { ?>
+
+                            <div class="tabla-contenedor tabla-tarjetas tabla-ocupacion">
+
+                                <div class="table-responsive">
+
+                                    <table class="table table-striped align-middle">
+
+                                        <thead>
+
+                                            <tr>
+
+                                                <th scope="col">Vuelo</th>
+                                                <th scope="col">Ruta</th>
+                                                <th scope="col">Salida</th>
+                                                <th scope="col">Capacidad</th>
+                                                <th scope="col">Confirmados</th>
+                                                <th scope="col">Pendientes</th>
+                                                <th scope="col">Disponibles</th>
+                                                <th scope="col">Ocupación</th>
+
+                                            </tr>
+
+                                        </thead>
+
+
+                                        <tbody>
+
+                                            <?php foreach ($visibles as $vuelo) { ?>
+
+                                                <tr>
+
+                                                    <td data-label="Vuelo">
+
+                                                        <?= (int) $vuelo["codVuelo"] ?>
+
+                                                    </td>
+
+
+                                                    <td data-label="Ruta"
+                                                        class="text-break">
+
+                                                        <?= hReporte($vuelo["origenVuelo"]) ?>
+
+                                                        →
+
+                                                        <?= hReporte($vuelo["destinoVuelo"]) ?>
+
+                                                    </td>
+
+
+                                                    <td data-label="Salida">
+
+                                                        <?= hReporte(
+                                                            date(
+                                                                "d/m/Y",
+                                                                strtotime($vuelo["fechaSalidaVuelo"])
+                                                            )
+                                                        ) ?>
+
+                                                        <?= hReporte(
+                                                            substr(
+                                                                $vuelo["horaSalidaVuelo"],
+                                                                0,
+                                                                5
+                                                            )
+                                                        ) ?>
+
+                                                    </td>
+
+
+                                                    <td data-label="Capacidad">
+
+                                                        <?= $vuelo["capacidad"] ?>
+
+                                                    </td>
+
+
+                                                    <td data-label="Confirmados">
+
+                                                        <?= $vuelo["confirmados"] ?>
+
+                                                    </td>
+
+
+                                                    <td data-label="Pendientes">
+
+                                                        <?= $vuelo["pendientes"] ?>
+
+                                                    </td>
+
+
+                                                    <td data-label="Disponibles">
+
+                                                        <?= $vuelo["asientosDisponibles"] ?>
+
+                                                    </td>
+
+
+                                                    <td data-label="Ocupación">
+
+                                                        <?= number_format(
+                                                            $vuelo["ocupacion"],
+                                                            1,
+                                                            ",",
+                                                            "."
+                                                        ) ?> %
+
+                                                    </td>
+
+                                                </tr>
+
+                                            <?php } ?>
+
+                                        </tbody>
+
+                                    </table>
+
+                                </div>
+
+                            </div>
+
+
+                            <!-- PAGINACIÓN CENTRALIZADA -->
+
+                            <?php if (!$imprimir) { ?>
+
+                                <?php
+
+                                $parametroPaginacion = "pagina";
+
+                                $anclaPaginacion = "tituloTabla";
+
+                                include __DIR__ . "/../../php/paginacionVista.php";
+
+                                ?>
+
+                            <?php } ?>
+
+                        <?php } ?>
+
+                    </section>
+
+                <?php } ?>
+
+            </div>
         <?php } ?>
-
+        <?php $imprimir = false; ?>
     </main>
 
 
     <?php if (!$imprimir) { ?>
 
-        <?php include __DIR__ . "/../../includes/footer.php"; ?>
+        <div class="ceo-reporte-pantalla">
+            <?php include __DIR__ . "/../../includes/footer.php"; ?>
+        </div>
 
     <?php } ?>
 
