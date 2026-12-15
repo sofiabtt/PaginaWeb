@@ -473,7 +473,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         $totalPasajeros = $adultos + $menores;
 
-        if (
+        if ($adultos < 1 || $menores < 0 || $totalPasajeros > 10) {
+
+            $errorCantidad = "Debe viajar al menos un adulto y el máximo es de 10 pasajeros en total.";
+
+        } elseif (
             $cantidadObligatoria !== null
             && $totalPasajeros !== $cantidadObligatoria
         ) {
@@ -1343,7 +1347,9 @@ $usuarioIdentificado =
                     <form
                         method="POST"
                         action="#datos-pasajeros"
-                        novalidate
+                        id="form-cantidad-pasajeros"
+                        data-limite="<?= $limitePasajeros ?>"
+                        data-obligatoria="<?= $cantidadObligatoria ?? '' ?>"
                     >
 
                         <?= campoTokenFormulario() ?>
@@ -1380,7 +1386,7 @@ $usuarioIdentificado =
                                     id="adultos"
                                     name="adultos"
                                     min="1"
-                                    max="<?= max(1, $limitePasajeros) ?>"
+                                    max="<?= max(0, $limitePasajeros - max(0, $menores)) ?>"
                                     step="1"
                                     value="<?= $adultos ?>"
                                     required
@@ -1403,7 +1409,7 @@ $usuarioIdentificado =
                                     id="menores"
                                     name="menores"
                                     min="0"
-                                    max="<?= max(0, $limitePasajeros - 1) ?>"
+                                    max="<?= max(0, $limitePasajeros - max(1, $adultos)) ?>"
                                     step="1"
                                     value="<?= $menores ?>"
                                     required
@@ -1437,6 +1443,9 @@ $usuarioIdentificado =
                             Debe viajar al menos un adulto.
 
                         </small>
+
+                        <p id="total-pasajeros" class="mb-2" aria-live="polite"></p>
+                        <p id="error-cantidad-pasajeros" class="mensaje-error" role="alert" hidden></p>
 
                         <button
                             type="submit"
@@ -2098,6 +2107,54 @@ $usuarioIdentificado =
 <?php include "includes/footer.php"; ?>
 
 <script src="js/bootstrap.bundle.min.js"></script>
+
+<script>
+(() => {
+    const formulario = document.getElementById('form-cantidad-pasajeros');
+    if (!formulario) return;
+
+    const adultos = document.getElementById('adultos');
+    const menores = document.getElementById('menores');
+    const totalTexto = document.getElementById('total-pasajeros');
+    const errorTexto = document.getElementById('error-cantidad-pasajeros');
+    const siguiente = formulario.querySelector('button[type="submit"]');
+    const limite = Number(formulario.dataset.limite);
+    const obligatoria = formulario.dataset.obligatoria === ''
+        ? null : Number(formulario.dataset.obligatoria);
+
+    function validarCantidad() {
+        const a = adultos.valueAsNumber;
+        const m = menores.valueAsNumber;
+        const adultosValidos = Number.isInteger(a) && a >= 1;
+        const menoresValidos = Number.isInteger(m) && m >= 0;
+        adultos.max = Math.max(0, limite - (menoresValidos ? m : 0));
+        menores.max = Math.max(0, limite - (adultosValidos ? a : 1));
+
+        let error = '';
+        if (!adultosValidos || !menoresValidos) {
+            error = 'Ingresá cantidades enteras. Debe viajar al menos un adulto.';
+        } else if (a + m > limite) {
+            error = 'No podés superar los ' + limite + ' pasajeros en total.';
+        } else if (obligatoria !== null && a + m !== obligatoria) {
+            error = 'Para el regreso deben viajar ' + obligatoria + ' pasajeros.';
+        }
+
+        totalTexto.textContent = 'Total de pasajeros: ' +
+            (adultosValidos && menoresValidos ? a + m : '—') + ' / ' + limite;
+        errorTexto.textContent = error;
+        errorTexto.hidden = error === '';
+        siguiente.disabled = error !== '';
+        return error === '';
+    }
+
+    adultos.addEventListener('input', validarCantidad);
+    menores.addEventListener('input', validarCantidad);
+    formulario.addEventListener('submit', (evento) => {
+        if (!validarCantidad()) evento.preventDefault();
+    });
+    validarCantidad();
+})();
+</script>
 
 </body>
 
